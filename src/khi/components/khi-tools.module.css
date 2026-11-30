@@ -1,13 +1,13 @@
-/* Hippo Trail manipulatives (khi-tools.tsx): the student look ('lg', tap targets of 44px or more) and the CMS card thumbnail ('sm').
+/* Hippo Basecamp manipulatives (khi-tools.tsx): the student look ('lg', tap targets of 44px or more) and the CMS card thumbnail ('sm').
    Buttons are scoped under .tool so the app's global button styles never win. */
 .tool {
   --kt-purple: #6d28d9; --kt-violet: #8b5cf6; --kt-teal: #14b8a6; --kt-pink: #f472b6; --kt-gold: #f7b733; --kt-red: #e5484d;
   --kt-ink: #24124f; --kt-soft: #f4f0ff; --kt-line: #ddd3fb;
-  position: relative; display: grid; justify-items: center; gap: 14px; max-width: 100%; min-width: 0;
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 14px; max-width: 100%; min-width: 0;
   color: var(--kt-ink); font-family: inherit;
 }
-.lg { --kt-counter: 44px; --kt-cube: 32px; --kt-cell: 52px; --kt-peg: 8px; --kt-link: 4px; }
-.sm { --kt-counter: 12px; --kt-cube: 9px; --kt-cell: 14px; --kt-peg: 2px; --kt-link: 1px; gap: 6px; }
+.lg { --kt-counter: 44px; --kt-cube: 32px; --kt-cell: 52px; --kt-peg: 8px; --kt-link: 4px; --kt-unit: 14px; }
+.sm { --kt-counter: 12px; --kt-cube: 9px; --kt-cell: 14px; --kt-peg: 2px; --kt-link: 1px; --kt-unit: 4px; gap: 6px; }
 .tool *, .tool *::before, .tool *::after { box-sizing: border-box; }
 .srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
@@ -46,6 +46,35 @@
 .tool button.counter { cursor: pointer; }
 .tool button.counter:hover { filter: brightness(1.06); }
 
+/* Counting collection: a pile, and a cup or a line to move each object to as it is counted. Places are percentages of the stage. */
+.pile { position: relative; width: 600px; max-width: 100%; aspect-ratio: 16 / 9; padding: 0; overflow: hidden; touch-action: none; user-select: none; }
+.sm .pile { width: 220px; }
+.pileCup { position: absolute; left: 64.5%; top: 20%; width: 33%; height: 77%; border: 4px solid #a78bfa; border-top: 0; border-radius: 6px 6px 26px 26px; background: linear-gradient(180deg, rgb(255 255 255 / .35), #fff); box-shadow: inset 0 -10px 0 rgb(139 92 246 / .12); }
+.pileCup::before { content: ''; position: absolute; left: -9px; right: -9px; top: -6px; height: 10px; border-radius: 6px; background: #a78bfa; }
+.pileCup span { position: absolute; left: 0; right: 0; top: -30px; text-align: center; font-size: 14px; font-weight: 800; color: var(--kt-purple); }
+.sm .pileCup { border-width: 2px; border-radius: 3px 3px 10px 10px; } .sm .pileCup::before { height: 4px; top: -3px; left: -4px; right: -4px; } .sm .pileCup span { display: none; }
+.pileLine { position: absolute; left: 2%; right: 2%; top: 64%; bottom: 3%; border-radius: 16px; border: 3px dashed #c4b5fd; background: rgb(255 255 255 / .6); }
+.sm .pileLine { border-width: 1px; border-radius: 6px; }
+.pileFrame { position: absolute; left: 52%; width: 45%; height: 36%; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(2, 1fr); border: 3px solid var(--kt-ink); border-radius: 8px; background: #fff; overflow: hidden; }
+.pileFrame i { border: 1.5px solid var(--kt-ink); }
+.sm .pileFrame { border-width: 1px; border-radius: 3px; } .sm .pileFrame i { border-width: .5px; }
+.pileMat { position: absolute; left: 48%; right: 2%; top: 22%; bottom: 14%; border-radius: 16px; border: 3px dashed #c4b5fd; background: rgb(255 255 255 / .6); }
+.pileMat span { position: absolute; left: 0; right: 0; top: -26px; text-align: center; font-size: 14px; font-weight: 800; color: var(--kt-purple); }
+.sm .pileMat { border-width: 1px; border-radius: 6px; } .sm .pileMat span { display: none; }
+.pileBand { position: absolute; top: 46.5%; width: 14.9%; height: 7%; border-radius: 8px; border: 3px solid #c8323a; background: #e5484d; box-shadow: inset 0 3px 0 rgb(255 255 255 / .3); z-index: 3; pointer-events: none; }
+.pileBand b { position: absolute; left: 50%; top: 190%; transform: translateX(-50%); padding: 1px 9px; border-radius: 10px; background: #e5484d; color: #fff; font-size: 14px; font-weight: 900; }
+.sm .pileBand { border-width: 2px; border-radius: 4px; } .sm .pileBand b { font-size: 6px; padding: 0 3px; }
+.tool .pileObj { position: absolute; aspect-ratio: 1; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; background: none; transform: translate(-50%, -50%); transition: left .28s ease, top .28s ease, transform .12s ease; }
+.tool button.pileObj { cursor: grab; touch-action: none; }
+.tool button.pileObj:active { cursor: grabbing; }
+.tool button.pileObj:hover { transform: translate(-50%, -50%) scale(1.08); }
+.pileObj svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 2px 0 rgb(36 18 79 / .2)); pointer-events: none; }
+.pile[data-way=tag] .pileObj[data-counted=true] svg { opacity: .45; }
+.pile[data-way=tag] .pileObj[data-counted=true]::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 3px solid var(--kt-purple); pointer-events: none; }
+.pileNum { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 22px; padding: 1px 5px; border-radius: 11px; background: var(--kt-ink); color: #fff; font-size: 13px; font-weight: 900; line-height: 1.5; text-align: center; pointer-events: none; }
+.pile[data-way=bundle] .pileNum { top: 112%; min-width: 0; padding: 0 3px; border-radius: 8px; font-size: 11px; line-height: 1.45; }
+.sm .pileNum { min-width: 0; padding: 0 2px; font-size: 6px; line-height: 1.3; }
+.sm .pile[data-way=bundle] .pileNum { padding: 0 1px; font-size: 5px; line-height: 1.3; }
 /* Linking cubes: a train that wraps at each ten, a new color every ten. Each cube has a peg on its right side that plugs into the
    next cube, and a round socket on its face, like real snap cubes (Kennady, November 28, 2026: "linking cubes should connect from the
    little notches - like blocks that connect together"). A cube is painted over the peg of the one before it, so a joined peg shows
@@ -96,6 +125,34 @@
 .nlLabel { fill: var(--kt-ink); font-weight: 800; }
 .nlPointer { fill: var(--kt-purple); stroke: #fff; stroke-width: 3; stroke-linejoin: round; }
 .nlDot { fill: var(--kt-gold); stroke: var(--kt-purple); stroke-width: 4; }
+/* Number line extras (November 28, 2026): fraction labels, the marker's own number, a second scale, and the labels a student types. */
+.nlLabelMark { fill: var(--kt-purple); }
+.nlBar { stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.nlLabel .nlBar, g.nlLabel line { stroke: var(--kt-ink); }
+g.nlLabelMark line { stroke: var(--kt-purple); }
+.nlUnit { fill: var(--kt-purple); font-weight: 800; letter-spacing: .3px; }
+.nlGuide { stroke: var(--kt-purple); stroke-width: 3; stroke-dasharray: 5 5; }
+.nlWrap { position: relative; }
+.nlTypeSlot { position: absolute; transform: translate(-50%, -50%); width: 48px; height: 44px; }
+.nlTypeShow { position: absolute; inset: 2px; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: #fff; color: var(--kt-ink); font-size: 15px; font-weight: 800; pointer-events: none; }
+.nlTypeSlot:focus-within .nlTypeShow { display: none; }
+/* A fraction in running text: numerator over denominator. */
+.frac { display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; line-height: 1; }
+.fracStack { display: inline-flex; flex-direction: column; align-items: center; font-size: .82em; line-height: 1.05; }
+.fracStack span:first-child { padding: 0 3px 1px; border-bottom: 2px solid currentColor; }
+.fracStack span:last-child { padding-top: 1px; }
+.tool .nlType {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0 2px; border: 2px solid var(--kt-line); border-radius: 8px;
+  background: #fff; color: var(--kt-ink); font: inherit; font-size: 15px; font-weight: 800; text-align: center;
+}
+.tool .nlType:focus { outline: 3px solid #a78bfa; outline-offset: 1px; border-color: var(--kt-purple); }
+.nlTyped { position: absolute; transform: translate(-50%, -50%); font-size: 16px; font-weight: 800; color: var(--kt-ink); white-space: nowrap; }
+.sm .nlTyped { font-size: 7px; }
+.nlStep { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; max-width: 100%; padding: 6px 10px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 2px var(--kt-line); }
+.nlStep b { font-size: 14px; font-weight: 800; color: var(--kt-ink); margin-right: 2px; }
+.nlStep output { min-width: 30px; text-align: center; font-size: 20px; font-weight: 900; color: var(--kt-ink); }
+.tool .nlStep .btn { min-height: 40px; min-width: 40px; padding: 0 12px; font-size: 16px; white-space: nowrap; }
+.tool .nlStep .btn[aria-pressed=true] { background: var(--kt-purple); color: #fff; box-shadow: 0 3px 0 #4c1d95; }
 
 /* Hundreds board: 10 columns; marked squares teal, hidden squares a gold "?". */
 .board { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; width: 520px; max-width: 100%; }
@@ -107,6 +164,17 @@
 }
 .tool .sq[data-hidden=true] { border: 2px dashed var(--kt-gold); background: #fff7e0; color: #8a5a06; }
 .tool .sq[data-marked=true] { border: 2px solid #0f766e; background: var(--kt-teal); color: #fff; }
+/* Three highlight colors, so a student can mark more than one pattern (teal, gold, pink). */
+.tool .sq[data-color='2'] { border-color: #b7791f; background: var(--kt-gold); color: #3b2a04; }
+.tool .sq[data-color='3'] { border-color: #be185d; background: var(--kt-pink); color: #fff; }
+.tool button.sq[data-color='2']:hover { background: #f0a91a; }
+.tool button.sq[data-color='3']:hover { background: #ec4899; }
+.hbColors { display: flex; align-items: center; gap: 10px; }
+.hbColors span { font-size: 15px; font-weight: 800; color: var(--kt-ink); }
+.tool .hbColor { width: 44px; height: 44px; margin: 0; padding: 0; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--kt-line); cursor: pointer; background: var(--kt-teal); }
+.tool .hbColor[data-color='2'] { background: var(--kt-gold); } .tool .hbColor[data-color='3'] { background: var(--kt-pink); }
+.tool .hbColor[aria-checked=true] { box-shadow: 0 0 0 4px var(--kt-purple); }
+.sm .hbColor { width: 22px; height: 22px; border-width: 2px; }
 .tool button.sq { cursor: pointer; }
 .tool button.sq:hover { background: var(--kt-soft); }
 .tool button.sq[data-hidden=true]:hover { background: #ffefc2; }
@@ -129,3 +197,124 @@
 }
 @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes lcSnap { 0% { transform: translateX(18px); opacity: .3; } 70% { transform: translateX(-1px); opacity: 1; } 100% { transform: none; } }
+
+/* A domino for a quick look: two groups of dots with a line between them. */
+.pileDomino { position: absolute; left: 21%; right: 21%; top: 9%; bottom: 9%; border: 4px solid var(--kt-ink); border-radius: 18px; background: #fff; }
+.pileDomino::after { content: ''; position: absolute; left: 50%; top: 8%; bottom: 8%; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--kt-ink); opacity: .55; }
+.sm .pileDomino { border-width: 2px; border-radius: 7px; } .sm .pileDomino::after { width: 2px; margin-left: -1px; }
+
+/* Base-ten blocks: a hundreds, tens and ones mat. One unit is --kt-unit, so a rod is ten cubes long and a flat is ten rods wide. */
+.b10 { display: flex; align-items: stretch; gap: 0; padding: 0; max-width: 100%; overflow-x: auto; border: 3px solid var(--kt-ink); background: #fff; }
+.lg .b10[data-wide=true] { --kt-unit: 11px; }   /* three columns: a little smaller so the mat fits a student card */
+.sm .b10 { border-width: 1px; }
+.b10Col { display: flex; flex-direction: column; align-items: center; gap: calc(var(--kt-unit) * .6); padding: calc(var(--kt-unit) * .7); min-width: calc(var(--kt-unit) * 8.5); }
+.b10Col + .b10Col { border-left: 3px solid var(--kt-ink); }
+.sm .b10Col + .b10Col { border-left-width: 1px; }
+.b10Col[data-place=tens] { min-width: calc(var(--kt-unit) * 13); max-width: calc(var(--kt-unit) * 21); }
+.b10Col[data-place=hundreds] { min-width: calc(var(--kt-unit) * 12.5); }
+.b10Head { font-size: 15px; font-weight: 900; color: var(--kt-purple); letter-spacing: .3px; }
+.sm .b10Head { font-size: 7px; }
+.b10Pieces { flex: 1; display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: calc(var(--kt-unit) * .45); min-height: calc(var(--kt-unit) * 10.5); }
+.b10Col[data-place=ones] .b10Pieces { display: grid; grid-template-columns: repeat(5, var(--kt-unit)); grid-auto-rows: var(--kt-unit); gap: calc(var(--kt-unit) * .4); align-content: start; }
+.b10Piece { position: relative; display: block; border: 1.5px solid rgb(36 18 79 / .55); border-radius: 2px; }
+.sm .b10Piece { border-width: .5px; border-radius: 1px; }
+.b10Piece[data-place=ones] { width: var(--kt-unit); height: var(--kt-unit); background: #f7b733; }
+.b10Piece[data-place=tens] { width: var(--kt-unit); height: calc(var(--kt-unit) * 10); background: repeating-linear-gradient(to bottom, #2dd4bf 0, #2dd4bf calc(var(--kt-unit) - 1.5px), rgb(36 18 79 / .5) calc(var(--kt-unit) - 1.5px), rgb(36 18 79 / .5) var(--kt-unit)); }
+.b10Piece[data-place=hundreds] { width: calc(var(--kt-unit) * 10); height: calc(var(--kt-unit) * 10); background-color: #a78bfa;
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--kt-unit) - 1.5px), rgb(36 18 79 / .5) calc(var(--kt-unit) - 1.5px), rgb(36 18 79 / .5) var(--kt-unit)), repeating-linear-gradient(to right, transparent 0, transparent calc(var(--kt-unit) - 1.5px), rgb(36 18 79 / .5) calc(var(--kt-unit) - 1.5px), rgb(36 18 79 / .5) var(--kt-unit)); }
+/* Hundreds fan out so each one can be counted: two units of every flat show, five to a row. */
+.b10Col[data-place=hundreds] .b10Pieces { flex: none; justify-content: flex-start; align-content: flex-start; gap: calc(var(--kt-unit) * .6) 0; width: calc(var(--kt-unit) * 18); max-width: none; padding-right: calc(var(--kt-unit) * 8); min-height: calc(var(--kt-unit) * 10.5); }
+.b10Col[data-place=hundreds] .b10Piece { margin-right: calc(var(--kt-unit) * -8); box-shadow: -2px 0 0 #fff; }
+/* Sticks and bundles: a single stick, ten sticks with a band, and ten bundles tied together. */
+.b10[data-sticks=true] .b10Col[data-place=ones] .b10Pieces { display: flex; gap: calc(var(--kt-unit) * .35); }
+.b10[data-sticks=true] .b10Piece { border-radius: calc(var(--kt-unit) * .3); border-color: rgb(120 72 20 / .7); }
+.b10[data-sticks=true] .b10Piece[data-place=ones] { width: calc(var(--kt-unit) * .55); height: calc(var(--kt-unit) * 7); background: #e7c08a; }
+.b10[data-sticks=true] .b10Piece[data-place=tens] { width: calc(var(--kt-unit) * 2.6); height: calc(var(--kt-unit) * 7); background: repeating-linear-gradient(to right, #e7c08a 0, #e7c08a calc(var(--kt-unit) * .2), rgb(120 72 20 / .65) calc(var(--kt-unit) * .2), rgb(120 72 20 / .65) calc(var(--kt-unit) * .26)); }
+.b10[data-sticks=true] .b10Piece[data-place=hundreds] { width: calc(var(--kt-unit) * 9); height: calc(var(--kt-unit) * 7); background-color: #e7c08a;
+  background-image: repeating-linear-gradient(to right, transparent 0, transparent calc(var(--kt-unit) * .82), rgb(120 72 20 / .75) calc(var(--kt-unit) * .82), rgb(120 72 20 / .75) calc(var(--kt-unit) * .9)); }
+.b10[data-sticks=true] .b10Col[data-place=hundreds] .b10Piece { margin-right: calc(var(--kt-unit) * -7); }
+.b10Piece i { position: absolute; left: -2px; right: -2px; top: 50%; transform: translateY(-50%); padding: 1px 0; border-radius: 4px; background: #e5484d; border: 1.5px solid #c8323a; color: #fff; font-size: 11px; font-weight: 900; font-style: normal; line-height: 1.25; text-align: center; }
+.sm .b10Piece i { left: -1px; right: -1px; height: 3px; padding: 0; border-width: .5px; border-radius: 1px; font-size: 0; }
+.b10Btns { display: flex; gap: 8px; }
+.tool .b10Btns .btn { min-width: 46px; padding: 0 12px; font-size: 22px; line-height: 1; }
+
+/* Unit tiles: square tiles on a grid. An outlined rectangle is the shape to cover. */
+.utGrid { --kt-tile: 40px; display: grid; grid-auto-rows: var(--kt-tile); gap: 3px; padding: 3px; border-radius: 8px; background: #d9d2f3; max-width: 100%; }
+.utGrid[data-size=l] { --kt-tile: 52px; } .utGrid[data-size=s] { --kt-tile: 34px; }
+.sm .utGrid { --kt-tile: 12px; gap: 1px; padding: 1px; border-radius: 3px; } .sm .utGrid[data-size=l] { --kt-tile: 15px; } .sm .utGrid[data-size=s] { --kt-tile: 9px; }
+.tool .utCell { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 3px; background: #fff; }
+.tool button.utCell { cursor: pointer; }
+.tool button.utCell:hover { background: var(--kt-soft); }
+.tool .utCell[data-cover] { background: #fff7d6; }
+.tool .utCell[data-tile] { border-radius: 4px; box-shadow: inset 0 0 0 2px rgb(36 18 79 / .45), inset 0 5px 0 rgb(255 255 255 / .35); }
+.tool .utCell[data-tile='1'] { background: #60a5fa; } .tool .utCell[data-tile='2'] { background: #f87171; } .tool .utCell[data-tile='3'] { background: #fbbf24; } .tool .utCell[data-tile='4'] { background: #4ade80; }
+.tool button.utCell[data-tile]:hover { filter: brightness(1.07); }
+.sm .utCell[data-tile] { box-shadow: inset 0 0 0 .5px rgb(36 18 79 / .5); border-radius: 1px; }
+/* The outer edge of the rectangle to cover: a thick line on the squares along it. */
+.utCell[data-edge*=t] { border-top: 4px solid var(--kt-ink); } .utCell[data-edge*=b] { border-bottom: 4px solid var(--kt-ink); }
+.utCell[data-edge*=l] { border-left: 4px solid var(--kt-ink); } .utCell[data-edge*=r] { border-right: 4px solid var(--kt-ink); }
+.sm .utCell[data-edge*=t] { border-top-width: 1.5px; } .sm .utCell[data-edge*=b] { border-bottom-width: 1.5px; } .sm .utCell[data-edge*=l] { border-left-width: 1.5px; } .sm .utCell[data-edge*=r] { border-right-width: 1.5px; }
+.tool .utSwatch { width: 44px; height: 44px; margin: 0; padding: 0; border-radius: 8px; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--kt-line); cursor: pointer; background: #60a5fa; }
+.tool .utSwatch[data-color='2'] { background: #f87171; } .tool .utSwatch[data-color='3'] { background: #fbbf24; } .tool .utSwatch[data-color='4'] { background: #4ade80; }
+.tool .utSwatch[aria-checked=true] { box-shadow: 0 0 0 4px var(--kt-purple); }
+.sm .utSwatch { width: 22px; height: 22px; border-width: 2px; border-radius: 4px; }
+
+/* Counters with cups (regrouping): loose counters, a cup that holds ten of them, and a tray that holds ten cups. */
+.b10[data-cups=true] .b10Col[data-place=ones] .b10Pieces { grid-template-columns: repeat(5, calc(var(--kt-unit) * 1.5)); grid-auto-rows: calc(var(--kt-unit) * 1.5); }
+.b10[data-cups=true] .b10Piece[data-place=ones] { width: calc(var(--kt-unit) * 1.5); height: calc(var(--kt-unit) * 1.5); border-radius: 50%; border-color: #b7791f; background: radial-gradient(circle at 35% 30%, #ffe9a8, #f7b733 62%); }
+.b10[data-cups=true] .b10Piece[data-place=tens] { width: calc(var(--kt-unit) * 3.4); height: calc(var(--kt-unit) * 7.6); border: 2px solid #7c3aed; border-top-width: calc(var(--kt-unit) * .4); border-radius: 3px 3px calc(var(--kt-unit) * .9) calc(var(--kt-unit) * .9);
+  background: radial-gradient(circle, #f7b733 0 34%, #b7791f 35% 42%, transparent 44%) 0 0 / 50% 20%, #fff; }
+.b10[data-cups=true] .b10Piece[data-place=hundreds] { width: calc(var(--kt-unit) * 10); height: calc(var(--kt-unit) * 7.6); border: 2px solid #7c3aed; border-radius: 6px;
+  background: radial-gradient(ellipse 36% 42% at center, #c4b5fd 0 92%, #7c3aed 93% 100%, transparent 101%) 0 0 / 20% 50%, #f5f3ff; }
+.b10[data-cups=true] .b10Col[data-place=hundreds] .b10Piece { margin-right: calc(var(--kt-unit) * -8); }
+.sm .b10[data-cups=true] .b10Piece[data-place=tens], .sm .b10[data-cups=true] .b10Piece[data-place=hundreds] { border-width: 1px; }
+
+/* Place value chart: periods of three columns, a digit or a pile of disks in each. */
+.pvc { display: flex; align-items: stretch; gap: 0; padding: 0; max-width: 100%; overflow-x: auto; border: 3px solid var(--kt-ink); background: #fff; }
+.sm .pvc { border-width: 1px; }
+.pvcGroup { display: flex; flex-direction: column; }
+.pvcGroup + .pvcGroup { border-left: 3px solid var(--kt-ink); }
+.pvcGroup[data-decimal=true] { position: relative; border-left-style: double; border-left-width: 7px; }
+.pvcGroup[data-decimal=true]::before { content: ''; position: absolute; left: -9px; bottom: 34%; width: 11px; height: 11px; border-radius: 50%; background: var(--kt-ink); z-index: 1; }
+.sm .pvcGroup + .pvcGroup { border-left-width: 1px; } .sm .pvcGroup[data-decimal=true] { border-left-width: 3px; } .sm .pvcGroup[data-decimal=true]::before { left: -4px; width: 4px; height: 4px; }
+.pvcPeriod { padding: 5px 8px; text-align: center; font-size: 14px; font-weight: 900; letter-spacing: .3px; color: #fff; background: var(--kt-ink); }
+.sm .pvcPeriod { padding: 1px 2px; font-size: 6px; }
+.pvcCols { flex: 1; display: flex; }
+.pvcCol { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 6px 10px; min-width: 76px; }
+.pvcCol + .pvcCol { border-left: 2px solid #c4b5fd; }
+.sm .pvcCol { gap: 2px; padding: 2px; min-width: 20px; } .sm .pvcCol + .pvcCol { border-left-width: 1px; }
+.pvcHead { font-size: 12px; font-weight: 800; color: var(--kt-purple); white-space: nowrap; }
+.sm .pvcHead { font-size: 5px; }
+.pvcDigit { font-size: 46px; font-weight: 900; line-height: 1; color: var(--kt-ink); font-variant-numeric: tabular-nums; }
+.sm .pvcDigit { font-size: 13px; }
+.pvcDisks { flex: 1; display: grid; grid-template-columns: repeat(2, 30px); grid-auto-rows: 30px; gap: 3px; align-content: start; min-height: 162px; }
+.sm .pvcDisks { grid-template-columns: repeat(2, 8px); grid-auto-rows: 8px; gap: 1px; min-height: 44px; }
+.pvcDisk { display: grid; place-items: center; border-radius: 50%; border: 2px solid rgb(36 18 79 / .55); background: #fde68a; color: var(--kt-ink); font-size: 9.5px; font-weight: 900; letter-spacing: -.3px; }
+.pvcCol[data-place='1'] .pvcDisk { background: #99f6e4; } .pvcCol[data-place='2'] .pvcDisk { background: #ddd6fe; }
+.sm .pvcDisk { border-width: .5px; font-size: 0; }
+.pvcBtns { display: flex; gap: 5px; }
+.tool .pvcBtns .btn { min-width: 30px; min-height: 34px; padding: 0 8px; font-size: 20px; line-height: 1; }
+
+/* Decimal grids: one whole cut into tenths (strips) or hundredths (small squares). */
+.usRow { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; max-width: 100%; }
+.sm .usRow { gap: 5px; }
+.usSquare { --kt-us: 220px; width: var(--kt-us); height: var(--kt-us); display: grid; grid-auto-flow: column; grid-template-rows: 1fr; grid-auto-columns: 1fr; gap: 2px; padding: 2px; border: 4px solid var(--kt-ink); border-radius: 6px; background: var(--kt-ink); }
+.usSquare[data-parts='100'] { grid-template-rows: repeat(10, 1fr); gap: 1px; }
+.sm .usSquare { --kt-us: 62px; gap: 1px; padding: 1px; border-width: 1.5px; border-radius: 2px; } .sm .usSquare[data-parts='100'] { gap: .5px; }
+.tool .usPart { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 1px; background: #fff; }
+.tool button.usPart { cursor: pointer; }
+.tool button.usPart:hover { background: var(--kt-soft); }
+.tool .usPart[data-on=true] { background: #2dd4bf; }
+.tool button.usPart[data-on=true]:hover { filter: brightness(1.08); }
+
+/* Jumps on a number line: one arc for each jump the marker made, with its size. */
+.nlHop { fill: none; stroke: var(--kt-purple); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 2 7; }
+.nlHopText { fill: var(--kt-purple); font-weight: 900; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+
+/* The thousand on a base-ten mat: a cube ten hundreds deep, with its value on the front. */
+.lg .b10[data-four=true] { --kt-unit: 9px; }
+.b10Col[data-place=thousands] { min-width: calc(var(--kt-unit) * 13.5); max-width: calc(var(--kt-unit) * 26); }
+.b10Piece[data-place=thousands] { width: calc(var(--kt-unit) * 10); height: calc(var(--kt-unit) * 10); margin: calc(var(--kt-unit) * 1.4) calc(var(--kt-unit) * 1.4) 0 0; background-color: #f472b6; box-shadow: calc(var(--kt-unit) * .7) calc(var(--kt-unit) * -.7) 0 #db2777, calc(var(--kt-unit) * 1.4) calc(var(--kt-unit) * -1.4) 0 #be185d;
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--kt-unit) - 1px), rgb(36 18 79 / .35) calc(var(--kt-unit) - 1px), rgb(36 18 79 / .35) var(--kt-unit)), repeating-linear-gradient(to right, transparent 0, transparent calc(var(--kt-unit) - 1px), rgb(36 18 79 / .35) calc(var(--kt-unit) - 1px), rgb(36 18 79 / .35) var(--kt-unit)); }
+.b10Col[data-place=thousands] .b10Piece + .b10Piece { margin-left: calc(var(--kt-unit) * -7.4); }
+.b10Piece[data-place=thousands] i { background: #24124f; border-color: #24124f; }

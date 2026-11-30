@@ -1,5 +1,5 @@
 {
- "about": "KnowHippo intervention skill map, Texas K-5 math. Drafted 2026-11-22 from the 246 active Texas K-5 math standards; one level per grade since 11-27 (Counting & Cardinality's two Kinder levels and Lines, Angles & Coordinates' two grade 4 levels merged); toolkit from Kennady 11-26. Personal Financial Literacy is off the map. Review copy: Claude outputs/hippo-trail-k5-math-skill-map-2026-11-22.xlsx.",
+ "about": "KnowHippo intervention skill map, Texas K-5 math. Drafted 2026-11-22 from the 246 active Texas K-5 math standards; one level per grade since 11-27 (Counting & Cardinality's two Kinder levels and Lines, Angles & Coordinates' two grade 4 levels merged); toolkit from Kennady 11-26. Personal Financial Literacy is off the map. Review copy: Claude outputs/hippo-trail-k5-math-skill-map-2026-11-22.xlsx. Counting collections and Sticks and bundles joined the toolkit 11-29 (ways of using counters and base-ten materials that Kennady asked to list on their own). Unit squares was split 11-29 (Kennady): the decimal model is Decimal grids in Place value, and Unit squares for area and perimeter is a Geometry tool, a way of using unit tiles that the five area skills list.",
  "zones": [
   "Whole Numbers",
   "Operations",
@@ -254,7 +254,7 @@
   },
   {
    "code": "US",
-   "name": "Unit squares",
+   "name": "Decimal grids (tenths and hundredths)",
    "group": "Place value",
    "onList": true,
    "order": 5
@@ -461,6 +461,27 @@
    "group": "Graphic organizers",
    "onList": false,
    "order": 34
+  },
+  {
+   "code": "PIL",
+   "name": "Counting collections: bears, buttons and other objects moved into a cup (a counting jar), touched or lined up",
+   "group": "Early number",
+   "onList": true,
+   "order": 35
+  },
+  {
+   "code": "STK",
+   "name": "Sticks and bundles: single sticks, and ten sticks with a band",
+   "group": "Early number",
+   "onList": true,
+   "order": 36
+  },
+  {
+   "code": "USQ",
+   "name": "Unit squares (area and perimeter)",
+   "group": "Geometry",
+   "onList": true,
+   "order": 37
   }
  ],
  "skills": [
@@ -495,7 +516,8 @@
    ],
    "tools": [
     "CTR",
-    "LC"
+    "LC",
+    "PIL"
    ]
   },
   {
@@ -588,7 +610,9 @@
    "tools": [
     "CTR",
     "LC",
-    "TF"
+    "TF",
+    "PIL",
+    "STK"
    ]
   },
   {
@@ -697,7 +721,9 @@
    "tools": [
     "NL",
     "HB",
-    "LC"
+    "LC",
+    "PIL",
+    "STK"
    ]
   },
   {
@@ -716,7 +742,8 @@
    ],
    "tools": [
     "PVT",
-    "B10"
+    "B10",
+    "STK"
    ]
   },
   {
@@ -4010,8 +4037,8 @@
     "SA3.1"
    ],
    "tools": [
-    "US",
-    "UT"
+    "UT",
+    "USQ"
    ]
   },
   {
@@ -4029,8 +4056,8 @@
     "MD2.1"
    ],
    "tools": [
-    "US",
-    "UT"
+    "UT",
+    "USQ"
    ]
   },
   {
@@ -4048,8 +4075,8 @@
     "SA3.5"
    ],
    "tools": [
-    "US",
-    "UT"
+    "UT",
+    "USQ"
    ]
   },
   {
@@ -4086,8 +4113,8 @@
     "AP2.3"
    ],
    "tools": [
-    "US",
-    "UT"
+    "UT",
+    "USQ"
    ]
   },
   {
@@ -4105,8 +4132,8 @@
     "MD3.3"
    ],
    "tools": [
-    "US",
-    "UT"
+    "UT",
+    "USQ"
    ]
   },
   {

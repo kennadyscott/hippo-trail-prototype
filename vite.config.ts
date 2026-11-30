@@ -13,6 +13,7 @@ export default defineConfig({
     alias: [
       {find: '@/lib', replacement: at('./src/khi/lib')},
       {find: '@/components', replacement: at('./src/khi/components')},
+      {find: 'next/font/google', replacement: at('./src/shims/next/font/google.ts')},
       {find: 'next/link', replacement: at('./src/shims/next/link.tsx')},
       {find: 'next/navigation', replacement: at('./src/shims/next/navigation.ts')},
     ],

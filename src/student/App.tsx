@@ -45,7 +45,7 @@ const LESSON_MINUTES = 10
 export function App() {
   const init = useMemo(load, [])
   const [name, setName] = useState<TrailName>(loadName)
-  const [grade, setGrade] = useState(() => { try { const v = Number(localStorage.getItem('hippo-trail-grade')); return v >= 0 && v <= 5 && localStorage.getItem('hippo-trail-grade') !== null ? v : 3 } catch { return 3 } })
+  const [grade, setGrade] = useState(() => { try { const v = Number(localStorage.getItem('hippo-trail-grade')); return v >= 0 && v <= 6 && localStorage.getItem('hippo-trail-grade') !== null ? v : 3 } catch { return 3 } })
   setStudentGrade(grade)
   const [layout, setLayoutState] = useState<Layout>(() => { try { const v = localStorage.getItem('hippo-trail-layout'); return v === 'C' || v === 'D' ? v : 'A' } catch { return 'A' } })
   const setLayout = (l: Layout) => { setLayoutState(l); try { localStorage.setItem('hippo-trail-layout', l) } catch { /* ignore */ } }
@@ -113,7 +113,7 @@ export function App() {
       <Header grade={grade} onHome={() => setView({name: 'home'})}/>
       {page}
     </div>
-    <ScreenBar active={view.name} onJump={jump} name={name} onName={n => { setName(n); saveName(n) }} trail={trail} level={P.level}
+    <ScreenBar active={view.name} onJump={jump} lessons={levelSkills.filter(playable)} lesson={view.name === 'lesson' ? view.code : ''} onLesson={code => play(code)} name={name} onName={n => { setName(n); saveName(n) }} trail={trail} level={P.level}
       onTrail={t => { setTrail(t); setView({name: 'climb'}) }} onLevel={l => { update(p => ({...p, level: l, review: null})); setView({name: 'climb'}) }}
       onReset={() => { setProg(structuredClone(START)); setTrail('CC'); setView({name: 'home'}) }}
       grade={grade} onGrade={g => { setGrade(g); try { localStorage.setItem('hippo-trail-grade', String(g)) } catch { /* ignore */ } setStudentGrade(g); setProg(all => Object.fromEntries(Object.entries(all).map(([k, v]) => [k, {...v, finished: false, level: Math.min(v.level, summitLevel(k as TrailCode))}])) as Record<TrailCode, Progress>); setView({name: 'climb'}) }}/>
@@ -348,7 +348,7 @@ function Climb(p: ClimbProps) {
     </div>
   </main>
 }
-const TOOL_WORDS: Record<string, string> = {CTR: 'counters', LC: 'linking cubes', TF: 'ten frames', NL: 'number line', HB: 'hundreds board'}
+const TOOL_WORDS: Record<string, string> = {CTR: 'counters', LC: 'linking cubes', TF: 'ten frames', NL: 'number line', HB: 'hundreds board', B10: 'base-ten blocks', PVC: 'place value chart', US: 'decimal grids', UT: 'unit tiles'}
 
 /* ---------- D: the drawn mountain (the earlier climb page, kept as an option) ---------- */
 function ClimbDrawn(p: ClimbProps) {
@@ -423,7 +423,7 @@ function HippoCheck({name, trail, onDone, onBack}: {name: string; trail: TrailCo
 
 /* ---------- Quick review: skills already passed come back ---------- */
 function QuickReview({trail, P, onBack}: {trail: TrailCode; P: Progress; onBack: () => void}) {
-  const items = useMemo(() => skillsMastered(trail, P).filter(playable).slice(-3).map(s => ({skill: s, item: stepsFor(s).mastery.items[0] as Item})), [trail, P])
+  const items = useMemo(() => skillsMastered(trail, P).filter(playable).slice(-6).map(s => ({skill: s, item: (stepsFor(s).mastery.items.find(it => it.say === undefined && !it.flash) ?? stepsFor(s).warmup.items.find(it => it.say === undefined && !it.flash)) as Item | undefined})).filter((x): x is {skill: KhiSkill; item: Item} => !!x.item).slice(-3), [trail, P])
   const [i, setI] = useState(0), [picked, setPicked] = useState<number | null>(null), [right, setRight] = useState(0)
   return <main className="gw-world gw-detail"><div className="gw-detail-heading"><div>
       <button type="button" className="gw-back" onClick={onBack}>‹ My Learning</button>
@@ -595,8 +595,12 @@ const TOOLS: {code: ToolCode; name: string; about: string; start: Scene}[] = [
   {code: 'LC', name: 'Linking cubes', about: 'Build trains and compare', start: blankScene('LC', 20)},
   {code: 'NL', name: 'Number line', about: 'Count on and jump', start: blankScene('NL', 20)},
   {code: 'HB', name: 'Hundreds board', about: 'Find patterns to 100', start: blankScene('HB', 100)},
+  {code: 'B10', name: 'Base-ten blocks', about: 'Hundreds, tens and ones', start: blankScene('B10', 120)},
+  {code: 'PVC', name: 'Place value chart', about: 'Give every place its digit', start: blankScene('PVC', 1234)},
+  {code: 'US', name: 'Decimal grids', about: 'Shade tenths and hundredths', start: blankScene('US', 1.25)},
+  {code: 'UT', name: 'Unit tiles', about: 'Build rows and rectangles', start: blankScene('UT', 24)},
 ]
-const SOON = ['Base-ten blocks', 'Place value chart', 'Fraction bars', 'Geoboard']
+const SOON = ['Fraction bars', 'Geoboard', 'Clocks', 'Coins']
 function Tools({onBack}: {onBack: () => void}) {
   const [pick, setPick] = useState<ToolCode>('TF'), [scenes, setScenes] = useState<Record<string, Scene>>(() => Object.fromEntries(TOOLS.map(t => [t.code, t.start])))
   const t = TOOLS.find(x => x.code === pick)!
@@ -618,15 +622,17 @@ function Tools({onBack}: {onBack: () => void}) {
 
 /* ---------- prototype screen bar (not part of KnowHippo) ---------- */
 const SCREENS: [string, string][] = [['home', 'Home'], ['check', 'Hippo Check'], ['climb', 'Climb map'], ['lesson', 'Lesson'], ['levelup', 'Level up'], ['stepback', 'Step back'], ['review', 'Quick review'], ['tools', 'Math tools']]
-function ScreenBar({active, onJump, name, onName, trail, level, onTrail, onLevel, onReset, grade, onGrade}: {active: string; onJump: (to: string) => void; name: TrailName; onName: (n: TrailName) => void; trail: TrailCode; level: number; onTrail: (t: TrailCode) => void; onLevel: (l: number) => void; onReset: () => void; grade: number; onGrade: (g: number) => void}) {
+function ScreenBar({active, onJump, lessons, lesson, onLesson, name, onName, trail, level, onTrail, onLevel, onReset, grade, onGrade}: {active: string; onJump: (to: string) => void; lessons: KhiSkill[]; lesson: string; onLesson: (code: string) => void; name: TrailName; onName: (n: TrailName) => void; trail: TrailCode; level: number; onTrail: (t: TrailCode) => void; onLevel: (l: number) => void; onReset: () => void; grade: number; onGrade: (g: number) => void}) {
   return <nav className="ht-screenbar" aria-label="Prototype screens">
     <b>Prototype screens</b>
     <div className="ht-sb-screens">{SCREENS.map(([k, l]) => <button key={k} type="button" aria-current={active === k || (k === 'climb' && active === 'adventures') ? 'true' : undefined} onClick={() => onJump(k)}>{l}</button>)}</div>
     <div className="ht-sb-opts">
       <label>Name <select value={name} onChange={e => onName(e.target.value as TrailName)}>{NAMES.map(n => <option key={n}>{n}</option>)}</select></label>
-      <label>Grade <select value={grade} onChange={e => onGrade(Number(e.target.value))}>{[0, 1, 2, 3, 4, 5].map(g => <option key={g} value={g}>{g === 0 ? 'K' : g}</option>)}</select></label>
+      <label>Grade <select value={grade} onChange={e => onGrade(Number(e.target.value))}>{[0, 1, 2, 3, 4, 5, 6].map(g => <option key={g} value={g}>{g === 0 ? 'K' : g}</option>)}</select></label>
       <label>Climb <select value={trail} onChange={e => onTrail(e.target.value as TrailCode)}>{(Object.keys(TRAILS) as TrailCode[]).map(t => <option key={t} value={t}>{TRAILS[t].name}</option>)}</select></label>
       <label>Level <select value={level} onChange={e => onLevel(Number(e.target.value))}>{climbLevels(trail).map(l => <option key={l} value={l}>{l}{l > TRAILS[trail].playableTo ? ' (preview)' : ''}</option>)}</select></label>
+      {/* Any lesson in this camp, without playing the ones before it (students go in order). */}
+      <label>Lesson <select value={lesson} onChange={e => { if (e.target.value) onLesson(e.target.value) }}><option value="">Pick one…</option>{lessons.map(k => <option key={k.code} value={k.code}>{k.name}</option>)}</select></label>
       <button type="button" onClick={onReset}>Start over</button>
     </div>
   </nav>

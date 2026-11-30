@@ -392,3 +392,5 @@
   .ht-lesson .ht-card { padding: 16px; }
 }
 
+
+.ht-sb-opts select { max-width: 230px; }

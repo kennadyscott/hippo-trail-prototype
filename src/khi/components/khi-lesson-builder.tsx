@@ -3,9 +3,11 @@ import Link from 'next/link'
 import {useCallback,useMemo,useState} from 'react'
 import {useRouter} from 'next/navigation'
 import {ToolView} from './khi-tools'
-import {LessonPreview,StepView,type StepNo} from './khi-player'
-import {BUILT_TOOLS,DEFAULT_HINTS,HINT_KEYS,HINT_LABELS,MOVE_OPTIONS,STEP_NAMES,TRAIL_NAME,draftItem,draftLesson,draftMoves,isBuiltTool,sceneNumber,shownScene,blankScene,type Item,type LessonSteps,type Move,type Problem,type ToolCode} from '@/lib/khi-steps'
-import {KHI_REVIEW_KIND,khiStatusLabel,type KhiLessonDetail,type KhiMap,type KhiSkill} from '@/lib/khi-contract'
+import {LessonPreview,StepView,khiFont,type StepNo} from './khi-player'
+/** What a number box holds: 0 to the biggest number a lesson can use, whole or with up to three decimal places (Grades 4 and 5). */
+const boxNum=(v:string)=>Math.max(0,Math.min(NUM_MAX,Math.round((Number(v)||0)*1000)/1000))
+import {NUM_MAX,pvcScene,GROUP_WORDS,lookParts,pileEach,BUILT_TOOLS,DEFAULT_HINTS,HINT_KEYS,HINT_LABELS,MOVE_OPTIONS,STEP_NAMES,TRAIL_NAME,countsSets,draftItem,draftLesson,draftShowMe,fitLabel,isBuiltTool,lessonFit,likeProblem,problemPrompt,shownNumber,shownScene,fillSeq,hearChoices,numberName,type LookShown,pileScene,PILE_LOOKS,type PileLayout,type PileLook,type PileWay,PROBLEM_KINDS,type Item,type LessonSteps,type Move,type Problem,type ProblemKind,type ToolCode} from '@/lib/khi-steps'
+import {KHI_REVIEW_KIND,NO_STEPS,khiStatusLabel,khiStepPlan,type KhiLessonDetail,type KhiMap,type KhiSkill} from '@/lib/khi-contract'
 import {knowHowSteps} from '@/lib/know-how-review'
 import styles from './khi.module.css'
 /**
@@ -25,7 +27,10 @@ export function KhiLessonBuilder({data,initial,canEdit,preview,startStep,openPre
  const fresh=useCallback(()=>draftLesson(draftOf(skill),data.prereq?draftOf(data.prereq):null),[skill,data.prereq])
  const [steps,setSteps]=useState<LessonSteps>(initial),[step,setStep]=useState<StepNo>(startStep),[dirty,setDirty]=useState(!data.steps)
  const [busy,setBusy]=useState(false),[msg,setMsg]=useState<{text:string;error?:boolean}|null>(null),[full,setFull]=useState(openPreview),[note,setNote]=useState<null|'feedback'|'stuck'>(null),[noteText,setNoteText]=useState('')
+ // The quick preview starts over whenever the lesson changes at all (a number changed for another of the same length included).
+ const sig=useMemo(()=>{let h=5381;const t=JSON.stringify(steps);for(let k=0;k<t.length;k++)h=((h*33)^t.charCodeAt(k))>>>0;return h.toString(36)},[steps])
  const cat=map.categories.find(c=>c.code===skill.category),grade=cat?.levels.find(l=>l.levelNo===skill.level)?.grade
+ const fit=lessonFit({code:skill.code,name:skill.name,levelNo:skill.level,categoryCode:skill.category,tools:skill.tools})
  const built=skill.tools.filter(isBuiltTool) as ToolCode[],toolChoices=(built.length?built:[...BUILT_TOOLS]) as ToolCode[]
  const edit=(f:(s:LessonSteps)=>LessonSteps)=>{setSteps(s=>f(structuredClone(s)));setDirty(true);setMsg(null)}
  const status=data.review?.status??'none'
@@ -43,10 +48,25 @@ export function KhiLessonBuilder({data,initial,canEdit,preview,startStep,openPre
    setNote(null);setNoteText('');setMsg({text:decision==='approved'?'Approved.':`Marked ${decision==='stuck'?'Stuck':'Feedback'}.`});router.refresh()
   }catch(e){setMsg({text:e instanceof Error?e.message:'Could not save the review.',error:true})}finally{setBusy(false)}
  }
+ // Step-by-step approval (Kennady, November 27, 2026): each step is approved on its own; the fifth approval approves the lesson.
+ const marks=data.review?.steps??NO_STEPS,okCount=marks.filter(Boolean).length
+ async function approveStep(k:StepNo,approve:boolean){
+  if(!data.review||!data.revision)return
+  setBusy(true);setMsg(null)
+  try{
+   const plan=khiStepPlan(data.review,k,approve,data.revision)
+   for(const w of plan)await post('/api/publisher-review',{kind:KHI_REVIEW_KIND,recordId:skill.id,...w})
+   const n=okCount+(approve?(marks[k-1]?0:1):(marks[k-1]?-1:0))
+   setMsg({text:!approve?`${STEP_NAMES[k-1]} is back to review.`:n===5?'All five steps are approved. The lesson is approved.':`${STEP_NAMES[k-1]} approved. ${n} of 5 steps.`});router.refresh()
+  }catch(e){setMsg({text:e instanceof Error?e.message:'Could not save the review.',error:true})}finally{setBusy(false)}
+ }
  const reviewBlocked=!canEdit?'Only V2 editors can review lessons.':dirty?'Save your changes before reviewing.':!data.review?'Save the lesson before reviewing it.':null
  const reviewButtons=(dark:boolean)=><div className={styles.revActions}>
   <span className={styles.statusPill} data-status={status}>{khiStatusLabel[status]}</span>
-  <button type="button" className={styles.btnGood} disabled={busy||!!reviewBlocked} title={reviewBlocked??undefined} onClick={()=>decide('approved')}>Approve lesson</button>
+  <span className={styles.stepCount} data-all={okCount===5}>{okCount} of 5 steps approved</span>
+  {marks[step-1]?<button type="button" className={styles.btn} disabled={busy||!!reviewBlocked} title={reviewBlocked??undefined} onClick={()=>approveStep(step,false)}>Un-approve {STEP_NAMES[step-1]}</button>
+   :<button type="button" className={styles.btnGood} disabled={busy||!!reviewBlocked} title={reviewBlocked??undefined} onClick={()=>approveStep(step,true)}>Approve step {step} · {STEP_NAMES[step-1]}</button>}
+  {okCount===5&&status!=='approved'&&<button type="button" className={styles.btnGood} disabled={busy||!!reviewBlocked} title={reviewBlocked??undefined} onClick={()=>decide('approved')}>Approve lesson</button>}
   <button type="button" className={styles.btnWarn} disabled={busy||!!reviewBlocked} title={reviewBlocked??undefined} onClick={()=>setNote('feedback')}>Feedback</button>
   <button type="button" className={styles.btnBad} disabled={busy||!!reviewBlocked} title={reviewBlocked??undefined} onClick={()=>setNote('stuck')}>Stuck</button>
   {reviewBlocked&&<span className={dark?styles.revWhyDark:styles.revWhy}>{reviewBlocked}</span>}
@@ -55,29 +75,32 @@ export function KhiLessonBuilder({data,initial,canEdit,preview,startStep,openPre
  return <div className={styles.page}>
   <p className={styles.eyebrow}><Link href={`/knowhippo/intervention/paths?cat=${skill.category}`}>← {cat?.name??skill.category} path</Link></p>
   <div className={styles.titleRow}><h1>{skill.code} · {skill.name}</h1><span className={styles.gradeTag}>Level {skill.level}{grade?` · Texas grade ${grade==='K'?'K':grade} (hidden)`:''}</span>{skill.standards.filter(s=>s.main).map(s=><b key={s.code} className={styles.teks} title={s.description}>{s.code}</b>)}{!skill.standards.some(s=>s.main)&&<span className={styles.sup}>Supporting skill</span>}</div>
+  {!fit.ready&&<p className={styles.notice} data-kind="feedback"><b>{fitLabel(fit,c=>toolName(map,c).split(' (')[0].split(':')[0].toLowerCase())}.</b> This skill needs something lessons cannot do yet, so this draft is a stand-in. You can still open and preview it; build the ready skills first.</p>}
   {data.review?.notes.map(n=><p key={n.id} className={styles.notice} data-kind={n.kind}><b>{n.kind==='stuck'?'Stuck':'Feedback'}</b> · {n.by}: {n.note}</p>)}
   <section className={styles.wf} aria-label="How a publisher builds this lesson">
-   <div><b>How a publisher builds this lesson</b><ol><li><b>Start from the draft.</b> {data.steps?'This lesson is saved; edit it here.':'This draft comes from the skill map. Nothing is saved until you press Save.'}</li><li><b>Preview the lesson</b> the way students see it.</li><li><b>Fix what’s off</b> in the middle: numbers, words, choices, moves.</li><li><b>Save</b>, then <b>Approve</b>, or mark Feedback or Stuck with a note.</li></ol></div>
+   <div><b>How a publisher builds this lesson</b><ol><li><b>Start from the draft.</b> {data.steps?'This lesson is saved; edit it here.':'This draft comes from the skill map. Nothing is saved until you press Save.'}</li><li><b>Preview the lesson</b> the way students see it.</li><li><b>Fix what’s off</b> in the middle: numbers, words, choices, moves.</li><li><b>Save</b>, then <b>approve each step</b>. When all five are approved, the lesson is approved. Or mark Feedback or Stuck with a note.</li></ol></div>
    <div className={styles.wfActions}>
-    <div className={styles.revActions}><button type="button" className={styles.btnPrimary} onClick={()=>setFull(true)}>▶ Preview lesson</button>{canEdit&&<button type="button" className={styles.btnPrimary} disabled={busy||!dirty} onClick={save}>{busy?'Saving…':dirty?'Save lesson':'Saved'}</button>}{!data.steps&&canEdit&&<button type="button" className={styles.btn} disabled={busy} onClick={()=>{if(window.confirm('Start over from the draft? Your unsaved changes go away.')){setSteps(fresh());setDirty(true)}}}>Redraft</button>}</div>
+    <div className={styles.revActions}><button type="button" className={styles.btnPrimary} onClick={()=>setFull(true)}>▶ Preview lesson</button>{canEdit&&<button type="button" className={styles.btnPrimary} disabled={busy||!dirty} onClick={save}>{busy?'Saving…':dirty?'Save lesson':'Saved'}</button>}{canEdit&&<button type="button" className={styles.btn} disabled={busy} title="Start this page over from the skill map’s draft" onClick={()=>{if(window.confirm(data.steps?'Replace everything on this page with a fresh draft from the skill map? The saved lesson stays as it is until you press Save. Step approvals stay too: un-approve any step you want reviewed again.':'Start over from the draft? Your unsaved changes go away.')){setSteps(fresh());setDirty(true);setMsg({text:data.steps?'Fresh draft loaded. Nothing is saved until you press Save.':'Fresh draft loaded.'})}}}>Redraft</button>}</div>
     {reviewButtons(false)}
     {!canEdit&&<p className={styles.hint}>{preview?'Local preview: changes stay on this page and are not saved.':'You can preview this lesson. Editing is for V2 editors.'}</p>}
     <div aria-live="polite">{msg&&<p className={msg.error?styles.err:styles.ok}>{msg.text}</p>}</div>
    </div>
   </section>
   <div className={styles.builder}>
-   <nav className={styles.card+' '+styles.steps} aria-label="Lesson steps"><p className={styles.eyebrow}>Five-step lesson</p>{STEP_NAMES.map((n,k)=><button key={n} type="button" className={styles.stepBtn} aria-current={step===k+1} onClick={()=>setStep((k+1) as StepNo)}><span className={styles.stepDot}>{k+1}</span><span><b>{n}</b><small>{['Questions on the skill it builds on','Worked example on the tool','Guided, with prompts','Same tool, no prompts','Mastery check'][k]}</small></span></button>)}</nav>
+   <nav className={styles.card+' '+styles.steps} aria-label="Lesson steps"><p className={styles.eyebrow}>Five-step lesson</p>{STEP_NAMES.map((n,k)=><button key={n} type="button" className={styles.stepBtn} aria-current={step===k+1} onClick={()=>setStep((k+1) as StepNo)}><span className={styles.stepDot} data-ok={!!marks[k]}>{marks[k]?'✓':k+1}</span><span><b>{n}</b><small>{marks[k]?`Approved · ${marks[k]!.by}`:['Questions on the skill it builds on','Worked example on the tool','Guided, with prompts','Same tool, no prompts','Mastery check'][k]}</small></span></button>)}<p className={styles.stepSum} data-all={okCount===5}>{okCount===5?(status==='approved'?'All five approved. The lesson is approved.':'All five steps approved.'):`${okCount} of 5 approved. Approve each step; the lesson is approved when all five are.`}</p></nav>
    <section className={styles.card+' '+styles.editor} aria-label="Step editor">
-    <p className={styles.eyebrow}>Step {step} · {STEP_NAMES[step-1]}</p>
+    <div className={styles.stepHead}><p className={styles.eyebrow}>Step {step} · {STEP_NAMES[step-1]}</p>
+     {marks[step-1]?<span className={styles.stepOk}><b>✓ Approved</b> {marks[step-1]!.by}{marks[step-1]!.on?` · ${new Date(marks[step-1]!.on).toLocaleDateString('en-US',{month:'short',day:'numeric'})}`:''}<button type="button" className={styles.linkBtn} disabled={busy||!!reviewBlocked} onClick={()=>approveStep(step,false)}>Un-approve</button></span>
+      :<button type="button" className={styles.btnGood} disabled={busy||!!reviewBlocked} title={reviewBlocked??undefined} onClick={()=>approveStep(step,true)}>Approve this step</button>}</div>
     {(step===1||step===5)&&<ItemsEditor items={step===1?steps.warmup.items:steps.mastery.items} tools={toolChoices} map={map} base={step===1?data.prereq??skill:skill} warm={step===1}
       passMark={steps.mastery.passMark} setPass={n=>edit(s=>{s.mastery.passMark=n;return s})}
       onChange={items=>edit(s=>{if(step===1)s.warmup.items=items;else s.mastery.items=items;return s})}/>}
-    {step===2&&<ShowMeEditor steps={steps} tools={toolChoices} map={map} edit={edit}/>}
+    {step===2&&<ShowMeEditor steps={steps} tools={toolChoices} map={map} sets={countsSets(skill)} edit={edit}/>}
     {(step===3||step===4)&&<PracticeEditor steps={steps} together={step===3} tools={toolChoices} map={map} edit={edit}/>}
    </section>
-   <section className={styles.card+' '+styles.quick} aria-label="Quick preview"><div className={styles.quickHead}><b>Quick preview</b> · this step<button type="button" className={styles.linkBtn} onClick={()=>setFull(true)}>Full student preview ↗</button></div><div className={styles.kCard+' '+styles.kCompact}><StepView key={step+JSON.stringify(steps).length} steps={steps} step={step} compact/></div></section>
+   <section className={styles.card+' '+styles.quick} aria-label="Quick preview"><div className={styles.quickHead}><b>Quick preview</b> · this step<button type="button" className={styles.linkBtn} onClick={()=>setFull(true)}>Full student preview ↗</button></div><div className={styles.kCard+' '+styles.kCompact+' '+khiFont}><StepView key={step+':'+sig} steps={steps} step={step} compact/></div></section>
   </div>
-  {full&&<LessonPreview steps={steps} skillLabel={skill.name} levelLabel={`Level ${skill.level}`} step={step} setStep={setStep} onClose={()=>setFull(false)}
+  {full&&<LessonPreview steps={steps} skillLabel={skill.name} whereLabel={`${TRAIL_NAME} · ${cat?.name??skill.category} · Camp ${skill.level}`} step={step} setStep={setStep} onClose={()=>setFull(false)}
    bar={<><div className={styles.spWho}><b>Student preview</b><span>{TRAIL_NAME} · {cat?.name} · Level {skill.level} · {skill.code} {skill.name}{dirty?' · unsaved changes':''}</span></div>
     <div className={styles.spActions}><button type="button" className={styles.btn} onClick={()=>setFull(false)}>✎ Edit this step</button>{reviewButtons(true)}<button type="button" className={styles.btn} onClick={()=>setFull(false)} aria-label="Close preview">✕ Close</button></div></>}/>}
  </div>
@@ -88,6 +111,8 @@ function ToolSelect({value,tools,map,onChange,id}:{value:string;tools:ToolCode[]
 }
 function ItemsEditor({items,tools,map,base,warm,passMark,setPass,onChange}:{items:Item[];tools:ToolCode[];map:KhiMap;base:KhiSkill;warm:boolean;passMark:number;setPass:(n:number)=>void;onChange:(items:Item[])=>void}){
  const set=(i:number,f:(it:Item)=>Item)=>onChange(items.map((it,k)=>k===i?f(structuredClone(it)):it))
+ // A question's picture can be on any built tool: a warm-up comes from the skill before, which may use a different tool than this lesson.
+ const pictureTools=[...new Set<ToolCode>([...tools,...BUILT_TOOLS])]
  return <>
   <p className={styles.srcNote}>{warm?<>Warm-up questions practice the skill this lesson builds on: <b>{base.code} {base.name}</b>. For now they are drafted from the skill map; later they come from the question bank tagged to it.</>:<>Mastery questions check <b>{base.code}</b> itself. The student app adds 2 hands-on tasks like Build it yourself.</>}</p>
   {!warm&&<label className={styles.field}>Pass mark (first try, %)<input type="number" min={50} max={100} value={passMark} onChange={e=>setPass(Math.max(50,Math.min(100,Number(e.target.value)||80)))}/></label>}
@@ -95,36 +120,70 @@ function ItemsEditor({items,tools,map,base,warm,passMark,setPass,onChange}:{item
    <div className={styles.itemHead}><b>Question {i+1}</b><span className={styles.srcPill} data-src={it.source}>{it.source==='bank'?`Question bank · ${base.code}`:'Draft · needs review'}</span>{items.length>1&&<button type="button" className={styles.linkBtn} onClick={()=>onChange(items.filter((_,k)=>k!==i))}>Remove</button>}</div>
    <label className={styles.field}>Question<input value={it.prompt} maxLength={200} onChange={e=>set(i,x=>({...x,prompt:e.target.value}))}/></label>
    <div className={styles.row2}>
-    <label className={styles.field}>Picture<select value={it.scene?.tool??''} onChange={e=>set(i,x=>({...x,scene:e.target.value?shownScene(e.target.value as ToolCode,Number(x.choices[x.answer])||5):null}))}><option value="">No picture</option>{tools.map(t=><option key={t} value={t}>{toolName(map,t)}</option>)}</select></label>
-    {it.scene&&<label className={styles.field}>Shows the number<input type="number" min={0} max={1200} value={sceneNumber(it.scene)??(it.scene.tool==='HB'?it.scene.hidden[0]??0:0)} onChange={e=>set(i,x=>({...x,scene:shownScene(x.scene!.tool as ToolCode,Math.max(0,Math.min(1200,Number(e.target.value)||0)))}))}/></label>}
+    <label className={styles.field}>Picture<select value={it.scene?.tool??''} onChange={e=>set(i,x=>({...x,scene:e.target.value?shownScene(e.target.value as ToolCode,Number(x.choices[x.answer])||5):null}))}><option value="">No picture</option>{pictureTools.map(t=><option key={t} value={t}>{toolName(map,t)}</option>)}</select></label>
+    {it.scene&&<label className={styles.field}>Shows the number<input type="number" min={0} max={NUM_MAX} step="any" value={shownNumber(it.scene)??(it.scene.tool==='HB'?it.scene.hidden[0]??0:0)} onChange={e=>set(i,x=>{const n=boxNum(e.target.value),sc=x.scene!;return {...x,scene:sc.tool==='CTR'&&sc.pile?pileScene(Math.max(1,Math.round(n)),{look:sc.look,layout:sc.layout}):sc.tool==='PVC'&&sc.disks?{...pvcScene(n),disks:true}:shownScene(sc.tool as ToolCode,sc.tool==='PVC'||sc.tool==='US'?n:Math.round(n))}})}/></label>}
    </div>
    {it.scene&&<div className={styles.thumb}><ToolView scene={it.scene} size="sm"/></div>}
+   <div className={styles.row2}>
+    {it.scene&&<label className={styles.pcheck}><input type="checkbox" checked={!!it.flash} onChange={e=>set(i,x=>{const {flash:_f,...rest}=x;void _f;return e.target.checked?{...rest,flash:true}:rest})}/>Quick look: show the picture for a moment, then hide it</label>}
+    <label className={styles.pcheck}><input type="checkbox" checked={it.say!==undefined} onChange={e=>set(i,x=>{const {say:_s,...rest}=x;void _s;return e.target.checked?{...rest,say:Number(String(x.choices[x.answer]).replace(/,/g,''))||0}:rest})}/>Say the right number aloud{it.say!==undefined&&<> (“{numberName(it.say)}”)</>}</label>
+   </div>
    <div className={styles.field}>Choices <small>· select the right one</small>{it.choices.map((c,j)=><label key={j} className={styles.crow}><input type="radio" name={`ans-${it.id}`} checked={it.answer===j} onChange={()=>set(i,x=>({...x,answer:j as 0|1|2}))} aria-label={`Choice ${j+1} is right`}/><input value={c} maxLength={40} onChange={e=>set(i,x=>{const ch=[...x.choices] as Item['choices'];ch[j]=e.target.value;return {...x,choices:ch}})} aria-label={`Choice ${j+1}`}/></label>)}</div>
    <label className={styles.field}>If a student picks a wrong choice, show<input value={it.whyWrong} maxLength={200} onChange={e=>set(i,x=>({...x,whyWrong:e.target.value}))}/></label>
   </div>)}
   {items.length<(warm?8:10)&&<button type="button" className={styles.btn} onClick={()=>{const n=Number(items[items.length-1]?.choices[items[items.length-1]?.answer??0])||5;onChange([...items,draftItem(items[0]?.scene?.tool as ToolCode??tools[0],n+1,items.length,'draft')])}}>+ Add question</button>}
  </>
 }
-function ShowMeEditor({steps,tools,map,edit}:{steps:LessonSteps;tools:ToolCode[];map:KhiMap;edit:(f:(s:LessonSteps)=>LessonSteps)=>void}){
- const s=steps.showMe,target=useMemo(()=>{const last=[...s.moves].reverse().find(m=>m.act!=='say');return last?.act==='jump'||last?.act==='mark'?last.value:s.moves.filter(m=>m.act==='add').reduce((a,m)=>a+m.value,0)},[s.moves])
+function ShowMeEditor({steps,tools,map,sets,edit}:{steps:LessonSteps;tools:ToolCode[];map:KhiMap;sets:boolean;edit:(f:(s:LessonSteps)=>LessonSteps)=>void}){
+ const s=steps.showMe,target=useMemo(()=>{const last=[...s.moves].reverse().find(m=>m.act!=='say');return last?.act==='jump'||last?.act==='mark'||last?.act==='flip'?last.value:s.moves.filter(m=>m.act==='add').reduce((a,m)=>a+m.value,0)},[s.moves])
  const [n,setN]=useState(target||5)
- const redraw=(tool:ToolCode,k:number)=>edit(x=>{x.showMe.tool=tool;x.showMe.start=blankScene(tool,k);x.showMe.moves=draftMoves(tool,k);return x})
+ // Redraw the example the way the draft would: a count-a-set skill counts a set that is already there.
+ const redraw=(tool:ToolCode,k:number)=>edit(x=>{const d=draftShowMe(tool,k,sets);x.showMe.tool=tool;x.showMe.start=d.start;x.showMe.moves=d.moves;return x})
  const setMove=(i:number,f:(m:Move)=>Move)=>edit(x=>{x.showMe.moves[i]=f(x.showMe.moves[i]);return x})
  return <>
   <div className={styles.row2}><label className={styles.field}>Tool<ToolSelect id="sm-tool" value={s.tool} tools={tools} map={map} onChange={t=>redraw(t,n)}/></label>
-   <label className={styles.field}>Example number<span className={styles.inline}><input type="number" min={0} max={1200} value={n} onChange={e=>setN(Math.max(0,Math.min(1200,Number(e.target.value)||0)))}/><button type="button" className={styles.btn} onClick={()=>redraw(s.tool,n)}>Redraw moves</button></span></label></div>
+   <label className={styles.field}>Example number<span className={styles.inline}><input type="number" min={0} max={NUM_MAX} step="any" value={n} onChange={e=>setN(boxNum(e.target.value))}/><button type="button" className={styles.btn} onClick={()=>redraw(s.tool,n)}>Redraw moves</button></span></label></div>
   <p className={styles.hint}>The moves are drafted from the skill. Change the number and redraw, or edit any move or caption.</p>
   <div className={styles.field}>Moves · one thing happens on screen per move
    <table className={styles.probs}><thead><tr><th>#</th><th>On screen</th><th>Value</th><th>Caption the student reads</th><th/></tr></thead><tbody>
     {s.moves.map((m,i)=><tr key={m.id}><td>{i+1}</td><td><select value={m.act} onChange={e=>setMove(i,x=>({...x,act:e.target.value as Move['act']}))} aria-label={`Move ${i+1}`}>{MOVE_OPTIONS[s.tool].map(([a,l])=><option key={a} value={a}>{l}</option>)}</select></td>
-     <td>{m.act==='say'?'':<input type="number" min={0} max={1200} value={m.value} onChange={e=>setMove(i,x=>({...x,value:Math.max(0,Math.min(1200,Number(e.target.value)||0))}))} aria-label={`Move ${i+1} value`}/>}</td>
+     <td>{m.act==='say'?'':<input type="number" min={0} max={NUM_MAX} value={m.value} onChange={e=>setMove(i,x=>({...x,value:Math.round(boxNum(e.target.value))}))} aria-label={`Move ${i+1} value`}/>}</td>
      <td><input value={m.caption} maxLength={160} onChange={e=>setMove(i,x=>({...x,caption:e.target.value}))} aria-label={`Move ${i+1} caption`}/></td>
      <td>{s.moves.length>1&&<button type="button" className={styles.linkBtn} onClick={()=>edit(x=>{x.showMe.moves.splice(i,1);return x})}>Remove</button>}</td></tr>)}
    </tbody></table>
    {s.moves.length<60&&<button type="button" className={styles.btn} onClick={()=>edit(x=>{x.showMe.moves.push({id:nid('m'),act:'say',value:0,caption:'New caption'});return x})}>+ Add move</button>}
   </div>
-  <label className={styles.crow}><input type="checkbox" checked={s.readAloud} onChange={e=>edit(x=>{x.showMe.readAloud=e.target.checked;return x})}/> Read each caption aloud</label>
+  <label className={styles.crow}><input type="checkbox" checked={s.readAloud} onChange={e=>edit(x=>{x.showMe.readAloud=e.target.checked;return x})}/> Read each caption aloud (students can turn the sound off)</label>
  </>
+}
+/** A subtraction fact never goes below zero; the answer follows the two numbers. */
+const fact=(p:Problem):Problem=>{const a=p.start??0,op=p.op??'+',b=op==='-'?Math.min(p.other??0,a):p.other??0;return {...p,start:a,other:b,op,target:op==='-'?a-b:a+b}}
+/** Switch a problem's type, keeping its number and filling what the new type needs. */
+const LOOK_LABEL:Record<PileLook,string>={counter:'Counters',bear:'Bears',star:'Stars',button:'Buttons',cube:'Cubes',stick:'Sticks',shoes:'Pairs of shoes (count by 2s)',hand:'Hands (count by 5s)',tally:'Tally marks (count by 5s)',nickel:'Nickels (count by 5s)',dime:'Dimes (count by 10s)',bundle:'Bundles of ten (count by 10s)'}
+/** A quick look that the tools can draw: the number fits the picture, a domino has its two halves, and "How did you see it?" keeps parts the picture really shows. */
+function lookFix(p:Problem):Problem{
+ const shown=p.shown??'dice',t=Math.max(shown==='domino'?2:1,Math.min(shown==='scatter'?10:shown==='dice'||shown==='domino'?12:20,p.target)),{parts:_parts,...rest}=p;void _parts
+ if(shown==='domino'){const a=p.parts&&p.parts[0]+p.parts[1]===t&&p.parts.every(x=>x>=1&&x<=6)?p.parts:lookParts(t,'domino')!;return {...rest,target:t,shown,parts:a}}
+ const parts=p.parts?lookParts(t,shown):null
+ return {...rest,target:t,shown,...(parts?{parts}:{})}
+}
+/** A collection problem after its objects change: groups are counted by 2s, 5s or 10s, never onto ten frames, and are not asked again. */
+function withLook(p:Problem,look:PileLook):Problem{
+ const each=pileEach(look),was=pileEach(p.set?.look),st=p.set!
+ if(each>1){const groups=Math.max(2,Math.min(12,Math.round(p.target/(was>1?was:each))||2));return {...p,kind:'read',target:groups*each,set:{way:st.way==='frames'||st.way==='bundle'?'tag':st.way,look,layout:st.layout==='dice'||st.layout==='circle'||st.layout==='domino'?'rows':st.layout}}}
+ return {...p,target:Math.max(1,Math.min(30,was>1?p.target/was:p.target)),set:{...st,look}}
+}
+function asKind(p:Problem,kind:ProblemKind):Problem{
+ const n=p.kind==='fact'||p.kind==='change'?p.start??p.target:p.target,id=p.id
+ if(kind==='change')return {id,kind,start:n,target:n+1}
+ if(kind==='count')return {id,kind,start:n,target:n+3}
+ if(kind==='fill'){const a=Math.max(0,n-4);return {id,kind,start:a,other:1,gaps:[2,3],target:a+4}}   // the five numbers end on the problem's number
+ if(kind==='look')return lookFix({id,kind,target:Math.max(1,Math.min(20,n)),shown:n>12?'frame':'dice'})
+ if(kind==='match'){const a=Math.min(118,n);return {id,kind,target:a,nums:[a,a+1,a+2]}}
+ if(kind==='hear')return {id,kind,target:Math.min(120,n)}
+ if(kind==='compare')return {id,kind,target:n,other:n+2,ask:'more'}
+ if(kind==='fact')return fact({id,kind,start:n,other:2,op:'+',target:0})
+ return {id,kind,target:n}
 }
 function PracticeEditor({steps,together,tools,map,edit}:{steps:LessonSteps;together:boolean;tools:ToolCode[];map:KhiMap;edit:(f:(s:LessonSteps)=>LessonSteps)=>void}){
  const part=together?steps.together:steps.yourself
@@ -135,18 +194,42 @@ function PracticeEditor({steps,together,tools,map,edit}:{steps:LessonSteps;toget
   <div className={styles.row2}><label className={styles.field}>Tool<ToolSelect id="pr-tool" value={part.tool} tools={tools} map={map} onChange={t=>setPart(p=>{p.tool=t})}/></label>
    {together&&<label className={styles.field}>Prompts<select value={steps.together.prompts} onChange={e=>edit(x=>{x.together.prompts=e.target.value==='none'?'none':'guided';return x})}><option value="guided">Guide step by step</option><option value="none">No prompts</option></select></label>}</div>
   <div className={styles.field}>Problems
-   <table className={styles.probs}><thead><tr><th>#</th><th>Type</th><th>Number</th><th/></tr></thead><tbody>
-    {part.problems.map((p,i)=><tr key={p.id}><td>{i+1}</td><td><select value={p.kind} onChange={e=>setP(i,x=>({...x,kind:e.target.value==='read'?'read':'build'}))} aria-label={`Problem ${i+1} type`}><option value="build">Build it</option><option value="read">Read it (type the number)</option></select></td>
-     <td><input type="number" min={0} max={1200} value={p.target} onChange={e=>setP(i,x=>({...x,target:Math.max(0,Math.min(1200,Number(e.target.value)||0))}))} aria-label={`Problem ${i+1} number`}/></td>
-     <td>{part.problems.length>1&&<button type="button" className={styles.linkBtn} onClick={()=>setPart(x=>{x.problems.splice(i,1)})}>Remove</button>}</td></tr>)}
+   <p className={styles.hint}>{PROBLEM_KINDS.map(([k,l,d],i)=><span key={k}>{i>0&&' · '}<b>{l}:</b> {d}</span>)}</p>
+   <table className={styles.probs}><thead><tr><th>#</th><th>Type</th><th>Numbers</th><th/></tr></thead><tbody>
+    {part.problems.map((p,i)=>{const group=p.set&&(p.kind==='read'||p.kind==='build')?pileEach(p.set.look):1,num=(label:string,value:number,on:(n:number)=>Problem)=><label className={styles.pnum}>{label}<input type="number" min={0} max={NUM_MAX} step="any" value={value} data-long={String(value).length>4||undefined} onChange={e=>setP(i,()=>on(['build','read','match','hear'].includes(p.kind)&&!p.set?boxNum(e.target.value):Math.round(boxNum(e.target.value))))} aria-label={`Problem ${i+1} ${label||'number'}`}/></label>
+     return <tr key={p.id}><td>{i+1}</td><td><select value={p.kind} onChange={e=>setP(i,x=>asKind(x,e.target.value as ProblemKind))} aria-label={`Problem ${i+1} type`}>{PROBLEM_KINDS.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select></td>
+     <td><div className={styles.pfields} data-kind={p.kind}>
+      {(p.kind==='build'||p.kind==='read')&&(group>1?num(GROUP_WORDS[p.set!.look]!.many[0].toUpperCase()+GROUP_WORDS[p.set!.look]!.many.slice(1),p.target/group,n=>({...p,target:Math.max(1,Math.min(24,n))*group})):num('',p.target,n=>({...p,target:n})))}
+      {group>1&&<span className={styles.pequals}>= {p.target} {GROUP_WORDS[p.set!.look]!.unit}</span>}
+      {(p.kind==='build'||p.kind==='read')&&part.tool==='B10'&&!p.set&&<label className={styles.pcheck}><input type="checkbox" checked={!!p.sticks} onChange={e=>setP(i,x=>{const {sticks:_k,...rest}=x;void _k;return e.target.checked?{...rest,sticks:true}:rest})}/>Use sticks and bundles of ten instead of blocks</label>}
+      {(p.kind==='build'||p.kind==='read')&&part.tool==='PVC'&&!p.set&&<label className={styles.pcheck}><input type="checkbox" checked={!!p.disks} onChange={e=>setP(i,x=>{const {disks:_d,...rest}=x;void _d;return e.target.checked?{...rest,disks:true}:rest})}/>Use place value disks instead of digits</label>}
+      {(p.kind==='build'||p.kind==='read')&&(part.tool==='CTR'||p.set)&&<>
+       <label className={styles.pnum}>Counted by<select value={p.set?.way??''} onChange={e=>setP(i,x=>{const w=e.target.value as PileWay|'';if(!w){const {set:_s,...rest}=x;void _s;return rest}const grouped=pileEach(x.set?.look)>1,single=w==='frames'||w==='bundle';if(grouped&&!single)return {...x,set:{way:w,look:x.set!.look,layout:x.set!.layout}};return {...x,target:Math.max(1,Math.min(single?20:30,grouped?x.target/pileEach(x.set!.look):x.target)),set:{...(x.set?.again&&!grouped?{again:true}:{}),way:w,look:w==='bundle'?'stick':x.set?.look==='stick'||!x.set||grouped?'bear':x.set.look,layout:x.set?.layout??'scatter'}}})} aria-label={`Problem ${i+1} is counted by`}><option value="">Plain counters</option><option value="cup">Moving into a cup</option><option value="tag">Touching each one</option><option value="line">Lining them up</option><option value="frames">Onto ten frames</option><option value="bundle">Bundling tens (sticks)</option></select></label>
+       {p.set&&<><label className={styles.pnum}>Objects<select value={p.set.look} onChange={e=>setP(i,x=>withLook(x,e.target.value as PileLook))} aria-label={`Problem ${i+1} objects`}>{PILE_LOOKS.filter(k=>pileEach(k)===1).map(k=><option key={k} value={k}>{LOOK_LABEL[k]}</option>)}<optgroup label="Come in groups">{PILE_LOOKS.filter(k=>pileEach(k)>1).map(k=><option key={k} value={k}>{LOOK_LABEL[k]}</option>)}</optgroup></select></label>
+        <label className={styles.pnum}>Pile sits<select value={p.set.layout} onChange={e=>setP(i,x=>({...x,set:{...x.set!,layout:e.target.value as PileLayout}}))} aria-label={`Problem ${i+1} pile layout`}><option value="scatter">Scattered</option><option value="line">In a line</option><option value="rows">In rows of 5</option><option value="circle">In a circle</option><option value="dice">Like dice dots</option></select></label>
+        {p.kind==='read'&&group===1&&<label className={styles.pcheck}><input type="checkbox" checked={!!p.set.again} onChange={e=>setP(i,x=>{const {again:_a,...st}=x.set!;void _a;return {...x,set:e.target.checked?{...st,again:true}:st}})}/>Then move them around and ask again</label>}</>}</>}
+      {p.kind==='change'&&<>{num('Start at',p.start??0,n=>({...p,start:n}))}{num('Make',p.target,n=>({...p,target:n}))}</>}
+      {p.kind==='count'&&<>{num('Start at',p.start??0,n=>({...p,start:n}))}{num('Count to',p.target,n=>({...p,target:n}))}<label className={styles.pnum}>By<select value={[2,5,10,100,1000,10000].includes(p.other??1)?p.other:1} onChange={e=>setP(i,x=>{const by=Number(e.target.value),a=Math.round(x.start??0),up=x.target>=a;if(by>1){const any=by>=100||(by===10&&a>120),jumps=by>=10?4:5,cap=by>=1000||a>1200?(a>100000?1000000000:100000):any?1200:120,from=Math.max(up?0:jumps*by,Math.min(cap-(up?jumps*by:0),any?a:Math.round(a/by)*by));return {...x,start:from,target:from+(up?1:-1)*jumps*by,other:by}}const {other:_o,...rest}=x;void _o;return {...rest,target:Math.max(0,a+(up?3:-3))}})} aria-label={`Problem ${i+1} counts by`}><option value={1}>ones</option><option value={2}>twos</option><option value={5}>fives</option><option value={10}>tens</option><option value={100}>hundreds</option><option value={1000}>thousands</option><option value={10000}>ten thousands</option></select></label>{(p.other===10||p.other===100)&&Math.max(p.start??0,p.target)>120&&<span className={styles.pnote}>Past 120 a count by tens or hundreds can start on any number (347, 357, 367).</span>}</>}
+      {p.kind==='fill'&&<>{num('First number',p.start??0,n=>({...p,start:n,target:n+4*(p.other??1)}))}<label className={styles.pnum}>Counting<select value={p.other??1} onChange={e=>setP(i,x=>{const st=Number(e.target.value),by=Math.abs(st),s0=Math.round(x.start??0),any=by>=100||s0>120,from=by>1&&!any?Math.round(s0/by)*by:s0,cap=by>=1000||s0>1200?(s0>100000?1000000000:100000):any?1200:120,a=st<0?Math.max(from,4*by):Math.min(from,cap-4*by);return {...x,start:a,other:st,target:a+4*st}})} aria-label={`Problem ${i+1} counts`}><option value={1}>forward by ones</option><option value={-1}>back by ones</option><option value={2}>forward by twos</option><option value={-2}>back by twos</option><option value={5}>forward by fives</option><option value={-5}>back by fives</option><option value={10}>forward by tens</option><option value={-10}>back by tens</option><option value={100}>forward by hundreds</option><option value={-100}>back by hundreds</option><option value={1000}>forward by thousands</option><option value={-1000}>back by thousands</option><option value={10000}>forward by ten thousands</option><option value={-10000}>back by ten thousands</option></select></label>
+       <span className={styles.pgaps} role="group" aria-label={`Problem ${i+1} blanks`}>{fillSeq(p).map((v,k)=><label key={k}><input type="checkbox" checked={(p.gaps??[]).includes(k)} onChange={e=>setP(i,x=>{const g=new Set(x.gaps??[]);if(e.target.checked)g.add(k);else g.delete(k);if(g.size<1||g.size>4)return x;return {...x,gaps:[...g].sort((a,b)=>a-b)}})}/>{v}</label>)}</span></>}
+      {p.kind==='look'&&<>{num('',p.target,n=>lookFix({...p,target:Math.max(1,Math.min(20,n))}))}<label className={styles.pnum}>Shown as<select value={p.shown??'dice'} onChange={e=>setP(i,x=>lookFix({...x,shown:e.target.value as LookShown}))} aria-label={`Problem ${i+1} is shown as`}><option value="dice">Dice dots (to 12)</option><option value="scatter">Scattered dots (to 10)</option><option value="frame">Ten frames (to 20)</option><option value="domino">A domino (2 to 12)</option></select></label>
+       {p.shown==='domino'&&p.parts&&num('Dots on the left',p.parts[0],n=>{const a=Math.max(Math.max(1,p.target-6),Math.min(Math.min(6,p.target-1),n));return {...p,parts:[a,p.target-a]}})}
+       {p.shown!=='domino'&&<label className={styles.pcheck}><input type="checkbox" checked={!!p.parts} disabled={!lookParts(p.target,p.shown)} onChange={e=>setP(i,x=>{const {parts:_p,...rest}=x;void _p;const parts=e.target.checked?lookParts(x.target,x.shown):null;return parts?{...rest,parts}:rest})}/>Then ask “How did you see it?”{lookParts(p.target,p.shown)?` (${lookParts(p.target,p.shown)!.join(' and ')})`:' (this picture has no two parts)'}</label>}
+       {p.shown==='domino'&&p.parts&&<span className={styles.pnote}>Then asks “How did you see it?” ({p.parts[0]} and {p.parts[1]})</span>}</>}
+      {p.kind==='match'&&<>{(p.nums??[p.target]).map((v,k)=><span key={k}>{num(k===0?'Numbers':'',v,n=>{const nums=[...(p.nums??[p.target])];nums[k]=n;return {...p,nums,target:nums[0]}})}</span>)}{!p.set&&<label className={styles.pcheck}><input type="checkbox" checked={!!p.words} onChange={e=>setP(i,x=>{const {words:_w,...rest}=x;void _w;return e.target.checked?{...rest,words:true}:rest})}/>Match each number to its words (“three hundred five”, “seven hundredths”) instead of a picture</label>}</>}
+      {p.kind==='hear'&&<>{num('',p.target,n=>({...p,target:Math.min(1200,n)}))}<span className={styles.pnote}>Says “{numberName(p.target)}”. Choices: {hearChoices(p.target).join(', ')}</span></>}
+      {p.kind==='compare'&&<>{num('Left',p.target,n=>({...p,target:n}))}{num('Right',p.other??0,n=>({...p,other:n}))}<label className={styles.pnum}>Which is<select value={p.ask??'more'} onChange={e=>setP(i,x=>({...x,ask:e.target.value==='less'?'less':'more'}))} aria-label={`Problem ${i+1} asks which is`}><option value="more">more</option><option value="less">less</option></select></label></>}
+      {p.kind==='fact'&&<>{num('',p.start??0,n=>fact({...p,start:n}))}<label className={styles.pnum}><select value={p.op??'+'} onChange={e=>setP(i,x=>fact({...x,op:e.target.value==='-'?'-':'+'}))} aria-label={`Problem ${i+1} add or subtract`}><option value="+">+</option><option value="-">−</option></select></label>{num('',p.other??0,n=>fact({...p,other:n}))}<span className={styles.pequals}>= {p.target}</span></>}
+     </div>{(p.kind==='change'||p.kind==='count'||p.kind==='fill'||p.kind==='look'||p.kind==='match'||p.kind==='hear'||p.set)&&<small className={styles.hint}>Students read: “{problemPrompt(p)}”{p.kind==='fill'&&<> {fillSeq(p).map((v,k)=>(p.gaps??[]).includes(k)?'__':v).join(', ')}</>}</small>}</td>
+     <td>{part.problems.length>1&&<button type="button" className={styles.linkBtn} onClick={()=>setPart(x=>{x.problems.splice(i,1)})}>Remove</button>}</td></tr>})}
    </tbody></table>
-   {part.problems.length<12&&<button type="button" className={styles.btn} onClick={()=>setPart(x=>{x.problems.push({id:nid('p'),kind:'build',target:(x.problems[x.problems.length-1]?.target??5)+1})})}>+ Add problem</button>}
+   {part.problems.length<12&&<button type="button" className={styles.btn} onClick={()=>setPart(x=>{const last=x.problems[x.problems.length-1];x.problems.push(last?likeProblem(last,x.problems.length+1):{id:nid('p'),kind:'build',target:5})})}>+ Add problem</button>}
   </div>
   {together?<>
    <div className={styles.field}>More practice and moving down <small>(the whole lesson)</small><div className={styles.rules}>
     {([['addPerMiss','Each missed problem adds','more like it',0,5],['finishStreak','Finish with','right in a row',1,5],['missRow','Move down a level after','missed in a row',2,9],['missTotal','…or after','missed in one step',2,12],['maxExtra','…or after','extra problems without finishing',2,20]] as const).map(([k,a,b,lo,hi])=><label key={k}>{a}<span><input type="number" min={lo} max={hi} value={r[k]} onChange={e=>edit(x=>{x.rules[k]=Math.max(lo,Math.min(hi,Number(e.target.value)||lo));return x})}/> {b}</span></label>)}
-   </div><span className={styles.hint}>“Missed” = not right on the first try. Each extra problem keeps the same tricky part (a teen stays a teen).</span></div>
-   <div className={styles.field}>Hint wording, by mistake <small>(the tool spots the mistake; this is what students read)</small>{HINT_KEYS.map(k=><label key={k} className={styles.hintRow}><span>{HINT_LABELS[k]}</span><input value={steps.hints[k]} maxLength={200} onChange={e=>edit(x=>{x.hints[k]=e.target.value;return x})} placeholder={DEFAULT_HINTS[k]}/></label>)}<span className={styles.hint}>{'{n}'} is the number; {'{have}'} is what the student made.</span></div>
+   </div><span className={styles.hint}>“Missed” = not right on the first try. Each extra problem keeps the same tricky part (a teen stays a teen; a make-10 stays a make-10).</span></div>
+   <div className={styles.field}>Hint wording, by mistake <small>(the tool spots the mistake; this is what students read)</small>{HINT_KEYS.map(k=><label key={k} className={styles.hintRow}><span>{HINT_LABELS[k]}</span><input value={steps.hints[k]??DEFAULT_HINTS[k]} maxLength={200} onChange={e=>edit(x=>{x.hints[k]=e.target.value;return x})} placeholder={DEFAULT_HINTS[k]}/></label>)}<span className={styles.hint}>{'{n}'} is the number; {'{have}'} is what the student made. In “Change it: wrong number”, {'{n}'} is the number the problem starts at, so the hint does not give the answer away.</span></div>
   </>:<p className={styles.hint}>The practice rules and hint wording are on Build it together and apply to both practice steps.</p>}
   <p className={styles.srcNote}><b>When a student misses:</b> 1st miss, the hint for that mistake · 2nd, look closer · 3rd, a Building blocks stop on the skill this builds on · still stuck, a review stop one level down that the teacher sees.</p>
  </>

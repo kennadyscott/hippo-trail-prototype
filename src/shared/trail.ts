@@ -16,7 +16,7 @@ export const baseMap: KhiMap = {
   categories: file.categories.map(c => ({code: c.code, zone: c.zone, name: c.name, order: c.order, levels: Object.entries(c.texasGrades).map(([l, g]) => ({levelNo: Number(l), grade: g}))})),
   tools: file.tools,
   skills: file.skills.map((s, i) => ({id: i + 1, code: s.code, category: s.category, level: s.level, name: s.name, order: s.order, tools: s.tools, prereqs: s.prereqs,
-    standards: [...s.texasMain.map(c => ({code: c, description: '', main: true})), ...s.texasAlso.map(c => ({code: c, description: '', main: false}))], lesson: null, status: 'none' as KhiStatus})),
+    standards: [...s.texasMain.map(c => ({code: c, description: '', main: true})), ...s.texasAlso.map(c => ({code: c, description: '', main: false}))], lesson: null, status: 'none' as KhiStatus, stepsApproved: [false, false, false, false, false]})),
 }
 export const byCode = new Map(baseMap.skills.map(s => [s.code, s]))
 export const byId = new Map(baseMap.skills.map(s => [s.id, s]))
@@ -27,7 +27,7 @@ export const CC = skillsOf('CC')
 // Counting's two Kinder levels became one, so Level 1 is Kinder, Level 2 is grade 1 and so on.
 export type TrailCode = 'CC' | 'PV'
 export const TRAILS: Record<TrailCode, {name: string; levelNames: Record<number, string>; playableTo: number}> = {
-  CC: {name: 'Counting & Cardinality', playableTo: 3,
+  CC: {name: 'Counting & Cardinality', playableTo: 6,   // every level has planned lessons since November 30, 2026
     levelNames: {1: 'Count to 20, then to 100', 2: 'Count to 120', 3: 'Count to 1,200', 4: 'Count to 100,000', 5: 'Big numbers and tenths', 6: 'Decimals to thousandths'}},
   PV: {name: 'Base Ten Place Value', playableTo: 1,
     levelNames: {1: 'Ten and some more', 2: 'Tens and ones', 3: 'Hundreds, tens and ones', 4: 'Big numbers and rounding', 5: 'Each place is 10 times', 6: 'Decimals'}},

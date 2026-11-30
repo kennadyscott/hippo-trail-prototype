@@ -1,65 +1,111 @@
 'use client'
 import {useEffect,useMemo,useRef,useState} from 'react'
+import {Nunito} from 'next/font/google'
 import {ToolView} from './khi-tools'
-import {STEP_NAMES,applyMove,blankScene,checkBuild,fillHint,likeProblem,sceneNumber,shownScene,type Item,type LessonSteps,type Problem,type Scene} from '@/lib/khi-steps'
+import {voiceScore,numberRun,numberWords,decimalsOf,COUNT_BYS,PLACE_NAMES,BY_WORD,DEFAULT_HINTS,GROUP_WORDS,STEP_NAMES,applyMove,b10Of,blankScene,checkBuild,compareAnswer,fillHint,fillSeq,hearChoices,lookScene,matchScene,numberName,pileEach,pileScene,likeProblem,lookWord,problemPile,problemPrompt,sceneNumber,shownScene,startScene,type Item,type LessonSteps,type Problem,type Scene} from '@/lib/khi-steps'
 import styles from './khi.module.css'
+// The student site's own typeface, served with the CMS (no request goes to Google from the browser).
+const nunito=Nunito({subsets:['latin'],display:'swap'})
+/** Put this class on anything that shows lesson content outside the full preview (the builder's small preview). */
+export const khiFont=nunito.className
+/** The student site's art, copied from the KnowHippo look the prototype uses (public/student-ux/knowhippo). */
+const ART='/student-ux/knowhippo'
 /**
  * KnowHippo intervention lesson player (docs/knowhippo-intervention.md): plays a lesson the way students will see it. Used for the full
  * student preview (Kennady, November 26, 2026: "show a preview like how it would look in the live site … then we could approve or edit")
  * and for the builder's quick preview of one step. It plays the lesson data only; nothing is scored or saved.
  */
 export type StepNo=1|2|3|4|5
-export function StepView({steps,step,compact=false,onNext}:{steps:LessonSteps;step:StepNo;compact?:boolean;onNext?:()=>void}){
- if(step===1||step===5)return <ItemsStep key={step} items={step===1?steps.warmup.items:steps.mastery.items} title={STEP_NAMES[step-1]} mastery={step===5} passMark={steps.mastery.passMark} compact={compact} onNext={onNext}/>
- if(step===2)return <ShowMeStep key="show" steps={steps} compact={compact} onNext={onNext}/>
- return <PracticeStep key={step} steps={steps} together={step===3} compact={compact} onNext={onNext}/>
+/**
+ * What a student app (or the public prototype) plugs in so the same steps run a real lesson. The CMS preview passes none, and then every
+ * step explains in words what the student app does. With them: passing the mastery check, trying again and moving down a level call back,
+ * and `help` decides what a miss shows (the help ladder: a hint, a closer look, then a Building blocks stop on the skill it builds on).
+ */
+export type StudentHooks={
+ onPass?:(pct:number)=>void;onRetry?:()=>void;onStepBack?:(reason:string)=>void
+ help?:(info:{misses:number;text:string;p:Problem;tool:LessonSteps['together']['tool'];scene:Scene|null})=>{show?:React.ReactNode;stop?:(back:()=>void)=>React.ReactNode}|void
+ /** Headings and button words where a step is used outside its usual place (a Building blocks stop). */
+ showTitle?:string;showNext?:string;itemsTitle?:string;itemsNext?:string
+}
+export function StepView({steps,step,compact=false,onNext,student}:{steps:LessonSteps;step:StepNo;compact?:boolean;onNext?:()=>void;student?:StudentHooks}){
+ if(step===1||step===5)return <ItemsStep key={step} items={step===1?steps.warmup.items:steps.mastery.items} title={STEP_NAMES[step-1]} mastery={step===5} passMark={steps.mastery.passMark} compact={compact} onNext={onNext} student={student}/>
+ if(step===2)return <ShowMeStep key="show" steps={steps} compact={compact} onNext={onNext} student={student}/>
+ return <PracticeStep key={step} steps={steps} together={step===3} compact={compact} onNext={onNext} student={student}/>
 }
 function Next({label,onClick}:{label:string;onClick?:()=>void}){return onClick?<div className={styles.kRow}><span/><button type="button" className={styles.kGo} onClick={onClick}>{label} →</button></div>:null}
 
-function ItemsStep({items,title,mastery,passMark,compact,onNext}:{items:Item[];title:string;mastery:boolean;passMark:number;compact:boolean;onNext?:()=>void}){
- const [i,setI]=useState(0),[picked,setPicked]=useState<number|null>(null),[tries,setTries]=useState(0),[right,setRight]=useState(0)
+function ItemsStep({items,title,mastery,passMark,compact,onNext,student}:{items:Item[];title:string;mastery:boolean;passMark:number;compact:boolean;onNext?:()=>void;student?:StudentHooks}){
+ const [i,setI]=useState(0),[picked,setPicked]=useState<number|null>(null),[tries,setTries]=useState(0),[right,setRight]=useState(0),[seen,setSeen]=useState<string|null>(null)
  if(!items.length)return <p className={styles.kSub}>Add a question to preview it.</p>
  if(i>=items.length){
   if(!mastery)return <><h2 className={styles.kTitle}>Warm-up done!</h2><p className={styles.kPrompt}>Now watch how it works.</p><Next label="On to Show Me" onClick={onNext}/></>
   const pct=Math.round(right/items.length*100),pass=pct>=passMark
+  if(student?.onPass||student?.onRetry)return <><h2 className={styles.kTitle}>{pass?'Skill done!':'Almost there!'}</h2><p className={styles.kPrompt}>{right} of {items.length} on the first try.</p><p className={styles.kSub}>{pass?'This skill will come back in quick reviews so it stays strong.':'Watch Show Me again, then try one more time.'}</p>{pass?<Next label="Back to my trail" onClick={()=>student.onPass?.(pct)}/>:<Next label="Watch Show Me again" onClick={()=>student.onRetry?.()}/>}</>
   return <><h2 className={styles.kTitle}>{pass?'Skill done!':'Almost there!'}</h2><p className={styles.kPrompt}>{right} of {items.length} on the first try ({pct}%). Pass mark {passMark}%.</p><p className={styles.kSub}>{pass?'The student moves on to the next skill.':'The student watches Show Me again, then tries once more. Two misses move them down a level.'}</p></>
  }
- const it=items[i],done=picked!==null&&(picked===it.answer||mastery)
+ const it=items[i],done=picked!==null&&(picked===it.answer||mastery),wait=!!it.scene&&!!it.flash&&seen!==it.id   // a quick look is answered after looking
  const choose=(j:number)=>{if(done)return;setPicked(j);if(tries===0&&j===it.answer)setRight(r=>r+1);setTries(t=>t+1)}
- const next=()=>{setI(i+1);setPicked(null);setTries(0)}
+ const last=i>=items.length-1,straight=!!student&&!mastery&&last&&!!onNext                   // a student goes straight on after the last warm-up question
+ const next=()=>{if(straight){onNext?.();return}setI(i+1);setPicked(null);setTries(0)}
  return <>
-  <h2 className={styles.kTitle}>{title}</h2><p className={styles.kCount}>{i+1} of {items.length}</p>
+  <h2 className={styles.kTitle}>{student?.itemsTitle??title}</h2><p className={styles.kCount}>{i+1} of {items.length}</p>
   <p className={styles.kPrompt}>{it.prompt}</p>
-  {it.scene&&<div className={styles.kVis}><ToolView scene={it.scene} size={compact?'sm':'lg'}/></div>}
-  <div className={styles.kChoices}>{it.choices.map((c,j)=><button key={j} type="button" className={styles.kChoice} data-state={picked===j?(j===it.answer?'right':'wrong'):undefined} disabled={done} onClick={()=>choose(j)}>{c}</button>)}</div>
+  {it.scene&&(it.flash?<FlashPicture key={it.id} scene={it.scene} size={compact?'sm':'lg'} shown={done} onSeen={()=>setSeen(it.id)}/>:<div className={styles.kVis}><ToolView scene={it.scene} size={compact?'sm':'lg'}/></div>)}
+  {it.say!==undefined&&<SayIt key={it.id} n={it.say} auto={!compact}/>}
+  <div className={styles.kChoices}>{it.choices.map((c,j)=><button key={j} type="button" className={styles.kChoice} data-state={picked===j?(j===it.answer?'right':'wrong'):undefined} disabled={done||wait} onClick={()=>choose(j)}>{c}</button>)}</div>
   <div aria-live="polite">{picked!==null&&<div className={styles.kFb} data-ok={picked===it.answer}>{picked===it.answer?'Yes!':mastery?'Not this time. That’s okay, keep going.':it.whyWrong||'Not quite. Try again.'}</div>}</div>
-  {done&&<div className={styles.kRow}><span/><button type="button" className={styles.kGo} onClick={next}>{i<items.length-1?'Next question':mastery?'Finish':'Next'} →</button></div>}
+  {done&&<div className={styles.kRow}><span/><button type="button" className={styles.kGo} onClick={next}>{!last?'Next question':mastery?'Finish':straight?(student?.itemsNext??'On to Show Me'):'Next'} →</button></div>}
  </>
 }
 
-function ShowMeStep({steps,compact,onNext}:{steps:LessonSteps;compact:boolean;onNext?:()=>void}){
+/** A question's quick-look picture: it shows for a moment when the student is ready, then hides. Shown again once the question is answered. */
+function FlashPicture({scene,size,shown,onSeen}:{scene:Scene;size:'sm'|'lg';shown:boolean;onSeen:()=>void}){
+ const [phase,setPhase]=useState<'ready'|'show'|'hide'>('ready')
+ useEffect(()=>{if(phase!=='show')return;const t=setTimeout(()=>setPhase('hide'),1500);return()=>clearTimeout(t)},[phase])
+ return <div className={styles.kVis}>{shown||phase==='show'?<ToolView scene={scene} size={size}/>:<div className={styles.kCover}>{phase==='ready'?<button type="button" className={styles.kGo} onClick={()=>{setPhase('show');onSeen()}}>I’m ready. Show me!</button>:<button type="button" className={styles.kSoft} onClick={()=>setPhase('show')}>Look again</button>}</div>}</div>
+}
+/** A question the lesson says aloud. */
+function SayIt({n,auto}:{n:number;auto:boolean}){
+ const [silent,setSilent]=useState(false)
+ useEffect(()=>{if(auto)speak(numberName(n))},[n,auto])                     // said once when the question opens; the builder's small preview stays quiet until the button is pressed
+ return <div className={styles.kVis}><div className={styles.kCover}><button type="button" className={styles.kGo} onClick={()=>setSilent(!speak(numberName(n)))}>▶ Hear the number</button>{silent&&<span>This device cannot play the sound. The number is “{numberName(n)}”.</span>}</div></div>
+}
+function ShowMeStep({steps,compact,onNext,student}:{steps:LessonSteps;compact:boolean;onNext?:()=>void;student?:StudentHooks}){
  const s=steps.showMe,[at,setAt]=useState(0),[playing,setPlaying]=useState(true)
+ // Every caption is read aloud as its move plays (Kennady, November 30, 2026: "All of our Show Me's need to have audio"), with the
+ // browser's own voice. The next move waits for the voice to finish. The builder's small preview stays quiet until Play again is pressed.
+ const [sound,setSound]=useState(!compact),[mute,setMute]=useState(false),voice=s.readAloud&&sound&&!mute
  const scene=useMemo(()=>s.moves.slice(0,at+1).reduce<Scene>((sc,m)=>applyMove(sc,m),s.start),[s,at])
  const reduce=useRef(false)
  useEffect(()=>{reduce.current=typeof window!=='undefined'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches},[])
+ useEffect(()=>hush,[])                                                      // leaving the step stops the voice
  useEffect(()=>{
   if(!playing)return
-  if(reduce.current){const t=setTimeout(()=>{setAt(s.moves.length-1);setPlaying(false)},0);return()=>clearTimeout(t)}
-  if(at>=s.moves.length-1){const t=setTimeout(()=>setPlaying(false),0);return()=>clearTimeout(t)}
-  const t=setTimeout(()=>setAt(a=>a+1),750);return()=>clearTimeout(t)
- },[playing,at,s.moves.length])
+  const end=s.moves.length-1,caption=s.moves[at]?.caption??''
+  // With reduced motion the example does not animate: it shows the finished picture and says the last caption.
+  if(reduce.current&&at<end){const t=setTimeout(()=>setAt(end),0);return()=>clearTimeout(t)}
+  let over=false,t2:ReturnType<typeof setTimeout>|undefined
+  const step=()=>{if(over)return;over=true;if(at>=end)setPlaying(false);else setAt(a=>a+1)}
+  const talking=voice&&!!caption&&speak(spokenCaption(caption),spoke=>{t2=setTimeout(step,spoke?350:750)})
+  // Without a voice each move shows for a moment. With one, the timer is only a backstop for a browser that never reports the end.
+  const t=setTimeout(step,talking?2500+caption.length*110:at>=end?0:750)
+  return()=>{over=true;clearTimeout(t);if(t2)clearTimeout(t2)}
+ },[playing,at,s.moves,voice])
  return <>
-  <h2 className={styles.kTitle}>Show Me</h2>
-  <div className={styles.kCap} aria-live="polite">{s.moves[at]?.caption??''}</div>
+  <h2 className={styles.kTitle}>{student?.showTitle??'Show Me'}</h2>
+  <div className={styles.kCap} aria-live={voice?'off':'polite'}>{s.moves[at]?.caption??''}</div>
   <div className={styles.kMat}><ToolView scene={scene} size={compact?'sm':'lg'}/></div>
-  <div className={styles.kRow}><button type="button" className={styles.kSoft} onClick={()=>{setAt(0);setPlaying(true)}}>▶ Play again</button>{onNext&&<button type="button" className={styles.kGo} onClick={onNext}>Build it with me →</button>}</div>
+  <div className={styles.kRow}><span className={styles.kRowGroup}><button type="button" className={styles.kSoft} onClick={()=>{setSound(true);setAt(0);setPlaying(true)}}>▶ Play again</button>
+   {s.readAloud&&<button type="button" className={styles.kSoft} aria-pressed={!mute} onClick={()=>{if(!mute)hush();setMute(!mute)}}>{mute?'🔇 Sound off':'🔊 Sound on'}</button>}</span>
+   {onNext&&<button type="button" className={styles.kGo} onClick={()=>{hush();onNext()}}>{student?.showNext??'Build it with me'} →</button>}</div>
  </>
 }
 
 type Run={p:Problem;result?:'first'|'help'}
-function PracticeStep({steps,together,compact,onNext}:{steps:LessonSteps;together:boolean;compact:boolean;onNext?:()=>void}){
+function PracticeStep({steps,together,compact,onNext,student}:{steps:LessonSteps;together:boolean;compact:boolean;onNext?:()=>void;student?:StudentHooks}){
  const part=together?steps.together:steps.yourself,rules=steps.rules,guided=together&&steps.together.prompts==='guided'
- const [runs,setRuns]=useState<Run[]>(()=>part.problems.map(p=>({p}))),[i,setI]=useState(0),[extras,setExtras]=useState(0),[stop,setStop]=useState<string|null>(null)
+ const [runs,setRuns]=useState<Run[]>(()=>part.problems.map(p=>({p}))),[i,setI]=useState(0),[extras,setExtras]=useState(0),[stop,setStopText]=useState<string|null>(null)
+ const setStop=(why:string)=>{if(student?.onStepBack)student.onStepBack(why);else setStopText(why)}   // a student app moves the student down a level; the preview says so
  if(!part.problems.length)return <p className={styles.kSub}>Add a problem to preview it.</p>
  if(stop)return <><h2 className={styles.kTitle}>Let’s go back a step</h2><p className={styles.kFb} data-ok="false">Why: {stop}.</p><p className={styles.kSub}>In the student app this opens a review stop one level down, saves this level’s progress, and tells the teacher.</p></>
  if(i>=runs.length){const firsts=runs.filter(r=>r.result==='first').length
@@ -82,50 +128,200 @@ function PracticeStep({steps,together,compact,onNext}:{steps:LessonSteps;togethe
   if(extras>=rules.maxExtra){setStop(`${rules.maxExtra} extra problems without ${rules.finishStreak} right in a row`);return}
   setRuns([...runs,{p:likeProblem(runs[i].p,extras+1)}]);setExtras(extras+1);setI(i+1)
  }
- return <Problem1 key={runs[i].p.id+':'+i} run={runs[i]} index={i} total={runs.length} runs={runs} steps={steps} tool={part.tool} guided={guided} title={together?STEP_NAMES[2]:STEP_NAMES[3]} compact={compact} onDone={finish} onNext={advance}/>
+ return <Problem1 key={runs[i].p.id+':'+i} run={runs[i]} index={i} total={runs.length} runs={runs} steps={steps} tool={part.tool} guided={guided} title={together?STEP_NAMES[2]:STEP_NAMES[3]} compact={compact} onDone={finish} onNext={advance} student={student}/>
 }
-function Problem1({run,index,total,runs,steps,tool,guided,title,compact,onDone,onNext}:{run:Run;index:number;total:number;runs:Run[];steps:LessonSteps;tool:LessonSteps['together']['tool'];guided:boolean;title:string;compact:boolean;onDone:(first:boolean)=>void;onNext:()=>void}){
- const p=run.p,[scene,setScene]=useState<Scene>(()=>blankScene(tool,p.target)),[typed,setTyped]=useState(''),[misses,setMisses]=useState(0),[msg,setMsg]=useState<{ok:boolean;text:string}|null>(null),[solved,setSolved]=useState(false)
- const prompt=p.kind==='read'?(tool==='NL'?'What number is the marker on?':tool==='HB'?'Which number is hidden?':tool==='LC'?'How many cubes?':'How many counters?')
-  :guided?guidePrompt(tool,scene,p.target):buildPrompt(tool,p.target)
+/** Says a number aloud with the browser's own voice (no service is called). False when the device cannot speak. */
+/**
+ * The most natural English voice this browser has (Kennady, November 30, 2026: "that awful robot voice - can we not use a more natural
+ * voice?"). Left to itself a browser may read with an old or novelty voice. Order: a neural voice (Edge's "Natural" voices), Google's US
+ * English voice (Chrome), Apple's enhanced or premium voices, then Apple's and Microsoft's standard voices. Novelty and old voices are never
+ * picked while anything else is there. It is still the device's own voice: no service is called and nothing is stored.
+ */
+function bestVoice():SpeechSynthesisVoice|null{try{let best:SpeechSynthesisVoice|null=null,top=0;for(const v of window.speechSynthesis.getVoices()){const sc=voiceScore(v);if(sc>top){top=sc;best=v}}return best}catch{return null}}
+if(typeof window!=='undefined'&&'speechSynthesis' in window){try{window.speechSynthesis.getVoices()}catch{/* no voice on this device */}}   // asks the browser to load its voices before the first lesson speaks
+/** `onEnd` hears when the voice finishes (true) or could not speak (false). The last utterance is held so the browser keeps it until it ends. */
+const held:{voice:SpeechSynthesisUtterance|null}={voice:null}
+function speak(text:string,onEnd?:(spoke:boolean)=>void){try{if(!('speechSynthesis' in window))return false;const u=new SpeechSynthesisUtterance(text),v=bestVoice();u.lang=v?.lang??'en-US';if(v)u.voice=v;u.rate=.9;if(onEnd){u.onend=()=>onEnd(true);u.onerror=()=>onEnd(false)}held.voice=u;window.speechSynthesis.cancel();window.speechSynthesis.speak(u);return true}catch{return false}}
+function hush(){try{held.voice=null;if('speechSynthesis' in window)window.speechSynthesis.cancel()}catch{/* no voice on this device */}}
+/** A Show Me caption the way a teacher would say it: an arrow between numbers is a pause, a minus sign is said. */
+export const spokenCaption=(t:string)=>t.replace(/\s*→\s*/g,', ').replace(/\s*−\s*/g,' minus ').replace(/_{2,}/g,'blank').trim()
+type BodyProps={p:Problem;solved:boolean;onWin:(text:string)=>void;onMiss:(key:keyof LessonSteps['hints'])=>void}
+/** Fill the blanks: a counting sequence with some numbers missing (1, 2, __, __, 5), forward or back, by ones or tens. */
+/** A number the way students read it (1,050), and what a student typed back as a number (commas and spaces allowed). */
+const fmt=(n:number)=>n.toLocaleString('en-US'),typedNumber=(t:string)=>Number(t.replace(/[,\s]/g,''))
+function FillBody({p,solved,onWin,onMiss}:BodyProps){
+ const seq=fillSeq(p),gaps=new Set(p.gaps??[]),[vals,setVals]=useState<string[]>(()=>seq.map(()=>''))
+ const check=()=>{if(seq.every((n,i)=>!gaps.has(i)||(vals[i].trim()!==''&&typedNumber(vals[i])===n)))onWin(`Yes! ${numberRun(seq)}.`);else onMiss('fillAgain')}
+ return <form className={styles.kSeq} data-wide={seq.some(n=>n>99)||undefined} data-long={seq.some(n=>n>9999)||undefined} onSubmit={e=>{e.preventDefault();if(!solved)check()}}>
+  {seq.map((n,i)=>gaps.has(i)?<input key={i} className={styles.kSeqBlank} value={solved?fmt(n):vals[i]} inputMode="numeric" maxLength={13} aria-label={`Missing number, place ${i+1} of 5`} disabled={solved} onChange={e=>setVals(v=>v.map((x,k)=>k===i?e.target.value:x))}/>:<b key={i}>{fmt(n)}</b>)}
+  <button className={styles.kGo} disabled={solved}>Check</button></form>
+}
+/** Quick look: the picture shows for a moment and hides, so there is no time to count one by one. Looking again is allowed but is not a first try. */
+function LookBody({p,solved,onWin,onMiss,guided,size,onPeek}:BodyProps&{guided:boolean;size:'sm'|'lg';onPeek:()=>void}){
+ const ms=guided?2500:1500,[phase,setPhase]=useState<'ready'|'show'|'hide'|'parts'>('ready'),[picked,setPicked]=useState<number|null>(null),[part,setPart]=useState<number|null>(null)
+ useEffect(()=>{if(phase!=='show')return;const t=setTimeout(()=>setPhase('hide'),ms);return()=>clearTimeout(t)},[phase,ms])
+ // Four numbers in a row with the right one among them; where it sits changes with the number.
+ const t=p.target,lo=Math.max(1,t-(t%4)),choices=[lo,lo+1,lo+2,lo+3]
+ // With parts, a right count is followed by "How did you see it?": the picture stays up and the student picks its two parts.
+ const pr=p.parts,opts:[number,number][]=pr?[[pr[0],pr[1]],[pr[0],pr[1]+1],[Math.max(1,pr[0]-1),pr[1]]]:[],order=pr?[0,1,2].map(k=>opts[(k+t)%3]):[]
+ const pick=(n:number)=>{if(solved)return;setPicked(n);if(n!==t){onMiss('lookAgain');return}if(pr)setPhase('parts');else onWin(`Yes! ${t}.`)}
+ const how=(k:number)=>{if(solved||!pr)return;setPart(k);const o=order[k];if(o[0]===pr[0]&&o[1]===pr[1])onWin(`Yes! ${pr[0]} and ${pr[1]} make ${t}.`);else onMiss('partsAgain')}
+ const picture=<ToolView scene={lookScene(t,p.shown,undefined,p.parts)} size={size}/>
+ return <>
+  <div className={styles.kMat}>{solved||phase==='show'||phase==='parts'?picture:<div className={styles.kCover}>{phase==='ready'?<button type="button" className={styles.kGo} onClick={()=>setPhase('show')}>I’m ready. Show me!</button>:<span>How many did you see?</span>}</div>}</div>
+  {(phase==='hide'||phase==='parts')&&<div className={styles.kChoices} data-n={4}>{choices.map(n=><button key={n} type="button" className={styles.kChoice} data-state={picked===n?(n===t?'right':'wrong'):undefined} disabled={solved||phase==='parts'} onClick={()=>pick(n)}>{n}</button>)}</div>}
+  {phase==='hide'&&!solved&&<div className={styles.kRow}><button type="button" className={styles.kSoft} onClick={()=>{onPeek();setPicked(null);setPhase('show')}}>Look again</button><span/></div>}
+  {phase==='parts'&&pr&&<><p className={styles.kPrompt}>Yes, {t}! How did you see it?</p><div className={styles.kChoices}>{order.map((o,k)=><button key={k} type="button" className={styles.kChoice} data-state={part===k?(o[0]===pr[0]&&o[1]===pr[1]?'right':'wrong'):undefined} disabled={solved} onClick={()=>how(k)}>{o[0]} and {o[1]}</button>)}</div></>}
+ </>
+}
+/** Match: tap a picture, then tap its number. A right pair locks; a wrong one is a miss. */
+function MatchBody({p,solved,onWin,onMiss}:BodyProps){
+ const nums=p.nums??[p.target],cards=[...nums].sort((a,b)=>a-b),[done,setDone]=useState<number[]>([]),[sel,setSel]=useState<number|null>(null),[bad,setBad]=useState<number|null>(null)
+ const card=(n:number)=>{
+  if(solved||done.includes(n)||sel===null)return
+  if(n===sel){const d=[...done,n];setDone(d);setSel(null);setBad(null);if(d.length===nums.length)onWin(`Yes! You matched ${cards.slice(0,-1).map(fmt).join(', ')} and ${fmt(cards[cards.length-1])}.`)}
+  else{setBad(n);onMiss('matchAgain')}
+ }
+ return <div className={styles.kMatch} data-long={nums.some(n=>n>999999)||undefined}>
+  <div>{nums.map((n,k)=><button key={n} type="button" className={styles.kMatchPic} data-state={done.includes(n)?'right':sel===n?'picked':undefined} disabled={solved||done.includes(n)} aria-pressed={sel===n} aria-label={p.words?undefined:done.includes(n)?`Picture matched to ${fmt(n)}`:'A picture to match'} data-words={p.words||undefined} onClick={()=>{setSel(n);setBad(null)}}>{p.words?<span className={styles.kMatchWords}>{numberWords(n)}</span>:<ToolView scene={matchScene(n,k,p.set)} size="sm"/>}</button>)}</div>
+  <div>{cards.map(n=><button key={n} type="button" className={styles.kMatchNum} data-state={done.includes(n)?'right':bad===n?'wrong':undefined} disabled={solved||done.includes(n)||sel===null} onClick={()=>card(n)}>{fmt(n)}</button>)}</div>
+  {sel===null&&!solved&&<p className={styles.kCoach}>{p.words?'Tap the words first. Then tap the number they say.':'Tap a picture first. Then tap its number.'}</p>}
+ </div>
+}
+/** Hear it, tap it: the lesson says the number; the student taps it among the numbers it is mixed up with. */
+function HearBody({p,solved,onWin,onMiss,auto}:BodyProps&{auto:boolean}){
+ const t=p.target,choices=hearChoices(t),[picked,setPicked]=useState<number|null>(null),[silent,setSilent]=useState(false)
+ useEffect(()=>{if(auto)speak(numberName(t))},[t,auto])                     // says it once when the problem opens (not in the builder's small preview)
+ const pick=(n:number)=>{if(solved)return;setPicked(n);if(n===t)onWin(`Yes! That is ${fmt(t)}. We say ${numberName(t)}.`);else onMiss('hearAgain')}
+ return <>
+  <div className={styles.kMat}><div className={styles.kCover}><button type="button" className={styles.kGo} onClick={()=>setSilent(!speak(numberName(t)))}>▶ Hear the number</button>{silent&&<span>This device cannot play the sound. The number is “{numberName(t)}”.</span>}</div></div>
+  <div className={styles.kChoices}>{choices.map(n=><button key={n} type="button" className={styles.kChoice} data-state={picked===n?(n===t?'right':'wrong'):undefined} disabled={solved} onClick={()=>pick(n)}>{fmt(n)}</button>)}</div>
+ </>
+}
+function Problem1({run,index,total,runs,steps,tool,guided,title,compact,onDone,onNext,student}:{run:Run;index:number;total:number;runs:Run[];steps:LessonSteps;tool:LessonSteps['together']['tool'];guided:boolean;title:string;compact:boolean;onDone:(first:boolean)=>void;onNext:()=>void;student?:StudentHooks}){
+ const p=run.p,size=compact?'sm':'lg'
+ const stick=(sc:Scene):Scene=>sc.tool==='B10'&&p.sticks?{...sc,sticks:true}:sc.tool==='PVC'&&p.disks?{...sc,disks:true}:sc   // the look a problem asks for: sticks and bundles, or place value disks
+ const [scene,setScene]=useState<Scene>(()=>p.set&&(p.kind==='read'||p.kind==='build')?problemPile(p,guided):p.kind==='count'&&tool==='NL'&&(p.other===2||p.other===5)?skipLine(p.start??0,p.target,p.other):p.kind==='count'&&tool==='HB'?{...startScene(tool,p.start??0,p.target),tool:'HB',marked:[p.start??1]} as Scene:p.kind==='count'&&tool==='NL'&&(p.other??1)>=100?jumpLine(p.start??0,p.target,p.other!):p.kind==='count'&&tool==='NL'&&p.other===10&&((p.start??0)%10!==0||Math.max(p.start??0,p.target)>100)?jumpLine(p.start??0,p.target,10):p.kind==='count'&&tool==='NL'&&Math.abs(p.other??1)===10?{tool:'NL',min:0,max:Math.max(100,Math.ceil(Math.max(p.start??0,p.target)/100)*100),step:10,at:p.start??0,orient:'h'} as Scene:p.kind==='change'||p.kind==='count'?startScene(tool,p.start??0,p.target):p.kind==='fact'?(guided?startScene(tool,p.start??0,Math.max(p.start??0,p.target)):blankScene(tool,Math.max(p.start??0,p.target))):stick(blankScene(tool,p.target))),[typed,setTyped]=useState(''),[misses,setMisses]=useState(0),[msg,setMsg]=useState<{ok:boolean;text:string}|null>(null),[solved,setSolved]=useState(false),[picked,setPicked]=useState<number|null>(null)
+ const hint=(k:keyof LessonSteps['hints'],have:number|null)=>fillHint(steps.hints[k]??DEFAULT_HINTS[k],p.target,have)
+ // Count along: the student says each number in turn. A move that skips a number or goes the wrong way is not taken, and the hint names where they are.
+ const [said,setSaid]=useState<number[]>(()=>p.kind==='count'?[p.start??0]:[])
+ const countOn=(next:Scene)=>{
+  if(solved)return
+  // On a hundreds board the number said is the square just marked; the marked squares stay as the trail.
+  const n=next.tool==='HB'&&scene.tool==='HB'?(next.marked.find(x=>!scene.marked.includes(x))??null):sceneNumber(next),last=said[said.length-1],dir=p.target>(p.start??0)?1:-1,by=COUNT_BYS.some(x=>x===p.other)?p.other!:1
+  if(n===null||n===last)return
+  if(n!==last+dir*by){miss(by>1?fillHint(steps.hints.skipBy??DEFAULT_HINTS.skipBy,by,last):hint('countSkip',last));return}
+  setScene(next.tool==='NL'&&scene.tool==='NL'&&scene.trail?{...next,trail:[...said,n]}:next);setMsg(null);setSaid([...said,n])
+  if(n===p.target){setSolved(true);setMsg({ok:true,text:`Yes! You counted ${dir>0?'forward':'back'}: ${numberRun([...said,n])}.`});onDone(misses===0)}
+ }
+ const [peeked,setPeeked]=useState(false),[round,setRound]=useState(1)
+ // With a student app's help ladder, a miss can show its own help, or stop the problem for a Building blocks detour and come back to it.
+ const [helpNode,setHelpNode]=useState<React.ReactNode>(null),[detour,setDetour]=useState<((back:()=>void)=>React.ReactNode)|null>(null)
+ const win=(text:string)=>{setSolved(true);setHelpNode(null);setMsg({ok:true,text});onDone(misses===0&&!peeked)}
+ const miss=(text:string)=>{const m=misses+1;setMisses(m);setMsg({ok:false,text});const h=student?.help?.({misses:m,text,p,tool,scene:p.kind==='build'||p.kind==='change'?scene:null});setHelpNode(h?.show??null);if(h?.stop){const stop=h.stop;setDetour(()=>stop)}}
+ const prompt=round===2&&p.set?`The ${lookWord(p.set.look)} moved around. How many now?`:p.set&&(p.kind==='read'||p.kind==='build')?problemPrompt(p):p.kind==='read'?(tool==='NL'?'What number is the marker on?':tool==='HB'?'Which number is hidden?':tool==='LC'?'How many cubes?':tool==='B10'?(p.sticks?'What number do the sticks show? Count the bundles of ten first.':p.target>99?'What number do the blocks show? Start with the biggest pieces.':'What number do the blocks show? Count the tens first.'):tool==='PVC'?(p.disks?'What number do the disks show? Count the disks in each place.':decimalsOf(p.target)>0?'What decimal does the chart show?':'What number does the chart show?'):tool==='US'?'What decimal is shaded?':tool==='UT'?'How many tiles?':'How many counters?')
+  :p.kind==='build'?(guided?guidePrompt(tool,scene,p.target,!!p.sticks,!!p.disks):buildPrompt(tool,p.target,!!p.sticks,!!p.disks)):problemPrompt(p)
+ const jump=COUNT_BYS.some(x=>x===p.other)?p.other!:1,jumpWord=({2:'two',5:'five',10:'ten',100:'one hundred',1000:'one thousand',10000:'ten thousand'} as Record<number,string>)[jump]??''
+ const coach=p.kind==='count'&&guided?(jump>1?(p.target>(p.start??0)?`Tap the number that is ${jumpWord} more. Count by ${BY_WORD[jump]}.`:`Tap the number that is ${jumpWord} less. Count back by ${BY_WORD[jump]}.`):p.target>(p.start??0)?'Tap the number that comes next. One number at a time.':'Tap the number that comes just before. One number at a time.'):p.kind==='fact'&&guided?(p.op==='-'?`${p.start} are here. Take away ${p.other}. How many are left?`:`${p.start} are here. Add ${p.other} more. How many now?`):null
  const check=()=>{
   if(solved)return
-  if(p.kind==='read'){const a=Number(typed);if(typed.trim()&&a===p.target){setSolved(true);setMsg({ok:true,text:`Yes! That’s ${p.target}.`});onDone(misses===0)}else{setMisses(m=>m+1);setMsg({ok:false,text:fillHint(steps.hints[Math.abs(a-p.target)===1?'offByOne':'recount'],p.target,Number.isFinite(a)?a:null)})};return}
+  if(p.kind==='read'||p.kind==='fact'){const a=typedNumber(typed)
+   if(typed.trim()&&a===p.target&&p.kind==='read'&&p.set?.again&&round===1){
+    // The same collection, moved around: how many now? Nothing is counted for the student this time.
+    const layouts=['line','scatter','circle','rows'] as const,next=layouts[(layouts.indexOf(p.set.layout as typeof layouts[number])+1)%layouts.length]
+    setRound(2);setTyped('');setScene(pileScene(p.target,{way:'tag',look:p.set.look,layout:next}));setMsg({ok:true,text:`Yes! ${p.target}. Now they have moved around.`});return}
+   if(typed.trim()&&a===p.target&&round===2){win(`Yes! Still ${p.target}. Moving them does not change how many.`);return}
+   if(round===2){miss(hint('stillSame',null));return}
+   const g=p.set?GROUP_WORDS[p.set.look]:undefined,each=pileEach(p.set?.look),groups=p.target/each
+   if(typed.trim()&&a===p.target)win(p.kind==='fact'?`Yes! ${p.start} ${p.op==='-'?'−':'+'} ${p.other} = ${p.target}.`:g?`Yes! ${groups} ${groups===1?g.one:g.many} ${groups===1?'is':'are'} ${p.target} ${g.unit}.`:p.set?`Yes! There are ${p.target} ${lookWord(p.set.look,p.target)}.`:tool==='B10'||tool==='PVC'||tool==='US'?placeWin(p.target,!!p.sticks):`Yes! That’s ${fmt(p.target)}.`)
+   else if(g)miss(a===groups?`You counted ${groups} ${g.many}. ${g.fact} Count by ${g.by}.`:`Count by ${g.by}. ${g.fact}`)
+   else if(tool==='US'&&p.kind==='read')miss(GRID_HINT)
+   else if((tool==='B10'||tool==='PVC')&&p.kind==='read')miss(hint(p.target>99||decimalsOf(p.target)>0?'readPlaces':'tensOnes',null))   // a Read it hint never says the number
+   else miss(p.kind==='fact'&&Math.abs(a-p.target)!==1?hint('factModel',null):hint(Math.abs(a-p.target)===1?'offByOne':'recount',Number.isFinite(a)&&typed.trim()?a:null))
+   return}
   const r=checkBuild(scene,p.target)
-  if(r.right){setSolved(true);setMsg({ok:true,text:`Yes! That’s ${p.target}.`});onDone(misses===0)}else{setMisses(m=>m+1);setMsg({ok:false,text:fillHint(steps.hints[r.hint],p.target,r.have)})}
+  const a=p.start??0,d=p.target-a
+  if(r.right)win(p.set?`Yes! You counted out ${p.target} ${lookWord(p.set.look,p.target)}.`:p.kind!=='change'&&(scene.tool==='B10'||scene.tool==='PVC'||scene.tool==='US')?placeWin(p.target,!!p.sticks):p.kind!=='change'?`Yes! That’s ${fmt(p.target)}.`:d===1?`Yes! One more than ${a} is ${p.target}.`:d===-1?`Yes! One less than ${a} is ${p.target}.`:d>0?`Yes! ${a} and ${d} more make ${p.target}.`:`Yes! ${a} take away ${-d} is ${p.target}.`)
+  else if(p.kind==='change'&&!(p.target===10&&d>0))miss(fillHint(steps.hints.changeAgain??DEFAULT_HINTS.changeAgain,a,r.have))   // only “make 10” names its target, so only it may say “you need 10”
+  else if(scene.tool==='US')miss(GRID_HINT)
+  else miss(hint((scene.tool==='B10'||scene.tool==='PVC')&&(p.target>99||decimalsOf(p.target)>0)&&r.hint!=='offByOne'?'placeAgain':r.hint,r.have))
  }
+ const pick=(side:number)=>{if(solved)return;setPicked(side);const a=p.target,b=p.other??a
+  if(side===compareAnswer(p))win(a===b?`Yes! ${a} and ${b} are the same.`:`Yes! ${Math.max(a,b)} is more than ${Math.min(a,b)}.`);else miss(hint('compareAgain',null))}
+ const sets=tool==='TF'||tool==='CTR'||tool==='LC'
+ if(detour)return <>{detour(()=>{setDetour(null);setHelpNode(null);setMsg(null)})}</>
  return <>
   <h2 className={styles.kTitle}>{title}</h2>
   <div className={styles.kDots} aria-label={`Problem ${index+1} of ${total}`}>{runs.map((r,k)=><i key={k} data-state={r.result??(k===index?'now':'')}/>)}<span>Finish with {steps.rules.finishStreak} right in a row</span></div>
   <p className={styles.kPrompt}>{prompt}</p>
-  <div className={styles.kMat}>{p.kind==='read'?<ToolView scene={shownScene(tool,p.target)} size={compact?'sm':'lg'}/>:<ToolView scene={scene} onChange={s=>{setScene(s);setMsg(null)}} size={compact?'sm':'lg'} label={`Build ${p.target}`}/>}</div>
-  {p.kind==='read'&&<form className={styles.kTray} onSubmit={e=>{e.preventDefault();check()}}><input className={styles.kNum} value={typed} onChange={e=>setTyped(e.target.value)} inputMode="numeric" aria-label="Your answer" disabled={solved}/><button className={styles.kGo} disabled={solved}>Check</button></form>}
-  <div aria-live="polite">{msg&&<div className={styles.kFb} data-ok={msg.ok}>{msg.ok?msg.text:<><b>Not quite.</b> {msg.text}</>}</div>}</div>
-  <div className={styles.kRow}>{p.kind==='build'&&!solved?<><span/><button type="button" className={styles.kGo} onClick={check}>Check</button></>:<span/>}{solved&&<button type="button" className={styles.kGo} onClick={onNext}>Next →</button>}</div>
+  {coach&&<p className={styles.kCoach}>{coach}</p>}
+  {p.kind==='fill'?<FillBody p={p} solved={solved} onWin={win} onMiss={k=>miss(hint(k,null))}/>
+   :p.kind==='look'?<LookBody p={p} solved={solved} onWin={win} onMiss={k=>miss(hint(k,null))} guided={guided} size={size} onPeek={()=>setPeeked(true)}/>
+   :p.kind==='match'?<MatchBody p={p} solved={solved} onWin={win} onMiss={k=>miss(hint(k,null))}/>
+   :p.kind==='hear'?<HearBody p={p} solved={solved} onWin={win} onMiss={k=>miss(hint(k,null))} auto={!compact}/>
+   :p.kind==='compare'?<div className={styles.kCmp}>
+    {[p.target,p.other??p.target].map((n,side)=><button key={side} type="button" className={styles.kCmpSide} data-state={picked===side?(side===compareAnswer(p)?'right':'wrong'):undefined} disabled={solved} onClick={()=>pick(side)} aria-label={sets&&!guided&&!solved?(side===0?'Left set':'Right set'):`${n}`}>
+     {sets?<ToolView scene={shownScene(tool,n)} size="sm"/>:null}{(!sets||guided||solved)&&<b>{n}</b>}</button>)}
+    <button type="button" className={styles.kCmpSame} data-state={picked===2?(compareAnswer(p)===2?'right':'wrong'):undefined} disabled={solved} onClick={()=>pick(2)}>They are the same</button>
+   </div>
+   :<div className={styles.kMat}>{p.kind==='read'&&p.set?<ToolView scene={scene} onChange={s=>setScene(s)} size={size} label={`Count the ${lookWord(p.set.look)}`}/>:p.kind==='read'?<ToolView scene={stick(shownScene(tool,p.target))} size={size}/>:p.kind==='count'?<ToolView scene={scene} onChange={countOn} size={size} label={`Count to ${fmt(p.target)}`}/>:<ToolView scene={scene} onChange={s=>{setScene(s);setMsg(null)}} size={size} label={p.kind==='fact'?'Work it out here':`Make ${fmt(p.target)}`}/>}</div>}
+  {p.kind==='count'&&<p className={styles.kSaid} aria-live="polite"><span>You said</span>{said.map((n,i)=><b key={i}>{fmt(n)}</b>)}</p>}
+  {(p.kind==='read'||p.kind==='fact')&&<form className={styles.kTray} onSubmit={e=>{e.preventDefault();check()}}><input className={styles.kNum} value={typed} onChange={e=>setTyped(e.target.value)} inputMode={decimalsOf(p.target)>0?"decimal":"numeric"} aria-label="Your answer" disabled={solved}/><button className={styles.kGo} disabled={solved}>Check</button></form>}
+  <div aria-live="polite">{msg&&(!msg.ok&&helpNode?helpNode:<div className={styles.kFb} data-ok={msg.ok}>{msg.ok?msg.text:<><b>Not quite.</b> {msg.text}</>}</div>)}</div>
+  <div className={styles.kRow}>{(p.kind==='build'||p.kind==='change')&&!solved?<><span/><button type="button" className={styles.kGo} onClick={check}>Check</button></>:<span/>}{solved&&<button type="button" className={styles.kGo} onClick={onNext}>Next →</button>}</div>
  </>
 }
-function buildPrompt(tool:string,n:number){return tool==='NL'?`Put the marker on ${n}.`:tool==='HB'?`Find ${n} on the hundreds board.`:tool==='LC'?`Make a train of ${n} cubes.`:tool==='TF'?`Show ${n} on the ten frames.`:`Show ${n} counters.`}
-function guidePrompt(tool:string,scene:Scene,n:number){
- const have=sceneNumber(scene)??0
- if(tool==='TF'&&scene.tool==='TF'){const first=scene.cells.filter(c=>c<10).length;return have>n?'Too many. Tap one to take it away.':n>10&&first<10?`Show ${n}. Fill the first ten frame first.`:have<n?`Now ${n-have} more.`:'Ready? Press Check.'}
- if(tool==='NL')return scene.tool==='NL'&&scene.at===n?'Ready? Press Check.':`Count the jumps from ${scene.tool==='NL'?scene.min:0} to ${n}, then tap it.`
- if(tool==='HB')return scene.tool==='HB'&&scene.marked.length===1&&scene.marked[0]===n?'Ready? Press Check.':n>10?`Find the row that starts at ${Math.floor((n-1)/10)*10+1}, then count along it.`:`Count along the first row to ${n}.`
- return have>n?'Too many. Take one away.':have<n?`${buildPrompt(tool,n)} Count each one as you add it.`:'Ready? Press Check.'
+/** "4 tens and 7 ones" (or bundles of ten and sticks), with the hundred when there is one. */
+function tensOnes(n:number,sticks:boolean){const d=b10Of(n),ten=sticks?['bundle of ten','bundles of ten']:['ten','tens'],one=sticks?['stick','sticks']:['one','ones'],big=[d.thousands?`${d.thousands} thousand${d.thousands===1?'':'s'}`:'',d.hundreds||d.thousands?`${d.hundreds} hundred${d.hundreds===1?'':'s'}`:''].filter(Boolean).join(', ');return `${big?big+', ':''}${d.tens} ${ten[d.tens===1?0:1]} and ${d.ones} ${one[d.ones===1?0:1]}`}
+/** What a right answer on blocks, a chart or grids says back: the pieces to 9,999, and the number in words for bigger numbers and decimals. */
+function placeWin(n:number,sticks:boolean){return Number.isInteger(n)&&n<=9999?`Yes! ${tensOnes(n,sticks)} make ${fmt(n)}.`:`Yes! ${fmt(n)} is ${numberWords(n)}.`}
+const GRID_HINT='Count what is shaded. One whole grid is 1. One strip is one tenth. One small square is one hundredth.'
+/** The number line a count by tens or hundreds from any number is tapped along: a mark at every jump, with one to spare at each end. The trail draws the jumps made. */
+function jumpLine(start:number,target:number,by:number):Scene{const lo=Math.min(start,target),hi=Math.max(start,target),min=lo-by>=0?lo-by:lo;return {tool:'NL',min,max:hi+by,step:by,at:start,orient:'h',trail:[start]}}
+/** The number line a skip count is tapped along: every number when the count is short, otherwise only the jumps. */
+function skipLine(start:number,target:number,by:number):Scene{const lo=Math.floor(Math.min(start,target)/10)*10,hi=Math.max(lo+10,Math.ceil(Math.max(start,target)/10)*10);return {tool:'NL',min:lo,max:hi,step:hi-lo<=40?1:by,at:start,orient:'h'}}
+function buildPrompt(tool:string,n:number,sticks=false,disks=false){return tool==='PVC'?(disks?`Show ${fmt(n)} with place value disks.`:`Write ${fmt(n)} in the place value chart.`):tool==='US'?`Shade ${fmt(n)} on the decimal ${n>1?'grids':'grid'}.`:tool==='UT'?`Put ${n} tiles on the grid.`:tool==='B10'?(sticks?`Show ${n} with bundles of ten and sticks.`:n>99?`Show ${fmt(n)} with base-ten blocks.`:`Show ${n} with tens and ones.`):tool==='NL'?`Put the marker on ${n}.`:tool==='HB'?`Find ${n} on the hundreds board.`:tool==='LC'?`Make a train of ${n} cubes.`:tool==='TF'?`Show ${n} on the ten frames.`:`Show ${n} counters.`}
+/** Guided prompts coach how to build the number. They never say whether what is on the tool is right, how many are left or that there
+ * are too many (Kennady, November 27, 2026: "once the student is on the right answer, it switches to Ready? Press Check"). Only Check tells. */
+function guidePrompt(tool:string,scene:Scene,n:number,sticks=false,disks=false){
+ if(tool==='PVC'){const top=PLACE_NAMES[Math.max(1,String(Math.floor(n)).length-1)][1];return decimalsOf(n)>0?`${buildPrompt(tool,n,false,disks)} Say it slowly. Start with the ones. Then give every place after the point its digit.`:n>999999?`${buildPrompt(tool,n,false,disks)} Say it one group at a time: millions, thousands, ones. Give every place its digit.`:`${buildPrompt(tool,n,false,disks)} Say it slowly. Start with the ${top} and give every place its ${disks?'disks':'digit'}.`}
+ if(tool==='US')return `${buildPrompt(tool,n)} One strip is one tenth. One small square is one hundredth.`
+ if(tool==='B10')return n>999?`${buildPrompt(tool,n,sticks)} Start with the thousand. Then the hundreds, the tens and the ones.`:n>99?`${buildPrompt(tool,n,sticks)} Start with the hundreds. Then the tens. Then the ones.`:`${buildPrompt(tool,n,sticks)} Start with the ${sticks?'bundles of ten':'tens'}. Count as you add: 10, 20, 30…`
+ if(tool==='TF'&&scene.tool==='TF'){const first=scene.cells.filter(c=>c<10).length;return n>10&&first<10&&scene.cells.some(c=>c>=10)?`Show ${n}. Fill the first ten frame first.`:n>10?`Show ${n}. Fill the first ten frame, then count on.`:`Show ${n}. Count each one as you add it.`}
+ if(tool==='NL')return `Count the jumps from ${scene.tool==='NL'?scene.min:0} to ${n}, then tap it.`
+ if(tool==='HB')return n>10?`Find the row that starts at ${Math.floor((n-1)/10)*10+1}, then count along it to ${n}.`:`Count along the first row to ${n}.`
+ return `${buildPrompt(tool,n)} Count each one as you add it.`
 }
 
 /** Full-screen student-look preview with the review bar on top. */
-export function LessonPreview({steps,skillLabel,levelLabel,step,setStep,bar,onClose}:{steps:LessonSteps;skillLabel:string;levelLabel:string;step:StepNo;setStep:(s:StepNo)=>void;bar:React.ReactNode;onClose:()=>void}){
+/**
+ * The lesson as students will see it (Kennady, November 30, 2026: "show it exactly as they are going to see it in the live site. Mimic the
+ * prototype"): the KnowHippo top bar, the mountain world behind, one slim bar (Back, where this is, the skill, the five steps) and the
+ * activity card. The top bar's menu is a picture of the student site's menu, not controls. Back closes the preview. A step dot jumps to
+ * that step, which students cannot do; reviewers need it.
+ */
+export function LessonPreview({steps,skillLabel,whereLabel,step,setStep,bar,onClose}:{steps:LessonSteps;skillLabel:string;whereLabel:string;step:StepNo;setStep:(s:StepNo)=>void;bar:React.ReactNode;onClose:()=>void}){
  const ref=useRef<HTMLDivElement>(null)
  useEffect(()=>{const prev=document.body.style.overflow;document.body.style.overflow='hidden';ref.current?.focus();const key=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose()};window.addEventListener('keydown',key);return()=>{document.body.style.overflow=prev;window.removeEventListener('keydown',key)}},[onClose])
- return <div className={styles.sp} role="dialog" aria-modal="true" aria-label="Student preview" ref={ref} tabIndex={-1}>
+ /* eslint-disable @next/next/no-img-element -- small fixed art from public/, drawn at its own size like the student site */
+ return <div className={`${styles.sp} ${nunito.className}`} role="dialog" aria-modal="true" aria-label="Student preview" ref={ref} tabIndex={-1}>
   <div className={styles.spBar}>{bar}</div>
   <div className={styles.spWorld}>
-   <div className={styles.spHead}><span className={styles.spLogo}>KnowHippo</span><span className={styles.spNav}>My Learning</span><span className={styles.spSubj}>Math</span></div>
+   <div className={styles.spTop} role="img" aria-label="The KnowHippo student menu: My Learning, My Progress, Rewards">
+    <img className={styles.spBrand} src={`${ART}/know-hippo-logo-transparent.png`} alt=""/>
+    <div className={styles.spNav} aria-hidden="true"><span data-on="true"><img src={`${ART}/nav-learning.png`} alt=""/>My Learning</span><span><img src={`${ART}/nav-progress.png`} alt=""/>My Progress</span><span><img src={`${ART}/nav-rewards.png`} alt=""/>Rewards</span></div>
+    <span className={styles.spCc} aria-hidden="true"><img src={`${ART}/classcade-logo-transparent.png`} alt=""/></span>
+    <svg className={styles.spMe} viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><rect x="7" y="11" width="26" height="18" rx="6" fill="none" stroke="#251653" strokeWidth="2.5"/><circle cx="15" cy="20" r="3.2" fill="#251653"/><circle cx="25" cy="20" r="3.2" fill="#251653"/></svg>
+   </div>
    <div className={styles.spStage}>
-    <span className={styles.spBack}>← {levelLabel}</span>
-    <div className={styles.spSteps}>{STEP_NAMES.map((n,k)=><button key={n} type="button" className={styles.spStep} data-state={k+1<step?'done':k+1===step?'now':undefined} onClick={()=>setStep((k+1) as StepNo)}><i>{k+1<step?'✓':k+1}</i>{n}</button>)}</div>
+    <header className={styles.spLbar}>
+     <button type="button" className={styles.spBack} onClick={onClose} title="Close the preview">‹ Back</button>
+     <div className={styles.spTitle}><span>{whereLabel}</span><h1>{skillLabel}</h1></div>
+     <div className={styles.spSteps} role="group" aria-label={`Step ${step} of 5: ${STEP_NAMES[step-1]}`}>{STEP_NAMES.map((n,k)=><button key={n} type="button" className={styles.spStep} data-state={k+1<step?'done':k+1===step?'now':undefined} aria-current={k+1===step?'step':undefined} title={n} aria-label={`Step ${k+1}: ${n}`} onClick={()=>setStep((k+1) as StepNo)}><i>{k+1<step?'✓':k+1}</i><b>{n}</b></button>)}</div>
+    </header>
     <section className={styles.kCard} aria-label={skillLabel}><StepView steps={steps} step={step} onNext={step<5?()=>setStep((step+1) as StepNo):undefined}/></section>
    </div>
   </div>
  </div>
+ /* eslint-enable @next/next/no-img-element */
 }
