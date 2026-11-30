@@ -7,7 +7,7 @@ import {ToolView} from '@/components/khi-tools'
 import {blankScene, isBuiltTool, shownScene, type Item, type Scene, type ToolCode} from '@/lib/khi-steps'
 import type {KhiSkill} from '@/lib/khi-contract'
 import {TRAILS, byCode, climbLevels, levelsOf, playable, setStudentGrade, skillsOf, stepsFor, studentGrade, summitLevel, waitingOn, type TrailCode} from '../shared/trail'
-import {Header, Subjects, TrailMark} from './Chrome'
+import {Header, Subjects} from './Chrome'
 import {Lesson, STEPS, type Outcome} from './Lesson'
 import {NAMES, loadName, saveName, type TrailName} from '../shared/name'
 import mathIsland from './art/math-island.webp'
@@ -532,21 +532,20 @@ function Adventures({onBack}: {onBack: () => void}) {
 }
 
 /* ---------- Lesson page ---------- */
+// One slim bar (back, where this is, the skill, the five steps), then the activity. Kennady, November 30, 2026: "we don't need such a
+// huge title - reorganize to fix the UI and make the activity/learning the focus".
 function LessonPage({name, skill, trailName, level, review, step, setStep, onBack, onDone}: {name: string; skill: KhiSkill; trailName: string; level: number; review: boolean; step: number; setStep: (n: number) => void; onBack: () => void; onDone: (o: Outcome) => void}) {
-  return <main className="gw-world gw-detail ht-climb">
-    <div className="gw-detail-heading">
-      <div>
-        <button type="button" className="gw-back" onClick={onBack}>‹ {trailName} climb</button>
-        <span className="kg-plan-label ht-gold-text">{review ? `Review stop · ${name}` : `Camp ${level} · ${name}`}</span>
+  return <main className="gw-world gw-detail ht-climb ht-lesson">
+    <header className="ht-lbar">
+      <button type="button" className="ht-lbar-back" onClick={onBack} aria-label={`Back to the ${trailName} climb`}>‹ Back</button>
+      <div className="ht-lbar-title">
+        <span>{name} · {trailName} · {review ? 'Review stop' : `Camp ${level}`}</span>
         <h1>{skill.name}</h1>
       </div>
-      <div className="gw-journey ht-level-chip"><strong>Step {step + 1} of 5</strong>
-        <div>{STEPS.map((n, k) => <span key={n} className={k < step ? 'done' : k === step ? 'current' : undefined}>{k < step ? '✓' : k + 1}</span>)}</div></div>
-    </div>
-    <section className="kg-journey ht-journey-gold">
-      <TrailMark name={name}/>
-      <ol>{STEPS.map((n, k) => <li key={n} className={k === step ? 'current' : undefined}><span>{k + 1}</span>{n}</li>)}</ol>
-    </section>
+      <ol className="ht-lbar-steps" aria-label={`Step ${step + 1} of 5: ${STEPS[step]}`}>
+        {STEPS.map((n, k) => <li key={n} className={k < step ? 'done' : k === step ? 'current' : undefined} title={n} aria-current={k === step ? 'step' : undefined}><span>{k < step ? '✓' : k + 1}</span><b>{n}</b></li>)}
+      </ol>
+    </header>
     <Lesson skill={skill} step={step} setStep={setStep} onDone={onDone}/>
   </main>
 }

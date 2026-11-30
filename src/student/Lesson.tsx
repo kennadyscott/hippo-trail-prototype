@@ -46,21 +46,46 @@ function Items({items, title, next, onFinish, eyebrow}: {items: Item[]; title: s
   </>
 }
 
-/* ---------- Show Me: a worked example played on the tool ---------- */
+/* ---------- Show Me: a worked example played on the tool, read aloud ---------- */
+// Every Show Me has audio (Kennady, November 30, 2026): each caption is said as its move plays, with the browser's own voice, and the next
+// move waits for the voice to finish. The same code runs in the CMS preview (khi-player ShowMeStep).
+const held: {voice: SpeechSynthesisUtterance | null} = {voice: null}   // kept so the browser does not drop it before it ends
+function speak(text: string, onEnd: (spoke: boolean) => void) {
+  try {
+    if (!('speechSynthesis' in window)) return false
+    const u = new SpeechSynthesisUtterance(text); u.rate = .85; u.onend = () => onEnd(true); u.onerror = () => onEnd(false)
+    held.voice = u; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); return true
+  } catch { return false }
+}
+function hush() { try { held.voice = null; if ('speechSynthesis' in window) window.speechSynthesis.cancel() } catch { /* no voice on this device */ } }
+/** A caption the way a teacher would say it: an arrow between numbers is a pause, a minus sign is said. */
+const spokenCaption = (t: string) => t.replace(/\s*→\s*/g, ', ').replace(/\s*−\s*/g, ' minus ').replace(/_{2,}/g, 'blank').trim()
+
 function ShowMe({L, onNext, title = 'Show Me', nextLabel = 'Build it with me'}: {L: LessonSteps; onNext: () => void; title?: string; nextLabel?: string}) {
-  const sm = L.showMe, [at, setAt] = useState(0), [playing, setPlaying] = useState(true)
+  const sm = L.showMe, [at, setAt] = useState(0), [playing, setPlaying] = useState(true), [mute, setMute] = useState(false)
   const scene = useMemo(() => sm.moves.slice(0, at + 1).reduce<Scene>((s, m) => applyMove(s, m), sm.start), [sm, at])
+  useEffect(() => hush, [])                                                   // leaving the step stops the voice
   useEffect(() => {
     if (!playing) return
-    if (reduceMotion()) { setAt(sm.moves.length - 1); setPlaying(false); return }
-    if (at >= sm.moves.length - 1) { setPlaying(false); return }
-    const t = setTimeout(() => setAt(a => a + 1), 900); return () => clearTimeout(t)
-  }, [playing, at, sm.moves.length])
+    const end = sm.moves.length - 1, caption = sm.moves[at]?.caption ?? ''
+    // With reduced motion the example does not animate: it shows the finished picture and says the last caption.
+    if (reduceMotion() && at < end) { setAt(end); return }
+    let over = false, t2: ReturnType<typeof setTimeout> | undefined
+    const step = () => { if (over) return; over = true; if (at >= end) setPlaying(false); else setAt(a => a + 1) }
+    const talking = !mute && !!caption && speak(spokenCaption(caption), spoke => { t2 = setTimeout(step, spoke ? 350 : 900) })
+    // Without a voice each move shows for a moment. With one, the timer is only a backstop for a browser that never reports the end.
+    const t = setTimeout(step, talking ? 2500 + caption.length * 110 : at >= end ? 0 : 900)
+    return () => { over = true; clearTimeout(t); if (t2) clearTimeout(t2) }
+  }, [playing, at, sm.moves, mute])
   return <>
     <h2>{title}</h2>
-    <div className="ht-cap" aria-live="polite">{sm.moves[at]?.caption ?? ''}</div>
+    <div className="ht-cap" aria-live={mute ? 'polite' : 'off'}>{sm.moves[at]?.caption ?? ''}</div>
     <div className="ht-mat"><ToolView scene={scene}/></div>
-    <div className="ht-row"><Go soft onClick={() => { setAt(0); setPlaying(true) }}>▶ Play again</Go><Go onClick={onNext}>{nextLabel} →</Go></div>
+    <div className="ht-row">
+      <span className="ht-row-group"><Go soft onClick={() => { setAt(0); setPlaying(true) }}>▶ Play again</Go>
+        <button type="button" className="ht-soft" aria-pressed={!mute} onClick={() => { if (!mute) hush(); setMute(!mute) }}>{mute ? '🔇 Sound off' : '🔊 Sound on'}</button></span>
+      <Go onClick={() => { hush(); onNext() }}>{nextLabel} →</Go>
+    </div>
   </>
 }
 
