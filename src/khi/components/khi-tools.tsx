@@ -6,7 +6,7 @@
  * thumbnail; 'lg' is the student look with kid-sized tap targets.
  */
 import {useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent} from 'react'
-import {type FBRow, type FSWay, fcMove, fcPieces, FS_WAYS, FS_WAY_NAMES, fsMove, fsParts, fsWays, PLACE_NAMES, PVC_MAX, B10_MAX, UT_MAX, FB_DENS, FB_MAX, GROUP_WORDS, fbMove, pieceName, rowCut, rowPieces, nlBuilt, nlParts, nlSecond, nlString, nlTypedParts, pileEach, pileSpot, type PileLook, type Scene} from '@/lib/khi-steps'
+import {type FBRow, type FSWay, fcMove, fcPieces, fsCrossCuts, FS_WAYS, FS_WAY_NAMES, fsMove, fsParts, fsWays, PLACE_NAMES, PVC_MAX, B10_MAX, UT_MAX, FB_DENS, FB_MAX, GROUP_WORDS, fbMove, pieceName, rowCut, rowPieces, nlBuilt, nlParts, nlSecond, nlString, nlTypedParts, pileEach, pileSpot, type PileLook, type Scene} from '@/lib/khi-steps'
 import styles from './khi-tools.module.css'
 
 type Size = 'sm' | 'lg'
@@ -27,6 +27,7 @@ function describe(scene: Scene, full: boolean): string {
   switch (scene.tool) {
     case 'CTR': {
       // A collection being counted never says how many there are: that is the answer. With the tally on, it says how many are counted so far.
+      if (scene.groups) { const c = clamp(scene.count, 0, MAX_COUNT), r = clamp(scene.red, 0, c); return `${plural(c, 'counter')} in ${scene.groups} equal groups: ${r} red and ${c - r} yellow` }
       if (scene.pile) { const what = lookMany(scene.look), each = pileEach(scene.look); return full ? `A collection of ${what} to count` : scene.tally ? `${scene.count * each} counted` : scene.count ? 'Keep counting' : 'Nothing counted yet' }
       const count = clamp(scene.count, 0, MAX_COUNT), red = clamp(scene.red, 0, count)
       return red > 0 ? `${plural(count, 'counter')}: ${red} red and ${count - red} yellow` : plural(count, 'counter')
@@ -66,6 +67,7 @@ function describe(scene: Scene, full: boolean): string {
     case 'FS': {
       // Says the parts, never the fraction they make.
       const cut = (d: number) => (d === 1 ? 'not split' : `split into ${d} equal parts`), now = `${plural(scene.fill.length, 'part')} shaded`
+      if (scene.cross) return full ? `A square cut into ${scene.den} columns with ${scene.fill.length} shaded, and cut the other way into ${scene.cross.den} rows: ${scene.den * scene.cross.den} equal parts, ${scene.fill.length * scene.cross.n} shaded twice` : `${scene.fill.length * scene.cross.n} of ${scene.den * scene.cross.den} parts shaded twice`
       return full ? `A square ${cut(scene.den)}, ${now}${scene.ref ? `. Before it, a same-sized square ${cut(scene.ref.den)}${scene.ref.way !== scene.way ? ' a different way' : ''}, ${plural(scene.ref.fill.length, 'part')} shaded` : ''}` : now
     }
     case 'FB': {
@@ -408,6 +410,22 @@ function Counters({scene, onChange}: Props<'CTR'>) {
   const count = clamp(scene.count, 0, MAX_COUNT), red = clamp(scene.red, 0, count)
   if (scene.pile) return <Pile scene={scene} onChange={onChange} />
   const set = (c: number, r: number) => onChange?.({tool: 'CTR', count: c, red: clamp(r, 0, c)})
+  // Equal groups (a fraction of a group): the counters sit in `groups` rings, and tapping flips them a group at a time from the first.
+  const groups = scene.groups && count % scene.groups === 0 ? scene.groups : 0, per = groups ? count / groups : 0
+  if (groups) return (
+    <div className={cx(styles.tray, styles.ctrField, styles.ctrGroups)}>
+      {Array.from({length: groups}, (_, g) => (
+        <div key={g} className={styles.ctrGroup} style={{gridTemplateColumns: `repeat(${Math.min(per, 3)}, var(--kt-counter))`}} role="group" aria-label={`Group ${g + 1} of ${groups}`}>
+          {Array.from({length: per}, (_, k) => {
+            const i = g * per + k, color = i < red ? 'red' : 'yellow'
+            return onChange
+              ? <button key={i} type="button" className={styles.counter} data-color={color} aria-label={`Counter ${i + 1}, ${color}`} onClick={() => onChange({...scene, red: clamp(i < red ? red - 1 : red + 1, 0, count)})} />
+              : <span key={i} className={styles.counter} data-color={color} />
+          })}
+        </div>
+      ))}
+    </div>
+  )
   return (
     <>
       <div className={cx(styles.tray, styles.ctrField)}>
@@ -577,7 +595,7 @@ function NumberLine({scene, onChange}: Props<'NL'>) {
     return (
       <g key={i}>
         <path d={`M${x1},${lineAt - 12} Q${mid},${lineAt - 66} ${x2},${lineAt - 12}`} className={styles.nlHop} />
-        <text x={mid} y={lineAt - 46} textAnchor="middle" fontSize={15} className={styles.nlHopText}>{d > 0 ? '+' : '−'}{Math.abs(d).toLocaleString('en-US')}</text>
+        <text x={mid} y={lineAt - 46} textAnchor="middle" fontSize={15} className={styles.nlHopText}>{d > 0 ? '+' : '−'}{den > 1 && show === 'fraction' ? nlString(Math.abs(b - a), den, show) : Math.abs(d).toLocaleString('en-US')}</text>
       </g>
     )
   })
@@ -878,6 +896,31 @@ function Square({den, way, fill, dots, first, onTap, label}: {den: number; way: 
 function FractionSquares({scene, onChange}: Props<'FS'>) {
   const can = new Set(scene.can ?? []), live = !!onChange && !can.has('given'), ways = fsWays(scene.den)
   const go = (act: Parameters<typeof fsMove>[1], value = 0) => onChange?.(fsMove(scene, act, value))
+  // The area model: the square is cut side by side and then the other way. Parts shaded once are light; parts shaded twice are the answer.
+  if (scene.cross || can.has('cross')) {
+    const cols = scene.den, rows = scene.cross?.den ?? 1, taken = scene.cross?.n ?? 0, shaded = new Set(scene.fill)
+    return (
+      <div className={styles.fs}>
+        <svg className={styles.fsSquare} viewBox="-2 -2 104 104" role={onChange ? 'group' : undefined} aria-label={onChange ? 'The square, cut both ways' : undefined} aria-hidden={onChange ? undefined : true}>
+          {Array.from({length: rows}, (_, r) => Array.from({length: cols}, (_, c) => {
+            const on = shaded.has(c), twice = on && r < taken, box = {x: c * 100 / cols, y: r * 100 / rows, width: 100 / cols, height: 100 / rows}
+            return onChange && scene.cross
+              ? <rect key={`${r}-${c}`} {...box} className={styles.fsPart} data-on={on || undefined} data-twice={twice || undefined} data-tap="true" role="button" tabIndex={c === 0 ? 0 : -1} aria-label={`Row ${r + 1} of ${rows}${r < taken ? ', taken' : ''}`}
+                  onClick={() => go('row', r)} onKeyDown={(e: KeyboardEvent<SVGRectElement>) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go('row', r) } }} />
+              : <rect key={`${r}-${c}`} {...box} className={styles.fsPart} data-on={on || undefined} data-twice={twice || undefined} />
+          }))}
+          <rect x={0} y={0} width={100} height={100} className={styles.fsEdge} />
+        </svg>
+        {onChange && can.has('cross') && (
+          <div className={styles.fbCut} role="group" aria-label="Cut the square the other way">
+            <span>Cut the other way into</span>
+            {fsCrossCuts(cols).map(d => <button key={d} type="button" className={cx(styles.btn, styles.soft)} aria-pressed={rows === d && !!scene.cross} onClick={() => go('trade', d)}>{d}</button>)}
+          </div>
+        )}
+        {onChange && scene.cross && <span className={styles.fbNote}>Tap a row to take it. The darkest parts are shaded twice.</span>}
+      </div>
+    )
+  }
   return (
     <div className={styles.fs}>
       <div className={styles.fsRow}>

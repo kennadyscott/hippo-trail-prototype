@@ -1,5 +1,5 @@
 {
- "about": "KnowHippo intervention skill map, Texas K-5 math. Drafted 2026-11-22 from the 246 active Texas K-5 math standards; one level per grade since 11-27 (Counting & Cardinality's two Kinder levels and Lines, Angles & Coordinates' two grade 4 levels merged); toolkit from Kennady 11-26. Personal Financial Literacy is off the map. Review copy: Claude outputs/hippo-trail-k5-math-skill-map-2026-11-22.xlsx. Counting collections and Sticks and bundles joined the toolkit 11-29 (ways of using counters and base-ten materials that Kennady asked to list on their own). Unit squares was split 11-29 (Kennady): the decimal model is Decimal grids in Place value, and Unit squares for area and perimeter is a Geometry tool, a way of using unit tiles that the five area skills list. Fraction Operations was split 11-30 (Kennady): adding and subtracting stay in FO, renamed Fraction Addition & Subtraction, and multiplying and dividing are their own category, Fraction Multiplication & Division (FM, grade 5, five skills that replace FO2.2 and FO2.3). One Fractions climb since 12-01 (Kennady: students cannot add and subtract fractions when the foundations are missing): Fraction Foundations, Fraction Addition & Subtraction and Fraction Multiplication & Division became one category, Fractions (FR, grades 1 to 5), with nine new skills from her list. Long levels are split into named sections (a skill's `section`); a level is still one grade. Equivalent fractions has its own section in Fractions Level 3 since 12-01 (Kennady): one lesson each on fraction strips, fraction circles and a double number line; the two comparing skills moved to FR3.13 and FR3.14.",
+ "about": "KnowHippo intervention skill map, Texas K-5 math. Drafted 2026-11-22 from the 246 active Texas K-5 math standards; one level per grade since 11-27 (Counting & Cardinality's two Kinder levels and Lines, Angles & Coordinates' two grade 4 levels merged); toolkit from Kennady 11-26. Personal Financial Literacy is off the map. Review copy: Claude outputs/hippo-trail-k5-math-skill-map-2026-11-22.xlsx. Counting collections and Sticks and bundles joined the toolkit 11-29 (ways of using counters and base-ten materials that Kennady asked to list on their own). Unit squares was split 11-29 (Kennady): the decimal model is Decimal grids in Place value, and Unit squares for area and perimeter is a Geometry tool, a way of using unit tiles that the five area skills list. Fraction Operations was split 11-30 (Kennady): adding and subtracting stay in FO, renamed Fraction Addition & Subtraction, and multiplying and dividing are their own category, Fraction Multiplication & Division (FM, grade 5, five skills that replace FO2.2 and FO2.3). One Fractions climb since 12-01 (Kennady: students cannot add and subtract fractions when the foundations are missing): Fraction Foundations, Fraction Addition & Subtraction and Fraction Multiplication & Division became one category, Fractions (FR, grades 1 to 5), with nine new skills from her list. Long levels are split into named sections (a skill's `section`); a level is still one grade. Equivalent fractions has its own section in Fractions Level 3 since 12-01 (Kennady): one lesson each on fraction strips, fraction circles and a double number line; the two comparing skills moved to FR3.13 and FR3.14. Multiplying and dividing fractions were planned with Kennady 12-01 from her list: Fractions Level 5 ends with whole number times a fraction, dividing with unit fractions, and both without models; Level 6 (Texas grade 6, her \"It's okay to build up to 6th grade\") holds scaling and a fraction times a fraction.",
  "zones": [
   "Whole Numbers",
   "Operations",
@@ -100,7 +100,8 @@
     "2": "2",
     "3": "3",
     "4": "4",
-    "5": "5"
+    "5": "5",
+    "6": "6"
    }
   },
   {
@@ -3270,7 +3271,7 @@
    "category": "FR",
    "level": 5,
    "order": 10,
-   "name": "Multiply a whole number by a unit fraction",
+   "name": "A fraction is a multiple of a unit fraction",
    "texasMain": [
     "5.3I"
    ],
@@ -3281,17 +3282,17 @@
    ],
    "tools": [
     "FB",
-    "NL",
-    "AR"
+    "FC",
+    "NL"
    ],
-   "section": "Multiply and divide"
+   "section": "Multiply a whole number and a fraction"
   },
   {
    "code": "FR5.11",
    "category": "FR",
    "level": 5,
    "order": 11,
-   "name": "Multiply a whole number by any fraction",
+   "name": "Use unit fractions to multiply a fraction by a whole number",
    "texasMain": [
     "5.3I"
    ],
@@ -3301,17 +3302,17 @@
    ],
    "tools": [
     "FB",
-    "NL",
-    "AR"
+    "FC",
+    "NL"
    ],
-   "section": "Multiply and divide"
+   "section": "Multiply a whole number and a fraction"
   },
   {
    "code": "FR5.12",
    "category": "FR",
    "level": 5,
    "order": 12,
-   "name": "Find a fraction of a whole number",
+   "name": "Multiply a fraction by a whole number",
    "texasMain": [
     "5.3I"
    ],
@@ -3320,34 +3321,31 @@
     "FR5.11"
    ],
    "tools": [
-    "AR",
-    "CTR"
+    "FB",
+    "NL",
+    "FC"
    ],
-   "section": "Multiply and divide"
+   "section": "Multiply a whole number and a fraction"
   },
   {
    "code": "FR5.13",
    "category": "FR",
    "level": 5,
    "order": 13,
-   "name": "Divide a unit fraction by a whole number",
+   "name": "A fraction of a group",
    "texasMain": [
-    "5.3J",
-    "5.3L"
+    "5.3I"
    ],
    "texasAlso": [],
    "prereqs": [
-    "FR5.10",
-    "MD2.4"
+    "FR5.12",
+    "FR3.5"
    ],
    "tools": [
-    "FB",
-    "FC",
-    "FS",
-    "FT",
-    "CR"
+    "CTR",
+    "FB"
    ],
-   "section": "Multiply and divide"
+   "section": "Multiply a whole number and a fraction"
   },
   {
    "code": "FR5.14",
@@ -3361,16 +3359,165 @@
    ],
    "texasAlso": [],
    "prereqs": [
-    "FR5.13"
+    "FR5.10",
+    "MD2.4"
    ],
    "tools": [
     "FB",
-    "FC",
-    "FS",
-    "FT",
-    "CR"
+    "FC"
    ],
-   "section": "Multiply and divide"
+   "section": "Divide with unit fractions"
+  },
+  {
+   "code": "FR5.15",
+   "category": "FR",
+   "level": 5,
+   "order": 15,
+   "name": "Divide a unit fraction by a whole number",
+   "texasMain": [
+    "5.3J",
+    "5.3L"
+   ],
+   "texasAlso": [],
+   "prereqs": [
+    "FR5.14"
+   ],
+   "tools": [
+    "FS",
+    "FB"
+   ],
+   "section": "Divide with unit fractions"
+  },
+  {
+   "code": "FR5.16",
+   "category": "FR",
+   "level": 5,
+   "order": 16,
+   "name": "Which division is it: a whole number by a unit fraction, or a unit fraction by a whole number?",
+   "texasMain": [],
+   "texasAlso": [
+    "5.3J",
+    "5.3L"
+   ],
+   "prereqs": [
+    "FR5.15",
+    "FR5.14"
+   ],
+   "tools": [
+    "FB",
+    "FS"
+   ],
+   "section": "Divide with unit fractions"
+  },
+  {
+   "code": "FR5.17",
+   "category": "FR",
+   "level": 5,
+   "order": 17,
+   "name": "Multiply a fraction by a whole number without models",
+   "texasMain": [],
+   "texasAlso": [
+    "5.3I"
+   ],
+   "prereqs": [
+    "FR5.13",
+    "FR5.12"
+   ],
+   "tools": [
+    "FB"
+   ],
+   "section": "Multiply and divide without models"
+  },
+  {
+   "code": "FR5.18",
+   "category": "FR",
+   "level": 5,
+   "order": 18,
+   "name": "Divide with unit fractions without models",
+   "texasMain": [],
+   "texasAlso": [
+    "5.3L"
+   ],
+   "prereqs": [
+    "FR5.16",
+    "FR5.17"
+   ],
+   "tools": [
+    "FB",
+    "FS"
+   ],
+   "section": "Multiply and divide without models"
+  },
+  {
+   "code": "FR6.1",
+   "category": "FR",
+   "level": 6,
+   "order": 1,
+   "name": "Multiplying as scaling: more than 1, exactly 1, less than 1",
+   "texasMain": [
+    "6.3B"
+   ],
+   "texasAlso": [],
+   "prereqs": [
+    "FR5.13",
+    "FR5.12"
+   ],
+   "tools": [
+    "CTR",
+    "FB"
+   ]
+  },
+  {
+   "code": "FR6.2",
+   "category": "FR",
+   "level": 6,
+   "order": 2,
+   "name": "A unit fraction of a unit fraction",
+   "texasMain": [],
+   "texasAlso": [
+    "6.3E"
+   ],
+   "prereqs": [
+    "FR6.1",
+    "FR5.15"
+   ],
+   "tools": [
+    "FS"
+   ]
+  },
+  {
+   "code": "FR6.3",
+   "category": "FR",
+   "level": 6,
+   "order": 3,
+   "name": "Multiply a fraction by a fraction",
+   "texasMain": [
+    "6.3E"
+   ],
+   "texasAlso": [],
+   "prereqs": [
+    "FR6.2"
+   ],
+   "tools": [
+    "FS"
+   ]
+  },
+  {
+   "code": "FR6.4",
+   "category": "FR",
+   "level": 6,
+   "order": 4,
+   "name": "Multiply fractions without models",
+   "texasMain": [],
+   "texasAlso": [
+    "6.3E"
+   ],
+   "prereqs": [
+    "FR6.3"
+   ],
+   "tools": [
+    "FS"
+   ]
   },
   {
    "code": "FD1.1",

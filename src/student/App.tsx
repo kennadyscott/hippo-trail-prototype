@@ -60,7 +60,7 @@ const LESSON_MINUTES = 10
 export function App() {
   const init = useMemo(load, [])
   const [name, setName] = useState<TrailName>(loadName)
-  const [grade, setGrade] = useState(() => { try { const v = Number(localStorage.getItem('hippo-trail-grade')); return v >= 0 && v <= 6 && localStorage.getItem('hippo-trail-grade') !== null ? v : 3 } catch { return 3 } })
+  const [grade, setGrade] = useState(() => { try { const v = Number(localStorage.getItem('hippo-trail-grade')); return v >= 0 && v <= 7 && localStorage.getItem('hippo-trail-grade') !== null ? v : 3 } catch { return 3 } })
   setStudentGrade(grade)
   const [layout, setLayoutState] = useState<Layout>(() => { try { const v = localStorage.getItem('hippo-trail-layout'); return v === 'C' || v === 'D' ? v : 'A' } catch { return 'A' } })
   const setLayout = (l: Layout) => { setLayoutState(l); try { localStorage.setItem('hippo-trail-layout', l) } catch { /* ignore */ } }
@@ -745,7 +745,7 @@ function ScreenBar({onSubject, active, onJump, lessons, lesson, onLesson, name, 
     <div className="ht-sb-opts">
       <label>Subject <select value="math" onChange={e => onSubject(e.target.value as Subject)}><option value="math">Math</option><option value="ela">Reading</option></select></label>
       <label>Name <select value={name} onChange={e => onName(e.target.value as TrailName)}>{NAMES.map(n => <option key={n}>{n}</option>)}</select></label>
-      <label>Grade <select value={grade} onChange={e => onGrade(Number(e.target.value))}>{[0, 1, 2, 3, 4, 5, 6].map(g => <option key={g} value={g}>{g === 0 ? 'K' : g}</option>)}</select></label>
+      <label>Grade <select value={grade} onChange={e => onGrade(Number(e.target.value))}>{[0, 1, 2, 3, 4, 5, 6, 7].map(g => <option key={g} value={g}>{g === 0 ? 'K' : g}</option>)}</select></label>
       <label>Climb <select value={trail} onChange={e => onTrail(e.target.value as TrailCode)}>{(Object.keys(TRAILS) as TrailCode[]).map(t => <option key={t} value={t}>{TRAILS[t].name}</option>)}</select></label>
       <label>Level <select value={level} onChange={e => onLevel(Number(e.target.value))}>{climbLevels(trail).map(l => <option key={l} value={l}>{l}{l > TRAILS[trail].playableTo ? ' (preview)' : ''}</option>)}</select></label>
       {/* Any lesson in this camp, without playing the ones before it (students go in order). */}

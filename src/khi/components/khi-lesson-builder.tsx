@@ -6,7 +6,7 @@ import {ToolView} from './khi-tools'
 import {LessonPreview,Rich,StepView,khiFont,type StepNo} from './khi-player'
 /** What a number box holds: 0 to the biggest number a lesson can use, whole or with up to three decimal places (Grades 4 and 5). */
 const boxNum=(v:string)=>Math.max(0,Math.min(NUM_MAX,Math.round((Number(v)||0)*1000)/1000))
-import {factDen,FB_DENS,FB_MAX,FC_MAX,fbScene,fcScene,fcPieces,fsScene,fsWays,FS_WAYS,FS_WAY_NAMES,type FSWay,fracText,fractionPrompt,isFraction,partsOpen,NUM_MAX,pvcScene,GROUP_WORDS,lookParts,pileEach,BUILT_TOOLS,DEFAULT_HINTS,HINT_KEYS,HINT_LABELS,MOVE_OPTIONS,STEP_NAMES,TRAIL_NAME,countsSets,draftItem,draftLesson,draftShowMe,fitLabel,isBuiltTool,lessonFit,likeProblem,problemPrompt,shownNumber,shownScene,fillSeq,hearChoices,numberName,type LookShown,pileScene,PILE_LOOKS,type PileLayout,type PileLook,type PileWay,PROBLEM_KINDS,type Item,type LessonSteps,type Move,type Problem,type ProblemKind,type ToolCode} from '@/lib/khi-steps'
+import {multAnswer,multForm,multParts,factDen,FB_DENS,FB_MAX,FC_MAX,fbScene,fcScene,fcPieces,fsScene,fsWays,FS_WAYS,FS_WAY_NAMES,type FSWay,fracText,fractionPrompt,isFraction,partsOpen,NUM_MAX,pvcScene,GROUP_WORDS,lookParts,pileEach,BUILT_TOOLS,DEFAULT_HINTS,HINT_KEYS,HINT_LABELS,MOVE_OPTIONS,STEP_NAMES,TRAIL_NAME,countsSets,draftItem,draftLesson,draftShowMe,fitLabel,isBuiltTool,lessonFit,likeProblem,problemPrompt,shownNumber,shownScene,fillSeq,hearChoices,numberName,type LookShown,pileScene,PILE_LOOKS,type PileLayout,type PileLook,type PileWay,PROBLEM_KINDS,type Item,type LessonSteps,type Move,type Problem,type ProblemKind,type ToolCode} from '@/lib/khi-steps'
 import {KHI_REVIEW_KIND,NO_STEPS,khiStatusLabel,khiStepPlan,type KhiLessonDetail,type KhiMap,type KhiSkill} from '@/lib/khi-contract'
 import {knowHowSteps} from '@/lib/know-how-review'
 import styles from './khi.module.css'
@@ -146,7 +146,7 @@ function ItemsEditor({items,tools,map,base,warm,passMark,setPass,onChange}:{item
   {items.length<(warm?8:10)&&<button type="button" className={styles.btn} onClick={()=>{const n=Number(items[items.length-1]?.choices[items[items.length-1]?.answer??0])||5;onChange([...items,draftItem(items[0]?.scene?.tool as ToolCode??tools[0],n+1,items.length,'draft')])}}>+ Add question</button>}
  </>
 }
-function ShowMeEditor({steps,tools,map,sets,edit}:{steps:LessonSteps;tools:ToolCode[];map:KhiMap;sets:boolean;edit:(f:(s:LessonSteps)=>LessonSteps)=>void}){
+export function ShowMeEditor({steps,tools,map,sets,edit}:{steps:LessonSteps;tools:ToolCode[];map:KhiMap;sets:boolean;edit:(f:(s:LessonSteps)=>LessonSteps)=>void}){
  const s=steps.showMe,target=useMemo(()=>{const last=[...s.moves].reverse().find(m=>m.act!=='say');return last?.act==='jump'||last?.act==='mark'||last?.act==='flip'?last.value:s.moves.filter(m=>m.act==='add').reduce((a,m)=>a+m.value,0)},[s.moves])
  const [n,setN]=useState(target||5)
  // Redraw the example the way the draft would: a count-a-set skill counts a set that is already there.
@@ -188,6 +188,7 @@ function withLook(p:Problem,look:PileLook):Problem{
 /** A fraction problem of another type, keeping its fraction. On fraction bars, Build it, Read it, Fact and Compare are fraction problems. */
 function asFraction(p:Problem,kind:ProblemKind):Problem{
  const id=p.id,den=p.den??4,t=Math.max(1,Math.min(FB_MAX.wholes*den,p.kind==='fact'?p.start??1:p.target||1))
+ if(kind==='mult')return {id,kind,op:'x',start:3,den:1,other:2,den2:5,target:6}
  if(kind==='why')return {id,kind,target:0,stem:'Finish the sentence. I need same-sized pieces to add fractions because…',choices:['I can only count pieces together when they are the same size','the bottom numbers have to be added too','small pieces do not count'],answer:0}
  if(kind==='parts'){const k=Math.max(2,t);return {id,kind,target:k,den,nums:[1,k-1],gaps:[1]}}
  if(kind==='fact')return {id,kind,start:t,other:1,op:'+',den,target:t+1}
@@ -195,7 +196,7 @@ function asFraction(p:Problem,kind:ProblemKind):Problem{
  return {id,kind,target:t,den}
 }
 function asKind(p:Problem,kind:ProblemKind,tool:ToolCode):Problem{
- if(kind==='parts'||kind==='why'||((tool==='FB'||tool==='FS'||tool==='FC'||p.den!==undefined)&&['build','read','fact','compare'].includes(kind)))return asFraction(p,kind)
+ if(kind==='parts'||kind==='why'||kind==='mult'||((tool==='FB'||tool==='FS'||tool==='FC'||p.den!==undefined)&&['build','read','fact','compare'].includes(kind)))return asFraction(p,kind)
  const n=p.kind==='why'?5:p.den!==undefined?Math.max(1,p.kind==='fact'?p.start??1:p.target):p.kind==='fact'||p.kind==='change'?p.start??p.target:p.target,id=p.id   // leaving fractions: the top number becomes the number
  if(kind==='change')return {id,kind,start:n,target:n+1}
  if(kind==='count')return {id,kind,start:n,target:n+3}
@@ -221,7 +222,7 @@ function FractionFields({p,i,set}:{p:Problem;i:number;set:(f:(p:Problem)=>Proble
  const den=p.den??4,most=FB_MAX.wholes*den,fit=(v:string,lo=1,hi=most)=>Math.max(lo,Math.min(hi,Math.round(Number(v)||lo)))
  const top=(label:string,value:number,on:(n:number)=>Problem,hi=most)=><label className={styles.pnum}>{label}<input type="number" min={1} max={hi} value={value} onChange={e=>set(()=>on(fit(e.target.value,1,hi)))} aria-label={`Problem ${i+1} ${label||'top number'}`}/></label>
  const cut=(label:string,value:number,on:(d:number)=>Problem)=><label className={styles.pnum}>{label}<select value={value} onChange={e=>set(()=>on(Number(e.target.value)))} aria-label={`Problem ${i+1} ${label}`}>{FB_DENS.filter(d=>d>1).map(d=><option key={d} value={d}>{d}</option>)}</select></label>
- const flag=(key:'mixed'|'pick'|'rename'|'sign'|'noModel'|'improper'|'words'|'double'|'wall',label:string)=><label className={styles.pcheck}><input type="checkbox" checked={!!p[key]} onChange={e=>set(x=>{const {[key]:_k,...rest}=x;void _k;return e.target.checked?{...rest,[key]:true}:rest})}/>{label}</label>
+ const flag=(key:'mixed'|'pick'|'rename'|'sign'|'noModel'|'improper'|'words'|'double'|'wall'|'unit'|'count',label:string)=><label className={styles.pcheck}><input type="checkbox" checked={!!p[key]} onChange={e=>set(x=>{const {[key]:_k,...rest}=x;void _k;return e.target.checked?{...rest,[key]:true}:rest})}/>{label}</label>
  const is=(text:string)=><span className={styles.pequals}>= <Rich t={text}/></span>
  // Changing how the whole is cut keeps every number inside the bars.
  const recut=(d:number):Problem=>{const cap=(n:number|undefined)=>Math.max(1,Math.min(FB_MAX.wholes*d,n??1)),{other:_o,den2:_d,...rest}=p;void _o;void _d
@@ -229,6 +230,16 @@ function FractionFields({p,i,set}:{p:Problem;i:number;set:(f:(p:Problem)=>Proble
   if(p.kind==='parts'){const nums=(p.nums??[1,1]).map(n=>Math.min(n,d));return {...p,den:d,nums,target:nums.reduce((a,b)=>a+b,0),...(p.way?{way:[1,nums.reduce((a,b)=>a+b,0)-1]}:{})}}
   if(p.kind==='compare')return {...p,den:d,target:Math.min(p.target,d)}
   return {...rest,den:d,target:cap(p.target)}}
+ if(p.kind==='mult'){
+  // Multiplying and dividing: two numbers, each a whole number (bottom number 1) or a fraction. Saving checks that the pair is one the tools can show.
+  const fix=(x:Problem):Problem=>({...x,target:multAnswer(x).n}),form=multForm(p),parts=multParts(p),ans=multAnswer(p)
+  const num=(label:string,value:number,on:(n:number)=>Problem)=><label className={styles.pnum}>{label}<input type="number" min={1} max={30} value={value} onChange={e=>set(()=>fix(on(Math.max(1,Math.min(30,Math.round(Number(e.target.value)||1))))))} aria-label={`Problem ${i+1} ${label}`}/></label>
+  const bottom=(label:string,value:number,on:(d:number)=>Problem)=><label className={styles.pnum}>{label}<select value={value} onChange={e=>set(()=>fix(on(Number(e.target.value))))} aria-label={`Problem ${i+1} ${label}`}>{FB_DENS.map(d=><option key={d} value={d}>{d===1?'1 (whole number)':d}</option>)}</select></label>
+  return <>{num('First: top',p.start??1,n=>({...p,start:n}))}{bottom('over',p.den??1,d=>({...p,den:d}))}
+   <label className={styles.pnum}><select value={p.op==='/'?'/':'x'} onChange={e=>set(x=>fix({...x,op:e.target.value==='/'?'/':'x'}))} aria-label={`Problem ${i+1} multiply or divide`}><option value="x">×</option><option value="/">÷</option></select></label>
+   {num('Second: top',p.other??1,n=>({...p,other:n}))}{bottom('over',p.den2??1,d=>({...p,den2:d}))}{is(`${parts.left} ${parts.sign} ${parts.right} = ${fracText(ans.n,ans.d,ans.n%ans.d===0)}`)}
+   {flag('mixed','Ask for a mixed number when the answer is past one whole')}{form==='WF'&&!p.count&&flag('unit','First ask for the number of unit pieces (3 × 2/5 = __ × 1/5)')}{form==='WF'&&p.other===1&&flag('count','Give the fraction and ask only how many unit pieces (3/4 = __ × 1/4)')}{flag('noModel','Without models: numbers only, and the model shows after a miss')}
+   <span className={styles.pnote}>{form==='WF'?'A whole number of groups of a fraction, on bars or circles.':form==='FW'?'A fraction of a group, on counters in equal groups. The group must share equally.':form==='FF'?'A fraction times a fraction, on a square cut both ways. Answers stay within twelfths.':form==='WU'?'How many unit fractions are in a whole number, on bars.':'A unit fraction shared by a whole number, on a square cut both ways.'}</span></>}
  if(p.kind==='why')return <div className={styles.field}>
   <label className={styles.field}>Sentence to finish, or question<input value={p.stem??''} maxLength={200} onChange={e=>set(x=>({...x,stem:e.target.value}))} aria-label={`Problem ${i+1} sentence`}/></label>
   Choices <small>· select the right one. End the sentence with … and each choice finishes it.</small>
@@ -266,7 +277,7 @@ function FractionFields({p,i,set}:{p:Problem;i:number;set:(f:(p:Problem)=>Proble
   {p.kind==='build'&&p.other===undefined&&flag('pick','The student cuts the bar first')}
   {p.kind==='build'&&!p.pick&&<label className={styles.pnum}>Same amount as<select value={p.other===undefined?'':`${p.other}/${p.den2}`} onChange={e=>set(x=>{const {other:_o,den2:_d,...rest}=x;void _o;void _d;if(!e.target.value)return rest;const [o,d]=e.target.value.split('/').map(Number);return {...rest,other:o,den2:d}})} aria-label={`Problem ${i+1} matches the fraction`}><option value="">no other fraction</option>{twins.map(([o,d])=><option key={d} value={`${o}/${d}`}>{o}/{d}</option>)}</select></label>}</>
 }
-function PracticeEditor({steps,together,tools,map,edit}:{steps:LessonSteps;together:boolean;tools:ToolCode[];map:KhiMap;edit:(f:(s:LessonSteps)=>LessonSteps)=>void}){
+export function PracticeEditor({steps,together,tools,map,edit}:{steps:LessonSteps;together:boolean;tools:ToolCode[];map:KhiMap;edit:(f:(s:LessonSteps)=>LessonSteps)=>void}){
  const part=together?steps.together:steps.yourself
  const setPart=(f:(p:typeof part)=>void)=>edit(x=>{f(together?x.together:x.yourself);return x})
  const setP=(i:number,f:(p:Problem)=>Problem)=>setPart(p=>{p.problems[i]=f(p.problems[i])})

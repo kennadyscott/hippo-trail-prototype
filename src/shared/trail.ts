@@ -33,13 +33,13 @@ export const TRAILS: Record<TrailCode, {name: string; levelNames: Record<number,
     levelNames: {1: 'Ten and some more', 2: 'Tens and ones', 3: 'Hundreds, tens and ones', 4: 'Big numbers and rounding', 5: 'Each place is 10 times', 6: 'Decimals'}},
   // One Fractions climb (Kennady, December 1, 2026): what a fraction is, then adding and subtracting, in one climb, because students cannot
   // add and subtract fractions when the foundations are missing. Camp 1 and most of Camp 2 are not planned yet, so they show as coming soon.
-  FR: {name: 'Fractions', playableTo: 5,
-    levelNames: {1: 'Fair shares', 2: 'Equal parts', 3: 'What a fraction is', 4: 'Mixed numbers, adding and subtracting', 5: 'Different-sized pieces'}},
+  FR: {name: 'Fractions', playableTo: 6,
+    levelNames: {1: 'Fair shares', 2: 'Equal parts', 3: 'What a fraction is', 4: 'Mixed numbers, adding and subtracting', 5: 'Different-sized pieces, multiplying and dividing', 6: 'Scaling and a fraction times a fraction'}},
 }
 /** The camp a climb opens on the first time it is chosen: the first one with lessons to play. */
 export const FIRST_CAMP: Record<TrailCode, number> = {CC: 2, PV: 1, FR: 3}   // Camp 3 is the first Fractions camp with sections; Camp 2 has one planned lesson
 /** The Fractions climb is for older students: choosing it moves the example student up to this grade, so the climb reaches its lessons. */
-export const TRAIL_GRADE: Partial<Record<TrailCode, number>> = {FR: 6}   // Camp 5 is Grade 5 work, reached by a 6th grader
+export const TRAIL_GRADE: Partial<Record<TrailCode, number>> = {FR: 7}   // Camp 6 is Grade 6 work (December 1, 2026), reached by a 7th grader
 export const levelsOf = (cat: TrailCode) => [...new Set(skillsOf(cat).map(s => s.level))].sort((a, b) => a - b)
 export const toolName = (code: string) => baseMap.tools.find(t => t.code === code)?.name.replace(/ \(.*\)$/, '').replace(/:.*$/, '') ?? code
 /** A skill plays in the prototype when its level's lessons are drafted well and its tool is built. */

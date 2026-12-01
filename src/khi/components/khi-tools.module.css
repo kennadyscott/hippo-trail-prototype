@@ -412,3 +412,12 @@ g.nlLabelMark line { stroke: var(--kt-purple); }
 .tool .fbWall .fbPiece[data-faint] .fbUnit { opacity: .38; }
 .sm .fbWall { width: 180px; } .sm .fbWall .fbBar { height: 15px; } .sm .fbWall .fbBar:first-child { border-radius: 3px 3px 0 0; } .sm .fbWall .fbBar:last-child { border-radius: 0 0 3px 3px; }
 .sm .fbWall .fbPiece[data-one] { font-size: 9px; }
+
+/* Counters in equal groups (a fraction of a group). */
+.ctrGroups { gap: 14px; }
+.ctrGroup { display: grid; gap: 6px; padding: 10px; border: 3px dashed #a78bfa; border-radius: 16px; background: #faf5ff; align-content: start; }
+.sm .ctrGroup { gap: 2px; padding: 3px; border-width: 1px; border-radius: 6px; }
+.sm .ctrGroups { gap: 5px; }
+/* The area model on a fraction square: shaded once is light, shaded twice is the answer. */
+.fsPart[data-on] { fill: #99f6e4; }
+.fsPart[data-twice] { fill: #0d9488; }
