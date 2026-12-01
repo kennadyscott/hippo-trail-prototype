@@ -6,7 +6,7 @@
  * thumbnail; 'lg' is the student look with kid-sized tap targets.
  */
 import {useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent} from 'react'
-import {type FBRow, PLACE_NAMES, PVC_MAX, B10_MAX, UT_MAX, FB_DENS, FB_MAX, GROUP_WORDS, fbMove, pieceName, rowCut, rowPieces, nlBuilt, nlParts, nlSecond, nlString, nlTypedParts, pileEach, pileSpot, type PileLook, type Scene} from '@/lib/khi-steps'
+import {type FBRow, type FSWay, FS_WAYS, FS_WAY_NAMES, fsMove, fsParts, fsWays, PLACE_NAMES, PVC_MAX, B10_MAX, UT_MAX, FB_DENS, FB_MAX, GROUP_WORDS, fbMove, pieceName, rowCut, rowPieces, nlBuilt, nlParts, nlSecond, nlString, nlTypedParts, pileEach, pileSpot, type PileLook, type Scene} from '@/lib/khi-steps'
 import styles from './khi-tools.module.css'
 
 type Size = 'sm' | 'lg'
@@ -15,7 +15,7 @@ type Props<T extends Scene['tool']> = {scene: Of<T>; onChange?: (s: Scene) => vo
 
 /** validateScene's limits: counters and cubes up to 30, marked squares up to 60. */
 const MAX_COUNT = 30, MAX_MARKED = 60
-const TOOL_NAMES: Record<Scene['tool'], string> = {CTR: 'Counters', LC: 'Linking cubes', TF: 'Ten frames', NL: 'Number line', HB: 'Hundreds board', B10: 'Base-ten blocks', UT: 'Unit tiles', PVC: 'Place value chart', US: 'Decimal grids', FB: 'Fraction bars'}
+const TOOL_NAMES: Record<Scene['tool'], string> = {CTR: 'Counters', LC: 'Linking cubes', TF: 'Ten frames', NL: 'Number line', HB: 'Hundreds board', B10: 'Base-ten blocks', UT: 'Unit tiles', PVC: 'Place value chart', US: 'Decimal grids', FB: 'Fraction bars', FS: 'Fraction squares'}
 const cx = (...c: Array<string | false | undefined>) => c.filter(Boolean).join(' ')
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
@@ -58,7 +58,13 @@ function describe(scene: Scene, full: boolean): string {
     }
     case 'US': { const n = new Set(scene.shaded).size, what = scene.parts === 10 ? plural(n, 'tenth') : plural(n, 'hundredth'); return full ? `${plural(scene.wholes, 'decimal grid')} cut into ${scene.parts === 10 ? 'tenths' : 'hundredths'}, ${what} shaded` : `${what} shaded` }
     case 'UT': { const tiles = plural(new Set(scene.tiles).size, 'tile'); return full ? `${tiles} on a grid${scene.cover ? ', with a rectangle to cover' : ''}` : tiles }
+    case 'FS': {
+      // Says the parts, never the fraction they make.
+      const cut = (d: number) => (d === 1 ? 'not split' : `split into ${d} equal parts`), now = `${plural(scene.fill.length, 'part')} shaded`
+      return full ? `A square ${cut(scene.den)}, ${now}${scene.ref ? `. Before it, a same-sized square ${cut(scene.ref.den)}${scene.ref.way !== scene.way ? ' a different way' : ''}, ${plural(scene.ref.fill.length, 'part')} shaded` : ''}` : now
+    }
     case 'FB': {
+      if (scene.cover) return 'The fraction bars are covered'
       // Says the pieces, never the fraction they make: naming the fraction is the skill.
       const joined = scene.joined ?? 0, loose = scene.fill.length - joined * scene.den - (scene.out ?? 0), cut = scene.den === 1 ? 'not cut' : `cut into ${scene.den} equal pieces`
       const now = [joined ? plural(joined - (scene.outW ?? 0), 'whole') : '', `${plural(Math.max(0, loose), 'piece')} shaded`, scene.out || scene.outW ? `${[scene.outW ? plural(scene.outW, 'whole') : '', scene.out ? plural(scene.out, 'piece') : ''].filter(Boolean).join(' and ')} crossed out` : ''].filter(Boolean).join(', ')
@@ -81,6 +87,7 @@ export function ToolView({scene, onChange, size = 'lg', label}: {scene: Scene; o
       case 'PVC': return <PlaceValueChart scene={scene} onChange={onChange} />
       case 'US': return <UnitSquares scene={scene} onChange={onChange} />
       case 'FB': return <FractionBars scene={scene} onChange={onChange} />
+      case 'FS': return <FractionSquares scene={scene} onChange={onChange} />
     }
   })()
   const className = cx(styles.tool, size === 'sm' ? styles.sm : styles.lg)
@@ -743,6 +750,7 @@ function FractionBars({scene, onChange}: Props<'FB'>) {
     if (can.has('split')) go('mark', s + 1 >= fill.length ? fill.length : s + 1)
     else if (s === fill.length - 1 && !out && s >= joined * den) go('take')
   }
+  if (scene.cover) return <div className={styles.fbCover}>The bars are covered. Picture them in your head.</div>
   return (
     <div className={styles.fb} data-many={many || undefined} data-tight={tight || undefined}>
       {rows.map(rowBar)}
@@ -813,6 +821,55 @@ function FractionBars({scene, onChange}: Props<'FB'>) {
             <div className={styles.controls}>
               {!(can.has('take') && can.has('given')) && <button type="button" className={styles.btn} disabled={!full} onClick={() => go('trade')}>Trade {den} {names} for 1 whole</button>}
               <button type="button" className={cx(styles.btn, styles.soft)} disabled={joined <= outW} onClick={() => go('cut', 0)}>Cut 1 whole into {names}</button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** One square of a fraction square: its equal parts as shapes, shaded or not, with an optional grid of small squares laid over it. */
+function Square({den, way, fill, dots, first, onTap, label}: {den: number; way: FSWay; fill: number[]; dots?: number; first?: boolean; onTap?: (i: number) => void; label: string}) {
+  const pts = (p: Array<[number, number]>) => p.map(([x, y]) => `${x * 100},${y * 100}`).join(' ')
+  return (
+    <svg className={styles.fsSquare} viewBox="-2 -2 104 104" role={onTap ? 'group' : undefined} aria-label={onTap ? label : undefined} aria-hidden={onTap ? undefined : true}>
+      {fsParts(den, way).map((p, i) => {
+        const on = fill.includes(i)
+        return onTap
+          ? <polygon key={i} points={pts(p)} className={styles.fsPart} data-on={on || undefined} data-tap="true" role="button" tabIndex={0} aria-label={`Part ${i + 1} of ${den}: ${on ? 'shaded' : 'empty'}`}
+              onClick={() => onTap(i)} onKeyDown={(e: KeyboardEvent<SVGPolygonElement>) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(i) } }} />
+          : <polygon key={i} points={pts(p)} className={styles.fsPart} data-on={on || undefined} data-first={first || undefined} />
+      })}
+      {dots ? Array.from({length: dots - 1}, (_, k) => (k + 1) * 100 / dots).flatMap(v => [<line key={`v${v}`} x1={v} y1={0} x2={v} y2={100} className={styles.fsDot} />, <line key={`h${v}`} x1={0} y1={v} x2={100} y2={v} className={styles.fsDot} />]) : null}
+      <rect x={0} y={0} width={100} height={100} className={styles.fsEdge} />
+    </svg>
+  )
+}
+/**
+ * Fraction squares (Kennady, December 1, 2026: "a same size whole could be split differently, but a third is a third"). One square is one
+ * whole. The student chooses how many equal parts and which way they are cut (scene.can has split), and taps a part to shade it. A first
+ * square beside it (scene.ref) is the same whole split its own way, for seeing that equal parts need not look the same.
+ */
+function FractionSquares({scene, onChange}: Props<'FS'>) {
+  const can = new Set(scene.can ?? []), live = !!onChange && !can.has('given'), ways = fsWays(scene.den)
+  const go = (act: Parameters<typeof fsMove>[1], value = 0) => onChange?.(fsMove(scene, act, value))
+  return (
+    <div className={styles.fs}>
+      <div className={styles.fsRow}>
+        {scene.ref && <figure className={styles.fsFig}><Square den={scene.ref.den} way={scene.ref.way} fill={scene.ref.fill} dots={scene.dots} first label="The first square" /><figcaption>First square</figcaption></figure>}
+        <figure className={styles.fsFig}><Square den={scene.den} way={scene.way} fill={scene.fill} dots={scene.dots} onTap={live ? i => go('toggle', i) : undefined} label={scene.ref ? 'The second square' : 'The square'} />{scene.ref && <figcaption>Second square</figcaption>}</figure>
+      </div>
+      {onChange && can.has('split') && (
+        <div className={styles.fbControls}>
+          <div className={styles.fbCut} role="group" aria-label="Split the square into equal parts">
+            <span>Split into</span>
+            {[2, 3, 4, 6, 8].map(d => <button key={d} type="button" className={cx(styles.btn, styles.soft)} aria-pressed={scene.den === d} onClick={() => go('cut', FS_WAYS.indexOf(fsWays(d).includes(scene.way) ? scene.way : 'cols') * 100 + d)}>{d}</button>)}
+          </div>
+          {scene.den > 1 && (
+            <div className={styles.fbCut} role="group" aria-label="Which way the parts are cut">
+              <span>Cut</span>
+              {ways.map(w => <button key={w} type="button" className={cx(styles.btn, styles.soft)} aria-pressed={scene.way === w} onClick={() => onChange({...scene, way: w})}>{FS_WAY_NAMES[w]}</button>)}
             </div>
           )}
         </div>

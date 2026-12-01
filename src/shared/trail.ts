@@ -1,7 +1,7 @@
 // The skill map and lessons both pages use. Lessons start as drafts made from the skill map by the same rules as the CMS; a lesson saved in
 // the Publisher view is kept in this browser and is the one the student view plays.
 import mapFile from '../data/knowhippo-intervention-map.json'
-import {draftLesson, isBuiltTool, lessonFit, type LessonSteps} from '@/lib/khi-steps'
+import {draftLesson, isBuiltTool, lessonFit, levelSections, type LessonSteps} from '@/lib/khi-steps'
 import {ZONES, type KhiMap, type KhiReview, type KhiSkill, type KhiStatus} from '@/lib/khi-contract'
 
 type MapFile = {
@@ -25,23 +25,21 @@ export const CC = skillsOf('CC')
 
 // The two trails in the prototype. Level names are what students read; grades stay hidden. One level is one grade (November 27, 2026):
 // Counting's two Kinder levels became one, so Level 1 is Kinder, Level 2 is grade 1 and so on.
-export type TrailCode = 'CC' | 'PV' | 'FN' | 'FO'
+export type TrailCode = 'CC' | 'PV' | 'FR'
 export const TRAILS: Record<TrailCode, {name: string; levelNames: Record<number, string>; playableTo: number}> = {
   CC: {name: 'Counting & Cardinality', playableTo: 6,   // every level has planned lessons since November 30, 2026
     levelNames: {1: 'Count to 20, then to 100', 2: 'Count to 120', 3: 'Count to 1,200', 4: 'Count to 100,000', 5: 'Big numbers and tenths', 6: 'Decimals to thousandths'}},
   PV: {name: 'Base Ten Place Value', playableTo: 1,
     levelNames: {1: 'Ten and some more', 2: 'Tens and ones', 3: 'Hundreds, tens and ones', 4: 'Big numbers and rounding', 5: 'Each place is 10 times', 6: 'Decimals'}},
-  // Fractions (November 30, 2026): the Grade 3, 4 and 5 lessons are planned. Camps 1 and 2 of Fraction Foundations are not planned yet, so
-  // they show as coming soon.
-  FN: {name: 'Fraction Foundations', playableTo: 4,
-    levelNames: {1: 'Fair shares', 2: 'Equal parts', 3: 'Unit fractions and equal amounts', 4: 'Past one whole'}},
-  FO: {name: 'Fraction Addition & Subtraction', playableTo: 2,
-    levelNames: {1: 'Same-sized pieces', 2: 'Different-sized pieces'}},
+  // One Fractions climb (Kennady, December 1, 2026): what a fraction is, then adding and subtracting, in one climb, because students cannot
+  // add and subtract fractions when the foundations are missing. Camp 1 and most of Camp 2 are not planned yet, so they show as coming soon.
+  FR: {name: 'Fractions', playableTo: 5,
+    levelNames: {1: 'Fair shares', 2: 'Equal parts', 3: 'What a fraction is', 4: 'Mixed numbers, adding and subtracting', 5: 'Different-sized pieces'}},
 }
 /** The camp a climb opens on the first time it is chosen: the first one with lessons to play. */
-export const FIRST_CAMP: Record<TrailCode, number> = {CC: 2, PV: 1, FN: 3, FO: 1}
-/** The fraction climbs are for older students: choosing one moves the example student up to this grade, so the climb reaches its lessons. */
-export const TRAIL_GRADE: Partial<Record<TrailCode, number>> = {FN: 5, FO: 6}   // Camp 2 of adding and subtracting is Grade 5 work, reached by a 6th grader
+export const FIRST_CAMP: Record<TrailCode, number> = {CC: 2, PV: 1, FR: 3}   // Camp 3 is the first Fractions camp with sections; Camp 2 has one planned lesson
+/** The Fractions climb is for older students: choosing it moves the example student up to this grade, so the climb reaches its lessons. */
+export const TRAIL_GRADE: Partial<Record<TrailCode, number>> = {FR: 6}   // Camp 5 is Grade 5 work, reached by a 6th grader
 export const levelsOf = (cat: TrailCode) => [...new Set(skillsOf(cat).map(s => s.level))].sort((a, b) => a - b)
 export const toolName = (code: string) => baseMap.tools.find(t => t.code === code)?.name.replace(/ \(.*\)$/, '').replace(/:.*$/, '') ?? code
 /** A skill plays in the prototype when its level's lessons are drafted well and its tool is built. */
@@ -49,8 +47,10 @@ export function playable(s: KhiSkill) {
   const t = TRAILS[s.category as TrailCode]
   if (!t || s.level > t.playableTo || !s.tools.some(isBuiltTool)) return false
   // A fraction skill plays only when its own lesson is planned (the others would be stand-in drafts).
-  return s.category === 'FN' || s.category === 'FO' ? lessonFit(draftOf(s)).ready : true
+  return s.category === 'FR' ? lessonFit(draftOf(s)).ready : true
 }
+/** A camp's skills in its sections (Kennady, December 1, 2026: long levels are split so students feel a sense of accomplishment). A short camp is one unnamed section. */
+export const sectionsOf = (skills: KhiSkill[]) => (skills.length ? levelSections(skills[0].category, skills[0].level, skills) : [])
 export const draftOf = (s: KhiSkill) => ({code: s.code, name: s.name, levelNo: s.level, categoryCode: s.category, tools: s.tools})
 /** What a locked stop is waiting for: a tool that is not built yet, or (when its tools are built) its lesson plan. */
 export const waitingOn = (s: KhiSkill) => { const missing = s.tools.find(t => !isBuiltTool(t)); return s.tools.some(isBuiltTool) || !missing ? 'lesson plan' : toolName(missing).toLowerCase() }

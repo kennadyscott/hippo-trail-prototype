@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {Nunito} from 'next/font/google'
 import {Stacked,ToolView} from './khi-tools'
-import {isUnlike,renameBlanks,checkRename,isFraction,fractionScene,fractionPrompt,fractionCoach,fractionSides,fractionWin,checkFractionBuild,checkFraction,checkParts,fracTyped,fracText,partsOpen,sayFractions,type FracCheck,type FracTyped,voiceScore,numberRun,numberWords,decimalsOf,COUNT_BYS,PLACE_NAMES,BY_WORD,DEFAULT_HINTS,GROUP_WORDS,STEP_NAMES,applyMove,b10Of,blankScene,checkBuild,compareAnswer,fillHint,fillSeq,hearChoices,lookScene,matchScene,numberName,pileEach,pileScene,likeProblem,lookWord,problemPile,problemPrompt,sceneNumber,shownScene,startScene,type Item,type LessonSteps,type Problem,type Scene} from '@/lib/khi-steps'
+import {isUnlike,renameBlanks,checkRename,isFraction,fractionScene,fractionPrompt,fractionCoach,fractionSides,fractionWin,checkFractionBuild,checkFraction,checkParts,fracTyped,fracText,fracWords,partsOpen,sayFractions,type FracCheck,type FracTyped,voiceScore,numberRun,numberWords,decimalsOf,COUNT_BYS,PLACE_NAMES,BY_WORD,DEFAULT_HINTS,GROUP_WORDS,STEP_NAMES,applyMove,b10Of,blankScene,checkBuild,compareAnswer,fillHint,fillSeq,hearChoices,lookScene,matchScene,numberName,pileEach,pileScene,likeProblem,lookWord,problemPile,problemPrompt,sceneNumber,shownScene,startScene,type Item,type LessonSteps,type Problem,type Scene} from '@/lib/khi-steps'
 import styles from './khi.module.css'
 // The student site's own typeface, served with the CMS (no request goes to Google from the browser).
 const nunito=Nunito({subsets:['latin'],display:'swap'})
@@ -221,13 +221,15 @@ const typedAt=(vals:Record<string,string>,id:string)=>fracTyped(vals[id+'w']??''
  */
 function FractionProblem({run,index,total,runs,steps,tool,guided,title,compact,onDone,onNext,student}:ProblemProps){
  const p=run.p,size=compact?'sm':'lg',den=p.den??4
- const [scene,setScene]=useState<Scene|null>(()=>fractionScene(p,tool,guided)),[vals,setVals]=useState<Record<string,string>>({}),[misses,setMisses]=useState(0),[msg,setMsg]=useState<{ok:boolean|'soft';text:string}|null>(null),[solved,setSolved]=useState(false),[picked,setPicked]=useState<number|null>(null)
+ const [scene,setScene]=useState<Scene|null>(()=>fractionScene(p,tool,guided||!!p.noModel)),[vals,setVals]=useState<Record<string,string>>({}),[misses,setMisses]=useState(0),[msg,setMsg]=useState<{ok:boolean|'soft';text:string}|null>(null),[solved,setSolved]=useState(false),[picked,setPicked]=useState<number|null>(null)
  const [helpNode,setHelpNode]=useState<React.ReactNode>(null),[detour,setDetour]=useState<((back:()=>void)=>React.ReactNode)|null>(null)
  const hint=(k:keyof LessonSteps['hints'])=>(steps.hints[k]??DEFAULT_HINTS[k]).replace(/\{n\}/g,fracText(p.target,den,!!p.mixed)).replace(/\{have\}/g,'what you made'),setVal=(k:string,v:string)=>setVals(x=>({...x,[k]:v}))
  const win=(text:string)=>{setSolved(true);setHelpNode(null);setMsg({ok:true,text});onDone(misses===0)}
- const miss=(text:string)=>{const m=misses+1;setMisses(m);setMsg({ok:false,text});const h=student?.help?.({misses:m,text,p,tool,scene:p.kind==='build'?scene:null});setHelpNode(h?.show??null);if(h?.stop){const stop=h.stop;setDetour(()=>stop)}}
+ // Without models (Kennady, December 1, 2026: "models show back up if they miss the problem"): the bars stay away until the first miss.
+ const showModel=!p.noModel||misses>0
+ const miss=(said:string)=>{const m=misses+1,text=p.noModel&&misses===0?`${said} The bars are here now. Use them to check.`:said;setMisses(m);setMsg({ok:false,text});const h=student?.help?.({misses:m,text,p,tool,scene:p.kind==='build'?scene:null});setHelpNode(h?.show??null);if(h?.stop){const stop=h.stop;setDetour(()=>stop)}}
  const nudge=(text:string)=>{setHelpNode(null);setMsg({ok:'soft',text})}
- const answer=(c:FracCheck,parts?:number[])=>{if(c.ok==='right')win(fractionWin(p,tool,parts));else if(c.ok==='nudge')nudge(c.note);else miss(hint(c.hint))}
+ const answer=(c:FracCheck,parts?:number[])=>{if(c.ok==='right')win(fractionWin(p,tool,parts));else if(c.ok==='nudge')nudge(c.note);else miss(hint(c.hint==='fracName'&&tool==='CTR'?'fracGroup':c.hint))}
  const open=p.kind==='parts'&&partsOpen(p),gaps=open?[0,1]:p.gaps??[],asksMixed=p.kind==='parts'&&!!p.mixed&&!p.way
  const check=()=>{
   if(solved)return
@@ -279,7 +281,7 @@ function FractionProblem({run,index,total,runs,steps,tool,guided,title,compact,o
       {asksMixed&&<><span>=</span><FracBox id="m" vals={vals} set={setVal} whole disabled={solved} label="The mixed number"/></>}
       <button className={styles.kGo} disabled={solved}>Check</button></form></>
    :<>
-     {scene&&<div className={styles.kMat}>{p.kind==='read'?<ToolView scene={scene} size={size}/>:<ToolView scene={scene} onChange={s=>{if(solved)return;setScene(s);if(p.kind==='build')setMsg(null)}} size={size} label={p.kind==='fact'?'Work it out here':`Show ${fracText(p.target,den,!!p.mixed)}`}/>}</div>}
+     {scene&&showModel&&<div className={styles.kMat}>{p.kind==='read'&&!p.improper?<ToolView scene={scene} size={size}/>:<ToolView scene={scene} onChange={s=>{if(solved)return;setScene(s);if(p.kind==='build')setMsg(null)}} size={size} label={p.kind==='fact'?'Work it out here':p.kind==='read'?'Cut the wholes into pieces':`Show ${p.words?fracWords(p.target,den):fracText(p.target,den,!!p.mixed)}`}/>}</div>}
      {renaming?<form className={styles.kEq} onSubmit={e=>{e.preventDefault();check()}}>
        <b><Rich t={fracText(p.start??0,den,!!p.mixed)}/></b><span>{sgn}</span><b><Rich t={fracText(p.other??0,d2,!!p.mixed)}/></b><span>=</span>
        {blanks[0]?<FracBox id="r0" vals={vals} set={setVal} whole={!!p.mixed&&(p.start??0)>=den} disabled={solved} label="The first fraction in same-sized pieces"/>:<b><Rich t={fracText(p.start??0,den,!!p.mixed)}/></b>}<span>{sgn}</span>

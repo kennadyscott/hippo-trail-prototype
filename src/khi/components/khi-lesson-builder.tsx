@@ -6,7 +6,7 @@ import {ToolView} from './khi-tools'
 import {LessonPreview,Rich,StepView,khiFont,type StepNo} from './khi-player'
 /** What a number box holds: 0 to the biggest number a lesson can use, whole or with up to three decimal places (Grades 4 and 5). */
 const boxNum=(v:string)=>Math.max(0,Math.min(NUM_MAX,Math.round((Number(v)||0)*1000)/1000))
-import {factDen,FB_DENS,FB_MAX,fbScene,fracText,fractionPrompt,isFraction,partsOpen,NUM_MAX,pvcScene,GROUP_WORDS,lookParts,pileEach,BUILT_TOOLS,DEFAULT_HINTS,HINT_KEYS,HINT_LABELS,MOVE_OPTIONS,STEP_NAMES,TRAIL_NAME,countsSets,draftItem,draftLesson,draftShowMe,fitLabel,isBuiltTool,lessonFit,likeProblem,problemPrompt,shownNumber,shownScene,fillSeq,hearChoices,numberName,type LookShown,pileScene,PILE_LOOKS,type PileLayout,type PileLook,type PileWay,PROBLEM_KINDS,type Item,type LessonSteps,type Move,type Problem,type ProblemKind,type ToolCode} from '@/lib/khi-steps'
+import {factDen,FB_DENS,FB_MAX,fbScene,fsScene,fsWays,FS_WAYS,FS_WAY_NAMES,type FSWay,fracText,fractionPrompt,isFraction,partsOpen,NUM_MAX,pvcScene,GROUP_WORDS,lookParts,pileEach,BUILT_TOOLS,DEFAULT_HINTS,HINT_KEYS,HINT_LABELS,MOVE_OPTIONS,STEP_NAMES,TRAIL_NAME,countsSets,draftItem,draftLesson,draftShowMe,fitLabel,isBuiltTool,lessonFit,likeProblem,problemPrompt,shownNumber,shownScene,fillSeq,hearChoices,numberName,type LookShown,pileScene,PILE_LOOKS,type PileLayout,type PileLook,type PileWay,PROBLEM_KINDS,type Item,type LessonSteps,type Move,type Problem,type ProblemKind,type ToolCode} from '@/lib/khi-steps'
 import {KHI_REVIEW_KIND,NO_STEPS,khiStatusLabel,khiStepPlan,type KhiLessonDetail,type KhiMap,type KhiSkill} from '@/lib/khi-contract'
 import {knowHowSteps} from '@/lib/know-how-review'
 import styles from './khi.module.css'
@@ -124,7 +124,12 @@ function ItemsEditor({items,tools,map,base,warm,passMark,setPass,onChange}:{item
     {it.scene?.tool==='FB'&&(()=>{const sc=it.scene,redo=(n:number,d:number)=>set(i,x=>({...x,scene:{...fbScene(Math.max(0,Math.min(FB_MAX.wholes*d,n)),d),...(sc.size?{size:sc.size}:{}),...(sc.ref?{ref:sc.ref}:{})}}))
      return <div className={styles.field}>Pieces shaded, and pieces in one whole<span className={styles.inline}><input type="number" min={0} max={FB_MAX.wholes*sc.den} value={sc.fill.length} aria-label={`Question ${i+1} pieces shaded`} onChange={e=>redo(Math.round(Number(e.target.value)||0),sc.den)}/>
       <select value={sc.den} aria-label={`Question ${i+1} pieces in one whole`} onChange={e=>redo(sc.fill.length,Number(e.target.value))}>{FB_DENS.map(d=><option key={d} value={d}>{d===1?'not cut':d}</option>)}</select><b className={styles.pequals}>= <Rich t={fracText(sc.fill.length,sc.den,true)}/></b></span></div>})()}
-    {it.scene&&it.scene.tool!=='FB'&&<label className={styles.field}>Shows the number<input type="number" min={0} max={NUM_MAX} step="any" value={shownNumber(it.scene)??(it.scene.tool==='HB'?it.scene.hidden[0]??0:0)} onChange={e=>set(i,x=>{const n=boxNum(e.target.value),sc=x.scene!;return {...x,scene:sc.tool==='CTR'&&sc.pile?pileScene(Math.max(1,Math.round(n)),{look:sc.look,layout:sc.layout}):sc.tool==='PVC'&&sc.disks?{...pvcScene(n),disks:true}:shownScene(sc.tool as ToolCode,sc.tool==='PVC'||sc.tool==='US'?n:Math.round(n))}})}/></label>}
+    {it.scene?.tool==='FS'&&(()=>{const sc=it.scene,redo=(n:number,d:number,w:FSWay)=>set(i,x=>({...x,scene:fsScene(n,d,w,{ref:sc.ref,dots:sc.dots})}))
+     return <div className={styles.field}>Parts shaded, equal parts, and how the square is split<span className={styles.inline}><input type="number" min={0} max={sc.den} value={sc.fill.length} aria-label={`Question ${i+1} parts shaded`} onChange={e=>redo(Math.round(Number(e.target.value)||0),sc.den,sc.way)}/>
+      <select value={sc.den} aria-label={`Question ${i+1} equal parts`} onChange={e=>redo(sc.fill.length,Number(e.target.value),sc.way)}>{[2,3,4,6,8].map(d=><option key={d} value={d}>{d}</option>)}</select>
+      <select value={sc.way} aria-label={`Question ${i+1} how the square is split`} onChange={e=>redo(sc.fill.length,sc.den,e.target.value as FSWay)}>{fsWays(sc.den).map(w=><option key={w} value={w}>{FS_WAY_NAMES[w]}</option>)}</select><b className={styles.pequals}>= <Rich t={fracText(sc.fill.length,sc.den,true)}/></b></span>
+      {sc.ref&&<span className={styles.hint}>This picture also shows a first square set by the lesson plan. Redraft brings the planned picture back.</span>}</div>})()}
+    {it.scene&&it.scene.tool!=='FB'&&it.scene.tool!=='FS'&&<label className={styles.field}>Shows the number<input type="number" min={0} max={NUM_MAX} step="any" value={shownNumber(it.scene)??(it.scene.tool==='HB'?it.scene.hidden[0]??0:0)} onChange={e=>set(i,x=>{const n=boxNum(e.target.value),sc=x.scene!;return {...x,scene:sc.tool==='CTR'&&sc.pile?pileScene(Math.max(1,Math.round(n)),{look:sc.look,layout:sc.layout}):sc.tool==='PVC'&&sc.disks?{...pvcScene(n),disks:true}:shownScene(sc.tool as ToolCode,sc.tool==='PVC'||sc.tool==='US'?n:Math.round(n))}})}/></label>}
    </div>
    {it.scene&&<div className={styles.thumb}><ToolView scene={it.scene} size="sm"/></div>}
    <div className={styles.row2}>
@@ -186,7 +191,7 @@ function asFraction(p:Problem,kind:ProblemKind):Problem{
  return {id,kind,target:t,den}
 }
 function asKind(p:Problem,kind:ProblemKind,tool:ToolCode):Problem{
- if(kind==='parts'||kind==='why'||((tool==='FB'||p.den!==undefined)&&['build','read','fact','compare'].includes(kind)))return asFraction(p,kind)
+ if(kind==='parts'||kind==='why'||((tool==='FB'||tool==='FS'||p.den!==undefined)&&['build','read','fact','compare'].includes(kind)))return asFraction(p,kind)
  const n=p.kind==='why'?5:p.den!==undefined?Math.max(1,p.kind==='fact'?p.start??1:p.target):p.kind==='fact'||p.kind==='change'?p.start??p.target:p.target,id=p.id   // leaving fractions: the top number becomes the number
  if(kind==='change')return {id,kind,start:n,target:n+1}
  if(kind==='count')return {id,kind,start:n,target:n+3}
@@ -212,7 +217,7 @@ function FractionFields({p,i,set}:{p:Problem;i:number;set:(f:(p:Problem)=>Proble
  const den=p.den??4,most=FB_MAX.wholes*den,fit=(v:string,lo=1,hi=most)=>Math.max(lo,Math.min(hi,Math.round(Number(v)||lo)))
  const top=(label:string,value:number,on:(n:number)=>Problem,hi=most)=><label className={styles.pnum}>{label}<input type="number" min={1} max={hi} value={value} onChange={e=>set(()=>on(fit(e.target.value,1,hi)))} aria-label={`Problem ${i+1} ${label||'top number'}`}/></label>
  const cut=(label:string,value:number,on:(d:number)=>Problem)=><label className={styles.pnum}>{label}<select value={value} onChange={e=>set(()=>on(Number(e.target.value)))} aria-label={`Problem ${i+1} ${label}`}>{FB_DENS.filter(d=>d>1).map(d=><option key={d} value={d}>{d}</option>)}</select></label>
- const flag=(key:'mixed'|'pick'|'rename'|'sign',label:string)=><label className={styles.pcheck}><input type="checkbox" checked={!!p[key]} onChange={e=>set(x=>{const {[key]:_k,...rest}=x;void _k;return e.target.checked?{...rest,[key]:true}:rest})}/>{label}</label>
+ const flag=(key:'mixed'|'pick'|'rename'|'sign'|'noModel'|'improper'|'words',label:string)=><label className={styles.pcheck}><input type="checkbox" checked={!!p[key]} onChange={e=>set(x=>{const {[key]:_k,...rest}=x;void _k;return e.target.checked?{...rest,[key]:true}:rest})}/>{label}</label>
  const is=(text:string)=><span className={styles.pequals}>= <Rich t={text}/></span>
  // Changing how the whole is cut keeps every number inside the bars.
  const recut=(d:number):Problem=>{const cap=(n:number|undefined)=>Math.max(1,Math.min(FB_MAX.wholes*d,n??1)),{other:_o,den2:_d,...rest}=p;void _o;void _d
@@ -230,11 +235,12 @@ function FractionFields({p,i,set}:{p:Problem;i:number;set:(f:(p:Problem)=>Proble
    {top('Top number',p.other??1,n=>fixFact({...p,other:n}),FB_MAX.wholes*d2)}<label className={styles.pnum}>of<select value={d2} onChange={e=>set(x=>fixFact({...x,den2:Number(e.target.value)}))} aria-label={`Problem ${i+1} pieces in one whole, second fraction`}>{FB_DENS.filter(d=>d>1&&shares(den,d)).map(d=><option key={d} value={d}>{d}</option>)}</select></label>
    {is(`${fracText(p.start??1,den,!!p.mixed)} ${p.op==='-'?'−':'+'} ${fracText(p.other??1,d2,!!p.mixed)} = ${fracText(p.target,c,!!p.mixed)}`)}{flag('mixed','Show and answer as mixed numbers')}
    {d2!==den&&flag('rename','Ask for the renaming step first (both fractions written with the same bottom number)')}
+   {flag('noModel','Without models: numbers only, and the bars show after a miss')}
    {d2!==den&&<span className={styles.pnote}>Different-sized pieces: each fraction is on its own bar, and students cut until the pieces match. The second “of” only offers cuts that share a piece size up to twelfths.</span>}</>}
  if(p.kind==='compare'){const d2=p.den2??den,size=(k:0|1)=><label className={styles.pnum}>{k?'Right whole':'Left whole'}<select value={(p.sizes??[100,100])[k]} onChange={e=>set(x=>{const z=[...(x.sizes??[100,100])] as [number,number];z[k]=Number(e.target.value);const {sizes:_s,...rest}=x;void _s;return z[0]===100&&z[1]===100?rest:{...rest,sizes:z}})} aria-label={`Problem ${i+1} ${k?'right':'left'} whole size`}><option value={100}>full size</option><option value={75}>shorter</option><option value={55}>much shorter</option></select></label>
   return <>{top('Left: top',p.target,n=>({...p,target:n}),den)}{cut('of',den,d=>({...p,den:d,target:Math.min(p.target,d)}))}{top('Right: top',p.other??1,n=>({...p,other:n}),d2)}{cut('of',d2,d=>({...p,den2:d,other:Math.min(p.other??1,d)}))}
    <label className={styles.pnum}>Which is<select value={p.ask??'more'} onChange={e=>set(x=>({...x,ask:e.target.value==='less'?'less':'more'}))} aria-label={`Problem ${i+1} asks which is`}><option value="more">more</option><option value="less">less</option></select></label>{size(0)}{size(1)}{is(`${fracText(p.target,den)} and ${fracText(p.other??1,d2)}`)}
-   {flag('sign','Answer with >, < or =, on two bars one above the other')}{p.sign&&flag('pick','Students can cut the bars into smaller pieces')}</>}
+   {flag('sign','Answer with >, < or =, on two bars one above the other')}{p.sign&&flag('pick','Students can cut the bars into smaller pieces')}{!p.sign&&flag('words','Write the fractions in words (Grade 2: one half, one fourth)')}</>}
  if(p.kind==='parts'){const nums=p.nums??[1,1],sum=(l:number[])=>l.reduce((a,b)=>a+b,0),open=partsOpen(p)
   const setNums=(l:number[]):Problem=>{const t=sum(l);return {...p,nums:l,target:t,gaps:(p.gaps??[]).filter(g=>g<l.length).length?(p.gaps??[]).filter(g=>g<l.length):[l.length-1],...(p.way?{way:[1,Math.max(1,t-1)]}:{})}}
   return <>{nums.map((n,k)=><span key={k}>{top(k===0?'Parts (top numbers)':'',n,v=>{const l=[...nums];l[k]=v;return setNums(l)},den*2)}</span>)}
@@ -247,7 +253,10 @@ function FractionFields({p,i,set}:{p:Problem;i:number;set:(f:(p:Problem)=>Proble
  // Build it and Read it. A Build it can ask for the same amount as another fraction (an equivalent fraction).
  const twins=FB_DENS.filter(d=>d>1&&d!==den&&(p.target*d)%den===0&&p.target*d/den<=d).map(d=>[p.target*d/den,d] as [number,number])
  return <>{top('Top number',p.target,n=>{const {other:_o,den2:_d,...rest}=p;void _o;void _d;return {...rest,target:n}})}{cut('Pieces in one whole',den,recut)}{is(fracText(p.target,den,true))}
-  {p.kind==='read'&&p.target>=den&&flag('mixed','Answer as a mixed number')}
+  {p.kind==='read'&&p.target>=den&&!p.improper&&flag('mixed','Answer as a mixed number')}
+  {p.kind==='read'&&p.target>den&&!p.mixed&&flag('improper','Show a mixed number and answer as a fraction (students cut the wholes)')}
+  {p.kind==='build'&&p.other===undefined&&flag('words','Write the fraction in words (Grade 2: one fourth)')}
+  <label className={styles.pnum}>On fraction squares, the given square is split<select value={p.shape??''} onChange={e=>set(x=>{const {shape:_s,...rest}=x;void _s;const w=FS_WAYS.find(k=>k===e.target.value);return w?{...rest,shape:w}:rest})} aria-label={`Problem ${i+1} how the given square is split`}><option value="">side by side (no first square to match)</option>{fsWays(den).map(w=><option key={w} value={w}>{FS_WAY_NAMES[w]}</option>)}</select></label>
   {p.kind==='build'&&p.other===undefined&&flag('pick','The student cuts the bar first')}
   {p.kind==='build'&&!p.pick&&<label className={styles.pnum}>Same amount as<select value={p.other===undefined?'':`${p.other}/${p.den2}`} onChange={e=>set(x=>{const {other:_o,den2:_d,...rest}=x;void _o;void _d;if(!e.target.value)return rest;const [o,d]=e.target.value.split('/').map(Number);return {...rest,other:o,den2:d}})} aria-label={`Problem ${i+1} matches the fraction`}><option value="">no other fraction</option>{twins.map(([o,d])=><option key={d} value={`${o}/${d}`}>{o}/{d}</option>)}</select></label>}</>
 }

@@ -366,3 +366,23 @@ g.nlLabelMark line { stroke: var(--kt-purple); }
 .sm .fbCut span { font-size: 11px; } .sm .fbCut { gap: 4px; }
 .fbCap { font-size: 14px; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; color: #5b4f86; }
 .sm .fbCap { font-size: 8px; }
+
+/* The bars covered, for the part of a Show Me worked with numbers only. */
+.fbCover { display: grid; place-items: center; width: 480px; max-width: 100%; min-height: 96px; padding: 12px 16px; border: 3px dashed #a8a29e; border-radius: 12px; background: #f5f5f4; color: #57534e; font-size: 18px; font-weight: 800; text-align: center; }
+.sm .fbCover { width: 170px; min-height: 40px; padding: 4px 6px; border-width: 1.5px; border-radius: 5px; font-size: 11px; }
+/* Fraction squares: one square is one whole, split into equal parts in different ways. */
+.fs { display: grid; gap: 14px; justify-items: start; max-width: 100%; }
+.fsRow { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+.fsFig { margin: 0; display: grid; gap: 6px; justify-items: center; }
+.fsFig figcaption { font-size: 14px; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; color: #5b4f86; }
+.fsSquare { display: block; width: 220px; height: 220px; max-width: 100%; overflow: visible; }
+.sm .fsSquare { width: 84px; height: 84px; }
+.sm .fsRow { gap: 10px; } .sm .fs { gap: 6px; } .sm .fsFig { gap: 2px; } .sm .fsFig figcaption { font-size: 8px; }
+.fsPart { fill: #fff; stroke: var(--kt-ink); stroke-width: 1.4; stroke-linejoin: round; }
+.fsPart[data-on] { fill: #5eead4; }
+.fsPart[data-on][data-first] { fill: #c4b5fd; }
+.fsPart[data-tap] { cursor: pointer; }
+.fsPart[data-tap]:hover { filter: brightness(.95); }
+.fsPart:focus-visible { outline: none; stroke: var(--kt-purple); stroke-width: 3.2; }
+.fsDot { stroke: #5b4f86; stroke-width: .6; stroke-dasharray: 1.6 1.6; opacity: .75; pointer-events: none; }
+.fsEdge { fill: none; stroke: var(--kt-ink); stroke-width: 2.6; pointer-events: none; }

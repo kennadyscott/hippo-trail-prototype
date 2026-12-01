@@ -4,10 +4,10 @@
 // quick review, Math tools, and the Know & Grow adventures. Progress is kept in this browser only.
 import {useEffect, useMemo, useRef, useState} from 'react'
 import {ToolView} from '@/components/khi-tools'
-import {blankScene, fbScene, isBuiltTool, shownScene, type Item, type Scene, type ToolCode} from '@/lib/khi-steps'
+import {blankScene, fbScene, fsScene, isBuiltTool, shownScene, type Item, type Scene, type ToolCode} from '@/lib/khi-steps'
 import {Rich} from '@/components/khi-player'
 import type {KhiSkill} from '@/lib/khi-contract'
-import {FIRST_CAMP, TRAIL_GRADE, TRAILS, byCode, climbLevels, levelsOf, playable, setStudentGrade, skillsOf, stepsFor, studentGrade, summitLevel, waitingOn, type TrailCode} from '../shared/trail'
+import {FIRST_CAMP, TRAIL_GRADE, TRAILS, byCode, climbLevels, levelsOf, playable, sectionsOf, setStudentGrade, skillsOf, stepsFor, studentGrade, summitLevel, waitingOn, type TrailCode} from '../shared/trail'
 import {Header, SubjectContext, Subjects, type Subject} from './Chrome'
 import {ElaDone, ElaHome, ElaLessonPage, ElaScreenBar, type ElaView} from '../ela/Ela'
 import type {Engine} from '../ela/engine'
@@ -28,7 +28,7 @@ import ridgeArt from './art/climb-ridge.jpg'
 const ISLANDS = [mathIsland, portalIsland, bridgeIsland, towerIsland]
 const KNOW_GROW = ['Represent Data', 'Multiplicative Comparison', 'Represent Numbers', 'Rounding Numbers']
 /** The Know & Grow adventure each climb opens up (example pairing for the prototype). */
-const UNLOCKS: Record<TrailCode, string> = {CC: 'Represent Numbers', PV: 'Rounding Numbers', FN: 'Compare Fractions', FO: 'Add & Subtract Fractions'}
+const UNLOCKS: Record<TrailCode, string> = {CC: 'Represent Numbers', PV: 'Rounding Numbers', FR: 'Add & Subtract Fractions'}
 
 type Progress = {level: number; done: Record<string, number>; review: {code: string; from: string; reason: string} | null; minutes: number; started: string; finished?: boolean}
 /**
@@ -44,13 +44,13 @@ type View =
   | {name: 'home'} | {name: 'check'} | {name: 'climb'} | {name: 'review'} | {name: 'tools'} | {name: 'adventures'} | {name: 'rules'} | {name: 'built'}
   | {name: 'lesson'; code: string; step: number; review: boolean}
   | {name: 'stepback'; code: string; reason: string} | {name: 'levelup'; level: number}
+  | {name: 'section'; title: string; index: number; total: number; level: number}
 const START: Record<TrailCode, Progress> = {
   CC: {level: 2, done: {'CC2.1': 100, 'CC2.2': 75}, review: null, minutes: 42, started: 'Nov 3'},
   PV: {level: 1, done: {}, review: null, minutes: 0, started: 'Nov 24'},
-  FN: {level: FIRST_CAMP.FN, done: {}, review: null, minutes: 0, started: 'Nov 30'},
-  FO: {level: FIRST_CAMP.FO, done: {}, review: null, minutes: 0, started: 'Nov 30'},
+  FR: {level: FIRST_CAMP.FR, done: {}, review: null, minutes: 0, started: 'Dec 1'},
 }
-const KEY = 'hippo-trail-progress-v3'   // v3: skills were renumbered when every level became one grade
+const KEY = 'hippo-trail-progress-v4'   // v4: the fraction climbs became one climb (December 1, 2026) and its skills were renumbered
 const load = (): {trail: TrailCode; prog: Record<TrailCode, Progress>; rewards: Rewards} => {
   try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s?.prog?.CC?.started && s?.prog?.PV?.started && s.trail in START) return {...s, prog: {...structuredClone(START), ...s.prog}, rewards: Number.isFinite(s.rewards?.coins) && Number.isFinite(s.rewards?.passed) ? s.rewards : {...START_REWARDS}} } catch { /* ignore */ }
   return {trail: 'CC', prog: structuredClone(START), rewards: {...START_REWARDS}}
@@ -96,7 +96,10 @@ export function App() {
     const first = P.done[code] == null   // coins are for the first time a skill is passed
     const next = {...P, done: {...P.done, [code]: o.pct}, minutes: P.minutes + LESSON_MINUTES}
     update(() => next)
-    const campDone = (levelSkills.some(playable) ? levelSkills.filter(playable) : levelSkills).every(s => next.done[s.code] != null), after: View = campDone ? {name: 'levelup', level: P.level} : {name: 'climb'}
+    const doneAll = (list: KhiSkill[]) => (list.some(playable) ? list.filter(playable) : list).every(s => next.done[s.code] != null), campDone = doneAll(levelSkills)
+    // A section finished (and the camp not yet): its own finish, before the climb goes on.
+    const secs = sectionsOf(levelSkills), si = secs.findIndex(x => x.skills.some(k => k.code === code)), secDone = first && !campDone && si >= 0 && !!secs[si].name && doneAll(secs[si].skills)
+    const after: View = campDone ? {name: 'levelup', level: P.level} : secDone ? {name: 'section', title: secs[si].name, index: si + 1, total: secs.length, level: P.level} : {name: 'climb'}
     if (!first) { setView(after); return }
     const passed = rewards.passed + 1, campCoins = campDone ? COINS.level + (P.level >= summitLevel(trail) ? COINS.grade : 0) : 0
     setRewards({coins: rewards.coins + COINS.skill + campCoins, passed})
@@ -117,6 +120,7 @@ export function App() {
       return
     }
     if (to === 'levelup') { setView({name: 'levelup', level: P.level}); return }
+    if (to === 'section') { const secs = sectionsOf(levelSkills).filter(x => x.name), k = Math.max(0, secs.findIndex(x => x.skills.some(s => s === current))); if (secs.length) setView({name: 'section', title: secs[k].name, index: k + 1, total: secs.length, level: P.level}); else setView({name: 'climb'}); return }
     if (to === 'earned') { const k = current ?? levelSkills[0]; if (k) setView({name: 'earned', code: k.code, game: true, toGo: GAME_EVERY, after: {name: 'climb'}}); return }
     setView({name: to} as View)
   }
@@ -138,6 +142,7 @@ export function App() {
     }
     case 'stepback': page = <StepBack name={name} skill={byCode.get(view.code)!} pre={byCode.get(P.review?.code ?? '')} reason={view.reason} level={P.level} onGo={() => setView({name: 'climb'})}/>; break
     case 'levelup': page = <LevelUp name={name} trail={trail} level={view.level} P={P} onGo={levelUp}/>; break
+    case 'section': page = <SectionDone name={name} title={view.title} index={view.index} total={view.total} level={view.level} onGo={() => setView({name: 'climb'})}/>; break
     case 'earned': { const after = view.after; page = <Earned key={view.code} name={name} skill={byCode.get(view.code)!} game={view.game} toGo={view.toGo} coins={rewards.coins} onGo={() => setView(after)}/>; break }
     default: page = <Climb layout={layout} name={name} trail={trail} P={P} current={current} levelSkills={levelSkills} onBack={() => setView({name: 'home'})} onPlay={play} onLevelUp={() => setView({name: 'levelup', level: P.level})}/>
   }
@@ -248,7 +253,8 @@ function useClimb({trail, P, current, levelSkills}: ClimbProps) {
   const next = pre ? {title: `Review stop: ${pre.name}`, sub: `From Camp ${pre.level} · about 8 minutes`, code: pre.code, review: true}
     : current ? {title: current.name, sub: playable(current) ? `5 steps on the ${tools.join(' and ') || 'tools'} · about 10 minutes` : `Needs the ${waitingOn(current)} · coming soon`, code: playable(current) ? current.code : null, review: false}
     : {title: `Camp ${P.level} complete!`, sub: `Earn your Camp ${P.level} badge`, code: null, review: false}
-  return {T, levels, top, done, mastered, badges, pre, next}
+  const secs = sectionsOf(levelSkills)
+  return {T, levels, top, done, mastered, badges, pre, next, secs}
 }
 function Go({p, c}: {p: ClimbProps; c: ReturnType<typeof useClimb>}) {
   const {next} = c
@@ -259,12 +265,16 @@ function Go({p, c}: {p: ClimbProps; c: ReturnType<typeof useClimb>}) {
 function SkillList({p, c, compact}: {p: ClimbProps; c: ReturnType<typeof useClimb>; compact?: boolean}) {
   return <ul className={`ht-skills${compact ? ' ht-skills-compact' : ''}`}>
     {c.pre && <li><button type="button" className="ht-skill ht-skill-review" onClick={() => p.onPlay(c.pre!.code, true)}><span className="ht-sdot">↩</span><span><b>Review stop: {c.pre.name}</b><small>From Camp {c.pre.level}</small></span></button></li>}
-    {p.levelSkills.map(s => {
-      const d = p.P.done[s.code] != null, now = s === p.current && !c.pre, lock = !playable(s), can = !lock && (d || now)
-      return <li key={s.code}><button type="button" className={`ht-skill${now ? ' now' : ''}${d ? ' done' : ''}`} disabled={!can} onClick={() => p.onPlay(s.code)}>
-        <span className="ht-sdot">{d ? '✓' : now ? '▶' : '·'}</span>
-        <span><b>{s.name}</b>{!compact && <small>{d ? `Mastered · ${p.P.done[s.code]}%` : lock ? `Needs the ${waitingOn(s)}` : now ? 'Up next' : 'Ahead'}</small>}</span>
-      </button></li>
+    {c.secs.flatMap((sec, k) => {
+      const list = sec.skills.some(playable) ? sec.skills.filter(playable) : sec.skills, got = list.filter(s => p.P.done[s.code] != null).length, all = got === list.length
+      return [sec.name ? <li key={`sec-${k}`} className={`ht-section${all ? ' done' : ''}`}><span>Stop {k + 1} of {c.secs.length}</span><b>{sec.name}</b><small>{all ? '✓ Done' : `${got} of ${list.length}`}</small></li> : null,
+        ...sec.skills.map(s => {
+          const d = p.P.done[s.code] != null, now = s === p.current && !c.pre, lock = !playable(s), can = !lock && (d || now)
+          return <li key={s.code}><button type="button" className={`ht-skill${now ? ' now' : ''}${d ? ' done' : ''}`} disabled={!can} onClick={() => p.onPlay(s.code)}>
+            <span className="ht-sdot">{d ? '✓' : now ? '▶' : '·'}</span>
+            <span><b>{s.name}</b>{!compact && <small>{d ? `Mastered · ${p.P.done[s.code]}%` : lock ? `Needs the ${waitingOn(s)}` : now ? 'Up next' : 'Ahead'}</small>}</span>
+          </button></li>
+        })]
     })}
   </ul>
 }
@@ -396,7 +406,7 @@ function Climb(p: ClimbProps) {
     </div>
   </main>
 }
-const TOOL_WORDS: Record<string, string> = {CTR: 'counters', LC: 'linking cubes', TF: 'ten frames', NL: 'number line', HB: 'hundreds board', B10: 'base-ten blocks', PVC: 'place value chart', US: 'decimal grids', UT: 'unit tiles', FB: 'fraction bars'}
+const TOOL_WORDS: Record<string, string> = {CTR: 'counters', LC: 'linking cubes', TF: 'ten frames', NL: 'number line', HB: 'hundreds board', B10: 'base-ten blocks', PVC: 'place value chart', US: 'decimal grids', UT: 'unit tiles', FB: 'fraction bars', FS: 'fraction squares'}
 
 /* ---------- D: the drawn mountain (the earlier climb page, kept as an option) ---------- */
 function ClimbDrawn(p: ClimbProps) {
@@ -446,9 +456,8 @@ function DrawnMountain({levels, level, names, top}: {levels: number[]; level: nu
 
 /* ---------- Hippo Check: where the climb starts ---------- */
 function HippoCheck({name, trail, onDone, onBack}: {name: string; trail: TrailCode; onDone: () => void; onBack: () => void}) {
-  const qs: {q: string; scene?: Scene; ch: string[]}[] = trail === 'FN'
-    ? [{q: 'How many equal pieces is this bar cut into?', scene: fbScene(0, 6), ch: ['5', '6', '8']}, {q: 'What fraction of the bar is shaded?', scene: fbScene(1, 4), ch: ['1/3', '1/4', '3/4']}, {q: 'Which is the same amount as 1/2?', ch: ['1/4', '2/4', '2/2']}]
-    : trail === 'FO' ? [{q: 'What fraction of the bar is shaded?', scene: fbScene(3, 4), ch: ['1/4', '3/4', '4/3']}, {q: '5/4 is the same as…', ch: ['1 1/4', '5 1/4', '4/5']}, {q: '1/4 + 2/4 = ?', ch: ['3/8', '3/4', '2/4']}]
+  const qs: {q: string; scene?: Scene; ch: string[]}[] = trail === 'FR'
+    ? [{q: 'What fraction of the bar is shaded?', scene: fbScene(3, 4), ch: ['1/4', '3/4', '4/3']}, {q: 'Which is the same amount as 1/2?', ch: ['1/4', '2/4', '2/2']}, {q: '1/4 + 2/4 = ?', ch: ['3/8', '3/4', '2/4']}]
     : trail === 'CC'
     ? [{q: 'How many counters?', scene: shownScene('TF', 8), ch: ['6', '8', '9']}, {q: 'What number comes after 12?', ch: ['11', '13', '20']}, {q: 'What number is the marker on?', scene: shownScene('NL', 15), ch: ['14', '15', '16']}]
     : [{q: 'How many in all?', scene: shownScene('TF', 7), ch: ['5', '7', '8']}, {q: 'Which is 10 and 4 more?', ch: ['14', '41', '104']}, {q: 'How many counters?', scene: shownScene('TF', 16), ch: ['15', '16', '61']}]
@@ -635,6 +644,21 @@ function Earned({name, skill, game, toGo, coins, onGo}: {name: string; skill: Kh
   </section></main>
 }
 
+/* ---------- A section finished: a stop on the way to the camp ---------- */
+function SectionDone({name, title, index, total, level, onGo}: {name: string; title: string; index: number; total: number; level: number; onGo: () => void}) {
+  const cols = ['#f472b6', '#8b5cf6', '#14b8a6', '#f5a524', '#60a5fa']
+  return <main className="gw-world gw-detail ht-climb"><section className="ht-card ht-narrow ht-celebrate">
+    {Array.from({length: 14}, (_, i) => <i key={i} className="ht-conf" style={{left: `${(i * 37) % 100}%`, background: cols[i % 5], animationDelay: `${(i % 7) * .25}s`}}/>)}
+    <span className="ht-flag" aria-hidden="true">🚩</span>
+    <span className="ht-eyebrow ht-eyebrow-gold">{name} · Camp {level}</span>
+    <h2>Stop {index} of {total} reached!</h2>
+    <p className="ht-prompt">You finished <b>{title}</b>.</p>
+    <div className="ht-stops" role="img" aria-label={`${index} of ${total} stops reached in Camp ${level}`}>{Array.from({length: total}, (_, k) => <i key={k} className={k < index ? 'done' : undefined}>{k < index ? '✓' : k + 1}</i>)}</div>
+    <p className="ht-note">{total - index === 1 ? `One more stop and you earn your Camp ${level} badge.` : `${total - index} more stops to your Camp ${level} badge.`}</p>
+    <div className="ht-row ht-row-center"><button type="button" className="ht-gold" onClick={onGo}>Keep climbing →</button></div>
+  </section></main>
+}
+
 /* ---------- Step back and Level up ---------- */
 function StepBack({name, skill, pre, reason, level, onGo}: {name: string; skill: KhiSkill; pre?: KhiSkill; reason: string; level: number; onGo: () => void}) {
   return <main className="gw-world gw-detail ht-climb"><section className="ht-card ht-narrow">
@@ -687,6 +711,7 @@ const TOOLS: {code: ToolCode; name: string; about: string; start: Scene}[] = [
   {code: 'US', name: 'Decimal grids', about: 'Shade tenths and hundredths', start: blankScene('US', 1.25)},
   {code: 'UT', name: 'Unit tiles', about: 'Build rows and rectangles', start: blankScene('UT', 24)},
   {code: 'FB', name: 'Fraction bars', about: 'Cut wholes into pieces, add them and take them away', start: fbScene(0, 4, {wholes: 2, can: ['cut', 'color', 'take', 'trade']})},
+  {code: 'FS', name: 'Fraction squares', about: 'Split one whole in different ways', start: fsScene(0, 4, 'cols', {can: ['split']})},
 ]
 const SOON = ['Fraction circles', 'Geoboard', 'Clocks', 'Coins']
 function Tools({onBack}: {onBack: () => void}) {
@@ -709,7 +734,7 @@ function Tools({onBack}: {onBack: () => void}) {
 }
 
 /* ---------- prototype screen bar (not part of KnowHippo) ---------- */
-const SCREENS: [string, string][] = [['home', 'Home'], ['check', 'Hippo Check'], ['climb', 'Climb map'], ['lesson', 'Lesson'], ['earned', 'ClassCade game'], ['levelup', 'Level up'], ['stepback', 'Step back'], ['review', 'Quick review'], ['tools', 'Math tools']]
+const SCREENS: [string, string][] = [['home', 'Home'], ['check', 'Hippo Check'], ['climb', 'Climb map'], ['lesson', 'Lesson'], ['earned', 'ClassCade game'], ['section', 'Section done'], ['levelup', 'Level up'], ['stepback', 'Step back'], ['review', 'Quick review'], ['tools', 'Math tools']]
 function ScreenBar({onSubject, active, onJump, lessons, lesson, onLesson, name, onName, trail, level, onTrail, onLevel, onReset, grade, onGrade}: {onSubject: (s: Subject) => void; active: string; onJump: (to: string) => void; lessons: KhiSkill[]; lesson: string; onLesson: (code: string) => void; name: TrailName; onName: (n: TrailName) => void; trail: TrailCode; level: number; onTrail: (t: TrailCode) => void; onLevel: (l: number) => void; onReset: () => void; grade: number; onGrade: (g: number) => void}) {
   return <nav className="ht-screenbar" aria-label="Prototype screens">
     <b>Prototype screens</b>

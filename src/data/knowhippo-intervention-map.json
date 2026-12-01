@@ -1,5 +1,5 @@
 {
- "about": "KnowHippo intervention skill map, Texas K-5 math. Drafted 2026-11-22 from the 246 active Texas K-5 math standards; one level per grade since 11-27 (Counting & Cardinality's two Kinder levels and Lines, Angles & Coordinates' two grade 4 levels merged); toolkit from Kennady 11-26. Personal Financial Literacy is off the map. Review copy: Claude outputs/hippo-trail-k5-math-skill-map-2026-11-22.xlsx. Counting collections and Sticks and bundles joined the toolkit 11-29 (ways of using counters and base-ten materials that Kennady asked to list on their own). Unit squares was split 11-29 (Kennady): the decimal model is Decimal grids in Place value, and Unit squares for area and perimeter is a Geometry tool, a way of using unit tiles that the five area skills list. Fraction Operations was split 11-30 (Kennady): adding and subtracting stay in FO, renamed Fraction Addition & Subtraction, and multiplying and dividing are their own category, Fraction Multiplication & Division (FM, grade 5, five skills that replace FO2.2 and FO2.3).",
+ "about": "KnowHippo intervention skill map, Texas K-5 math. Drafted 2026-11-22 from the 246 active Texas K-5 math standards; one level per grade since 11-27 (Counting & Cardinality's two Kinder levels and Lines, Angles & Coordinates' two grade 4 levels merged); toolkit from Kennady 11-26. Personal Financial Literacy is off the map. Review copy: Claude outputs/hippo-trail-k5-math-skill-map-2026-11-22.xlsx. Counting collections and Sticks and bundles joined the toolkit 11-29 (ways of using counters and base-ten materials that Kennady asked to list on their own). Unit squares was split 11-29 (Kennady): the decimal model is Decimal grids in Place value, and Unit squares for area and perimeter is a Geometry tool, a way of using unit tiles that the five area skills list. Fraction Operations was split 11-30 (Kennady): adding and subtracting stay in FO, renamed Fraction Addition & Subtraction, and multiplying and dividing are their own category, Fraction Multiplication & Division (FM, grade 5, five skills that replace FO2.2 and FO2.3). One Fractions climb since 12-01 (Kennady: students cannot add and subtract fractions when the foundations are missing): Fraction Foundations, Fraction Addition & Subtraction and Fraction Multiplication & Division became one category, Fractions (FR, grades 1 to 5), with nine new skills from her list. Long levels are split into named sections (a skill's `section`); a level is still one grade.",
  "zones": [
   "Whole Numbers",
   "Operations",
@@ -91,41 +91,23 @@
    }
   },
   {
-   "code": "FN",
+   "code": "FR",
    "zone": "Fractions & Decimals",
-   "name": "Fraction Foundations",
+   "name": "Fractions",
    "order": 7,
    "texasGrades": {
     "1": "1",
     "2": "2",
     "3": "3",
-    "4": "4"
-   }
-  },
-  {
-   "code": "FO",
-   "zone": "Fractions & Decimals",
-   "name": "Fraction Addition & Subtraction",
-   "order": 8,
-   "texasGrades": {
-    "1": "4",
-    "2": "5"
-   }
-  },
-  {
-   "code": "FM",
-   "zone": "Fractions & Decimals",
-   "name": "Fraction Multiplication & Division",
-   "order": 9,
-   "texasGrades": {
-    "1": "5"
+    "4": "4",
+    "5": "5"
    }
   },
   {
    "code": "FD",
    "zone": "Fractions & Decimals",
    "name": "Fractions & Decimals",
-   "order": 10,
+   "order": 8,
    "texasGrades": {
     "1": "4",
     "2": "5"
@@ -135,7 +117,7 @@
    "code": "EE",
    "zone": "Algebraic Thinking",
    "name": "Expressions & Equations",
-   "order": 11,
+   "order": 9,
    "texasGrades": {
     "1": "1",
     "2": "2",
@@ -148,7 +130,7 @@
    "code": "PR",
    "zone": "Algebraic Thinking",
    "name": "Patterns & Relationships",
-   "order": 12,
+   "order": 10,
    "texasGrades": {
     "1": "1",
     "2": "3",
@@ -160,7 +142,7 @@
    "code": "SA",
    "zone": "Geometry",
    "name": "Shapes & Attributes",
-   "order": 13,
+   "order": 11,
    "texasGrades": {
     "1": "K",
     "2": "1",
@@ -173,7 +155,7 @@
    "code": "LA",
    "zone": "Geometry",
    "name": "Lines, Angles & Coordinates",
-   "order": 14,
+   "order": 12,
    "texasGrades": {
     "1": "4",
     "2": "5"
@@ -183,7 +165,7 @@
    "code": "LW",
    "zone": "Measurement",
    "name": "Length, Weight & Capacity",
-   "order": 15,
+   "order": 13,
    "texasGrades": {
     "1": "K",
     "2": "1",
@@ -197,7 +179,7 @@
    "code": "TM",
    "zone": "Measurement",
    "name": "Time & Money",
-   "order": 16,
+   "order": 14,
    "texasGrades": {
     "1": "K",
     "2": "1",
@@ -209,7 +191,7 @@
    "code": "AP",
    "zone": "Measurement",
    "name": "Area, Perimeter & Volume",
-   "order": 17,
+   "order": 15,
    "texasGrades": {
     "1": "2",
     "2": "3",
@@ -221,7 +203,7 @@
    "code": "DG",
    "zone": "Data",
    "name": "Data & Graphs",
-   "order": 18,
+   "order": 16,
    "texasGrades": {
     "1": "K",
     "2": "1",
@@ -851,7 +833,7 @@
    ],
    "prereqs": [
     "CC4.1",
-    "FN4.1"
+    "FR4.2"
    ],
    "tools": [
     "PVC",
@@ -1888,7 +1870,7 @@
    "texasAlso": [],
    "prereqs": [
     "AS5.1",
-    "FO2.7"
+    "FR5.7"
    ],
    "tools": [
     "PVC",
@@ -2286,8 +2268,8 @@
    ]
   },
   {
-   "code": "FN1.1",
-   "category": "FN",
+   "code": "FR1.1",
+   "category": "FR",
    "level": 1,
    "order": 1,
    "name": "Fair shares: halves and fourths",
@@ -2307,8 +2289,8 @@
    ]
   },
   {
-   "code": "FN1.2",
-   "category": "FN",
+   "code": "FR1.2",
+   "category": "FR",
    "level": 1,
    "order": 2,
    "name": "Halves and fourths: examples and non-examples",
@@ -2317,7 +2299,7 @@
    ],
    "texasAlso": [],
    "prereqs": [
-    "FN1.1"
+    "FR1.1"
    ],
    "tools": [
     "FB",
@@ -2328,8 +2310,8 @@
    ]
   },
   {
-   "code": "FN2.1",
-   "category": "FN",
+   "code": "FR2.1",
+   "category": "FR",
    "level": 2,
    "order": 1,
    "name": "Equal parts: halves, fourths and eighths",
@@ -2339,7 +2321,7 @@
    ],
    "texasAlso": [],
    "prereqs": [
-    "FN1.2"
+    "FR1.2"
    ],
    "tools": [
     "FB",
@@ -2350,8 +2332,8 @@
    ]
   },
   {
-   "code": "FN2.2",
-   "category": "FN",
+   "code": "FR2.2",
+   "category": "FR",
    "level": 2,
    "order": 2,
    "name": "More parts means smaller parts",
@@ -2360,7 +2342,7 @@
    ],
    "texasAlso": [],
    "prereqs": [
-    "FN2.1"
+    "FR2.1"
    ],
    "tools": [
     "FB",
@@ -2371,8 +2353,8 @@
    ]
   },
   {
-   "code": "FN2.3",
-   "category": "FN",
+   "code": "FR2.3",
+   "category": "FR",
    "level": 2,
    "order": 3,
    "name": "Count fractional parts past one whole",
@@ -2381,7 +2363,7 @@
    ],
    "texasAlso": [],
    "prereqs": [
-    "FN2.1"
+    "FR2.1"
    ],
    "tools": [
     "FB",
@@ -2392,8 +2374,8 @@
    ]
   },
   {
-   "code": "FN3.1",
-   "category": "FN",
+   "code": "FR3.1",
+   "category": "FR",
    "level": 3,
    "order": 1,
    "name": "Unit fractions: one part of b equal parts",
@@ -2402,7 +2384,7 @@
    ],
    "texasAlso": [],
    "prereqs": [
-    "FN2.2"
+    "FR2.2"
    ],
    "tools": [
     "FB",
@@ -2410,20 +2392,23 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "What a fraction is"
   },
   {
-   "code": "FN3.2",
-   "category": "FN",
+   "code": "FR3.2",
+   "category": "FR",
    "level": 3,
    "order": 2,
-   "name": "Show fractions with objects and strip diagrams",
-   "texasMain": [
-    "3.3A"
+   "name": "Bigger denominator, smaller pieces",
+   "texasMain": [],
+   "texasAlso": [
+    "3.3C",
+    "3.3H"
    ],
-   "texasAlso": [],
    "prereqs": [
-    "FN3.1"
+    "FR3.1",
+    "FR2.2"
    ],
    "tools": [
     "FB",
@@ -2431,40 +2416,22 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "What a fraction is"
   },
   {
-   "code": "FN3.3",
-   "category": "FN",
+   "code": "FR3.3",
+   "category": "FR",
    "level": 3,
    "order": 3,
-   "name": "Fractions on a number line",
-   "texasMain": [
-    "3.3B",
-    "3.7A"
-   ],
-   "texasAlso": [],
-   "prereqs": [
-    "FN3.2",
-    "NS3.2"
-   ],
-   "tools": [
-    "NL"
-   ]
-  },
-  {
-   "code": "FN3.4",
-   "category": "FN",
-   "level": 3,
-   "order": 4,
    "name": "Build a fraction from unit fractions",
    "texasMain": [
     "3.3D"
    ],
    "texasAlso": [],
    "prereqs": [
-    "FN3.1",
-    "FN2.3"
+    "FR3.1",
+    "FR2.3"
    ],
    "tools": [
     "FB",
@@ -2472,20 +2439,63 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "What a fraction is"
   },
   {
-   "code": "FN3.5",
-   "category": "FN",
+   "code": "FR3.4",
+   "category": "FR",
+   "level": 3,
+   "order": 4,
+   "name": "Show fractions with objects and strip diagrams",
+   "texasMain": [
+    "3.3A"
+   ],
+   "texasAlso": [],
+   "prereqs": [
+    "FR3.1"
+   ],
+   "tools": [
+    "FB",
+    "FC",
+    "FS",
+    "FT",
+    "CR"
+   ],
+   "section": "What a fraction is"
+  },
+  {
+   "code": "FR3.5",
+   "category": "FR",
    "level": 3,
    "order": 5,
+   "name": "Fraction of a group",
+   "texasMain": [],
+   "texasAlso": [
+    "3.3A",
+    "3.3E"
+   ],
+   "prereqs": [
+    "FR3.1"
+   ],
+   "tools": [
+    "CTR",
+    "FB"
+   ],
+   "section": "Groups and number lines"
+  },
+  {
+   "code": "FR3.6",
+   "category": "FR",
+   "level": 3,
+   "order": 6,
    "name": "Share objects among people using fractions",
    "texasMain": [
     "3.3E"
    ],
    "texasAlso": [],
    "prereqs": [
-    "FN3.2",
+    "FR3.4",
     "MD2.3"
    ],
    "tools": [
@@ -2494,13 +2504,34 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Groups and number lines"
   },
   {
-   "code": "FN3.6",
-   "category": "FN",
+   "code": "FR3.7",
+   "category": "FR",
    "level": 3,
-   "order": 6,
+   "order": 7,
+   "name": "Fractions on a number line",
+   "texasMain": [
+    "3.3B",
+    "3.7A"
+   ],
+   "texasAlso": [],
+   "prereqs": [
+    "FR3.4",
+    "NS3.2"
+   ],
+   "tools": [
+    "NL"
+   ],
+   "section": "Groups and number lines"
+  },
+  {
+   "code": "FR3.8",
+   "category": "FR",
+   "level": 3,
+   "order": 8,
    "name": "Fractions need same-sized wholes",
    "texasMain": [],
    "texasAlso": [
@@ -2508,7 +2539,7 @@
     "3.3H"
    ],
    "prereqs": [
-    "FN3.4"
+    "FR3.3"
    ],
    "tools": [
     "FB",
@@ -2516,13 +2547,35 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "The same whole"
   },
   {
-   "code": "FN3.7",
-   "category": "FN",
+   "code": "FR3.9",
+   "category": "FR",
    "level": 3,
-   "order": 7,
+   "order": 9,
+   "name": "Same-sized whole, split a different way",
+   "texasMain": [
+    "3.6E"
+   ],
+   "texasAlso": [],
+   "prereqs": [
+    "FR3.8",
+    "SA3.5"
+   ],
+   "tools": [
+    "FS",
+    "PB",
+    "GB"
+   ],
+   "section": "The same whole"
+  },
+  {
+   "code": "FR3.10",
+   "category": "FR",
+   "level": 3,
+   "order": 10,
    "name": "Equivalent fractions with models and number lines",
    "texasMain": [
     "3.3F",
@@ -2530,8 +2583,8 @@
    ],
    "texasAlso": [],
    "prereqs": [
-    "FN3.6",
-    "FN3.3"
+    "FR3.8",
+    "FR3.7"
    ],
    "tools": [
     "FB",
@@ -2540,20 +2593,22 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "The same whole"
   },
   {
-   "code": "FN3.8",
-   "category": "FN",
+   "code": "FR3.11",
+   "category": "FR",
    "level": 3,
-   "order": 8,
-   "name": "Compare fractions with the same numerator or denominator",
+   "order": 11,
+   "name": "Compare fractions with the same denominator",
    "texasMain": [
     "3.3H"
    ],
    "texasAlso": [],
    "prereqs": [
-    "FN3.3"
+    "FR3.8",
+    "FR3.7"
    ],
    "tools": [
     "FB",
@@ -2561,40 +2616,68 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Compare"
   },
   {
-   "code": "FN3.9",
-   "category": "FN",
+   "code": "FR3.12",
+   "category": "FR",
    "level": 3,
-   "order": 9,
-   "name": "Equal areas as unit fractions of a whole",
+   "order": 12,
+   "name": "Compare fractions with the same numerator",
    "texasMain": [
-    "3.6E"
+    "3.3H"
    ],
    "texasAlso": [],
    "prereqs": [
-    "FN3.1",
-    "SA3.5"
+    "FR3.11",
+    "FR3.2"
    ],
    "tools": [
+    "FB",
+    "FC",
     "FS",
-    "PB",
-    "GB"
-   ]
+    "FT",
+    "CR"
+   ],
+   "section": "Compare"
   },
   {
-   "code": "FN4.1",
-   "category": "FN",
+   "code": "FR4.1",
+   "category": "FR",
    "level": 4,
    "order": 1,
-   "name": "Fractions past one whole: wholes and parts",
+   "name": "Mixed numbers: wholes and pieces",
+   "texasMain": [],
+   "texasAlso": [
+    "4.3A"
+   ],
+   "prereqs": [
+    "FR3.3",
+    "FR2.3"
+   ],
+   "tools": [
+    "FB",
+    "FC",
+    "FS",
+    "FT",
+    "CR"
+   ],
+   "section": "Mixed numbers"
+  },
+  {
+   "code": "FR4.2",
+   "category": "FR",
+   "level": 4,
+   "order": 2,
+   "name": "Change a fraction past one whole to a mixed number",
    "texasMain": [
     "4.3A"
    ],
    "texasAlso": [],
    "prereqs": [
-    "FN3.4"
+    "FR4.1",
+    "FR3.3"
    ],
    "tools": [
     "FB",
@@ -2602,20 +2685,43 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Mixed numbers"
   },
   {
-   "code": "FN4.2",
-   "category": "FN",
+   "code": "FR4.3",
+   "category": "FR",
    "level": 4,
-   "order": 2,
+   "order": 3,
+   "name": "Change a mixed number to a fraction",
+   "texasMain": [],
+   "texasAlso": [
+    "4.3A"
+   ],
+   "prereqs": [
+    "FR4.2"
+   ],
+   "tools": [
+    "FB",
+    "FC",
+    "FS",
+    "FT",
+    "CR"
+   ],
+   "section": "Mixed numbers"
+  },
+  {
+   "code": "FR4.4",
+   "category": "FR",
+   "level": 4,
+   "order": 4,
    "name": "Break apart a fraction in more than one way",
    "texasMain": [
     "4.3B"
    ],
    "texasAlso": [],
    "prereqs": [
-    "FN4.1"
+    "FR4.2"
    ],
    "tools": [
     "FB",
@@ -2623,20 +2729,21 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Same amount, different amount"
   },
   {
-   "code": "FN4.3",
-   "category": "FN",
+   "code": "FR4.5",
+   "category": "FR",
    "level": 4,
-   "order": 3,
+   "order": 5,
    "name": "Decide if two fractions are equivalent",
    "texasMain": [
     "4.3C"
    ],
    "texasAlso": [],
    "prereqs": [
-    "FN3.7"
+    "FR3.10"
    ],
    "tools": [
     "FB",
@@ -2644,21 +2751,23 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Same amount, different amount"
   },
   {
-   "code": "FN4.4",
-   "category": "FN",
+   "code": "FR4.6",
+   "category": "FR",
    "level": 4,
-   "order": 4,
+   "order": 6,
    "name": "Compare fractions with different numerators and denominators",
    "texasMain": [
     "4.3D"
    ],
    "texasAlso": [],
    "prereqs": [
-    "FN4.3",
-    "FN3.8"
+    "FR4.5",
+    "FR3.11",
+    "FR3.12"
    ],
    "tools": [
     "FB",
@@ -2666,20 +2775,21 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Same amount, different amount"
   },
   {
-   "code": "FO1.1",
-   "category": "FO",
-   "level": 1,
-   "order": 1,
+   "code": "FR4.7",
+   "category": "FR",
+   "level": 4,
+   "order": 7,
    "name": "Add fractions with same-sized pieces",
    "texasMain": [
     "4.3E"
    ],
    "texasAlso": [],
    "prereqs": [
-    "FN4.2"
+    "FR4.4"
    ],
    "tools": [
     "FB",
@@ -2687,13 +2797,14 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Add and subtract fractions"
   },
   {
-   "code": "FO1.2",
-   "category": "FO",
-   "level": 1,
-   "order": 2,
+   "code": "FR4.8",
+   "category": "FR",
+   "level": 4,
+   "order": 8,
    "name": "Add fractions past one whole",
    "texasMain": [
     "4.3E"
@@ -2702,8 +2813,8 @@
     "4.3A"
    ],
    "prereqs": [
-    "FO1.1",
-    "FN4.1"
+    "FR4.7",
+    "FR4.2"
    ],
    "tools": [
     "FB",
@@ -2711,20 +2822,21 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Add and subtract fractions"
   },
   {
-   "code": "FO1.3",
-   "category": "FO",
-   "level": 1,
-   "order": 3,
+   "code": "FR4.9",
+   "category": "FR",
+   "level": 4,
+   "order": 9,
    "name": "Subtract fractions with same-sized pieces",
    "texasMain": [
     "4.3E"
    ],
    "texasAlso": [],
    "prereqs": [
-    "FO1.1"
+    "FR4.7"
    ],
    "tools": [
     "FB",
@@ -2732,13 +2844,14 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Add and subtract fractions"
   },
   {
-   "code": "FO1.4",
-   "category": "FO",
-   "level": 1,
-   "order": 4,
+   "code": "FR4.10",
+   "category": "FR",
+   "level": 4,
+   "order": 10,
    "name": "Subtract a fraction from a whole by breaking the whole apart",
    "texasMain": [
     "4.3E"
@@ -2747,8 +2860,8 @@
     "4.3A"
    ],
    "prereqs": [
-    "FO1.3",
-    "FN4.1"
+    "FR4.9",
+    "FR4.2"
    ],
    "tools": [
     "FB",
@@ -2756,39 +2869,41 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Add and subtract fractions"
   },
   {
-   "code": "FO1.5",
-   "category": "FO",
-   "level": 1,
-   "order": 5,
+   "code": "FR4.11",
+   "category": "FR",
+   "level": 4,
+   "order": 11,
    "name": "Check fraction sums with benchmarks 0, 1/4, 1/2, 3/4, 1",
    "texasMain": [
     "4.3F"
    ],
    "texasAlso": [],
    "prereqs": [
-    "FO1.4",
-    "FN4.4"
+    "FR4.10",
+    "FR4.6"
    ],
    "tools": [
     "NL",
     "FB"
-   ]
+   ],
+   "section": "Add and subtract fractions"
   },
   {
-   "code": "FO1.6",
-   "category": "FO",
-   "level": 1,
-   "order": 6,
+   "code": "FR4.12",
+   "category": "FR",
+   "level": 4,
+   "order": 12,
    "name": "Add mixed numbers: wholes with wholes, pieces with pieces",
    "texasMain": [
     "4.3E"
    ],
    "texasAlso": [],
    "prereqs": [
-    "FO1.2"
+    "FR4.8"
    ],
    "tools": [
     "FB",
@@ -2796,13 +2911,14 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Add and subtract mixed numbers"
   },
   {
-   "code": "FO1.7",
-   "category": "FO",
-   "level": 1,
-   "order": 7,
+   "code": "FR4.13",
+   "category": "FR",
+   "level": 4,
+   "order": 13,
    "name": "Add mixed numbers when the pieces make another whole",
    "texasMain": [
     "4.3E"
@@ -2811,7 +2927,7 @@
     "4.3A"
    ],
    "prereqs": [
-    "FO1.6"
+    "FR4.12"
    ],
    "tools": [
     "FB",
@@ -2819,21 +2935,22 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Add and subtract mixed numbers"
   },
   {
-   "code": "FO1.8",
-   "category": "FO",
-   "level": 1,
-   "order": 8,
+   "code": "FR4.14",
+   "category": "FR",
+   "level": 4,
+   "order": 14,
    "name": "Subtract mixed numbers: wholes from wholes, pieces from pieces",
    "texasMain": [
     "4.3E"
    ],
    "texasAlso": [],
    "prereqs": [
-    "FO1.6",
-    "FO1.3"
+    "FR4.12",
+    "FR4.9"
    ],
    "tools": [
     "FB",
@@ -2841,13 +2958,14 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Add and subtract mixed numbers"
   },
   {
-   "code": "FO1.9",
-   "category": "FO",
-   "level": 1,
-   "order": 9,
+   "code": "FR4.15",
+   "category": "FR",
+   "level": 4,
+   "order": 15,
    "name": "Subtract mixed numbers by breaking a whole apart",
    "texasMain": [
     "4.3E"
@@ -2856,8 +2974,8 @@
     "4.3B"
    ],
    "prereqs": [
-    "FO1.8",
-    "FO1.4"
+    "FR4.14",
+    "FR4.10"
    ],
    "tools": [
     "FB",
@@ -2865,12 +2983,51 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Add and subtract mixed numbers"
   },
   {
-   "code": "FO2.1",
-   "category": "FO",
-   "level": 2,
+   "code": "FR4.16",
+   "category": "FR",
+   "level": 4,
+   "order": 16,
+   "name": "Add and subtract fractions without models: same-sized pieces",
+   "texasMain": [],
+   "texasAlso": [
+    "4.3E"
+   ],
+   "prereqs": [
+    "FR4.9",
+    "FR4.8"
+   ],
+   "tools": [
+    "FB"
+   ],
+   "section": "Without models"
+  },
+  {
+   "code": "FR4.17",
+   "category": "FR",
+   "level": 4,
+   "order": 17,
+   "name": "Add and subtract mixed numbers without models: same-sized pieces",
+   "texasMain": [],
+   "texasAlso": [
+    "4.3E"
+   ],
+   "prereqs": [
+    "FR4.16",
+    "FR4.15"
+   ],
+   "tools": [
+    "FB"
+   ],
+   "section": "Without models"
+  },
+  {
+   "code": "FR5.1",
+   "category": "FR",
+   "level": 5,
    "order": 1,
    "name": "Add fractions with different-sized pieces: cut one fraction",
    "texasMain": [
@@ -2878,8 +3035,8 @@
    ],
    "texasAlso": [],
    "prereqs": [
-    "FO1.1",
-    "FN4.3"
+    "FR4.7",
+    "FR4.5"
    ],
    "tools": [
     "FB",
@@ -2887,12 +3044,13 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Add and subtract fractions"
   },
   {
-   "code": "FO2.2",
-   "category": "FO",
-   "level": 2,
+   "code": "FR5.2",
+   "category": "FR",
+   "level": 5,
    "order": 2,
    "name": "Subtract fractions with different-sized pieces: cut one fraction",
    "texasMain": [
@@ -2900,8 +3058,8 @@
    ],
    "texasAlso": [],
    "prereqs": [
-    "FO2.1",
-    "FO1.3"
+    "FR5.1",
+    "FR4.9"
    ],
    "tools": [
     "FB",
@@ -2909,12 +3067,13 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Add and subtract fractions"
   },
   {
-   "code": "FO2.3",
-   "category": "FO",
-   "level": 2,
+   "code": "FR5.3",
+   "category": "FR",
+   "level": 5,
    "order": 3,
    "name": "Add fractions with different-sized pieces: cut both fractions",
    "texasMain": [
@@ -2922,8 +3081,8 @@
    ],
    "texasAlso": [],
    "prereqs": [
-    "FO2.1",
-    "FN4.4"
+    "FR5.1",
+    "FR4.6"
    ],
    "tools": [
     "FB",
@@ -2931,12 +3090,13 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Add and subtract fractions"
   },
   {
-   "code": "FO2.4",
-   "category": "FO",
-   "level": 2,
+   "code": "FR5.4",
+   "category": "FR",
+   "level": 5,
    "order": 4,
    "name": "Subtract fractions with different-sized pieces: cut both fractions",
    "texasMain": [
@@ -2944,8 +3104,8 @@
    ],
    "texasAlso": [],
    "prereqs": [
-    "FO2.3",
-    "FO2.2"
+    "FR5.3",
+    "FR5.2"
    ],
    "tools": [
     "FB",
@@ -2953,12 +3113,13 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Add and subtract fractions"
   },
   {
-   "code": "FO2.5",
-   "category": "FO",
-   "level": 2,
+   "code": "FR5.5",
+   "category": "FR",
+   "level": 5,
    "order": 5,
    "name": "Add fractions with different-sized pieces past one whole",
    "texasMain": [
@@ -2966,8 +3127,8 @@
    ],
    "texasAlso": [],
    "prereqs": [
-    "FO2.3",
-    "FO1.2"
+    "FR5.3",
+    "FR4.8"
    ],
    "tools": [
     "FB",
@@ -2975,12 +3136,13 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Add and subtract fractions"
   },
   {
-   "code": "FO2.6",
-   "category": "FO",
-   "level": 2,
+   "code": "FR5.6",
+   "category": "FR",
+   "level": 5,
    "order": 6,
    "name": "Add mixed numbers with different-sized pieces",
    "texasMain": [
@@ -2988,8 +3150,8 @@
    ],
    "texasAlso": [],
    "prereqs": [
-    "FO2.5",
-    "FO1.7"
+    "FR5.5",
+    "FR4.13"
    ],
    "tools": [
     "FB",
@@ -2997,12 +3159,13 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Add and subtract mixed numbers"
   },
   {
-   "code": "FO2.7",
-   "category": "FO",
-   "level": 2,
+   "code": "FR5.7",
+   "category": "FR",
+   "level": 5,
    "order": 7,
    "name": "Subtract mixed numbers with different-sized pieces",
    "texasMain": [
@@ -3010,8 +3173,8 @@
    ],
    "texasAlso": [],
    "prereqs": [
-    "FO2.4",
-    "FO1.9"
+    "FR5.4",
+    "FR4.15"
    ],
    "tools": [
     "FB",
@@ -3019,70 +3182,114 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Add and subtract mixed numbers"
   },
   {
-   "code": "FM1.1",
-   "category": "FM",
-   "level": 1,
-   "order": 1,
+   "code": "FR5.8",
+   "category": "FR",
+   "level": 5,
+   "order": 8,
+   "name": "Add and subtract fractions without models: different-sized pieces",
+   "texasMain": [],
+   "texasAlso": [
+    "5.3K",
+    "5.3H"
+   ],
+   "prereqs": [
+    "FR5.5",
+    "FR5.4"
+   ],
+   "tools": [
+    "FB"
+   ],
+   "section": "Without models"
+  },
+  {
+   "code": "FR5.9",
+   "category": "FR",
+   "level": 5,
+   "order": 9,
+   "name": "Add and subtract mixed numbers without models: different-sized pieces",
+   "texasMain": [],
+   "texasAlso": [
+    "5.3K",
+    "5.3H"
+   ],
+   "prereqs": [
+    "FR5.8",
+    "FR5.7"
+   ],
+   "tools": [
+    "FB"
+   ],
+   "section": "Without models"
+  },
+  {
+   "code": "FR5.10",
+   "category": "FR",
+   "level": 5,
+   "order": 10,
    "name": "Multiply a whole number by a unit fraction",
    "texasMain": [
     "5.3I"
    ],
    "texasAlso": [],
    "prereqs": [
-    "FN4.1",
+    "FR4.2",
     "MD2.2"
    ],
    "tools": [
     "FB",
     "NL",
     "AR"
-   ]
+   ],
+   "section": "Multiply and divide"
   },
   {
-   "code": "FM1.2",
-   "category": "FM",
-   "level": 1,
-   "order": 2,
+   "code": "FR5.11",
+   "category": "FR",
+   "level": 5,
+   "order": 11,
    "name": "Multiply a whole number by any fraction",
    "texasMain": [
     "5.3I"
    ],
    "texasAlso": [],
    "prereqs": [
-    "FM1.1"
+    "FR5.10"
    ],
    "tools": [
     "FB",
     "NL",
     "AR"
-   ]
+   ],
+   "section": "Multiply and divide"
   },
   {
-   "code": "FM1.3",
-   "category": "FM",
-   "level": 1,
-   "order": 3,
+   "code": "FR5.12",
+   "category": "FR",
+   "level": 5,
+   "order": 12,
    "name": "Find a fraction of a whole number",
    "texasMain": [
     "5.3I"
    ],
    "texasAlso": [],
    "prereqs": [
-    "FM1.2"
+    "FR5.11"
    ],
    "tools": [
     "AR",
     "CTR"
-   ]
+   ],
+   "section": "Multiply and divide"
   },
   {
-   "code": "FM1.4",
-   "category": "FM",
-   "level": 1,
-   "order": 4,
+   "code": "FR5.13",
+   "category": "FR",
+   "level": 5,
+   "order": 13,
    "name": "Divide a unit fraction by a whole number",
    "texasMain": [
     "5.3J",
@@ -3090,7 +3297,7 @@
    ],
    "texasAlso": [],
    "prereqs": [
-    "FM1.1",
+    "FR5.10",
     "MD2.4"
    ],
    "tools": [
@@ -3099,13 +3306,14 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Multiply and divide"
   },
   {
-   "code": "FM1.5",
-   "category": "FM",
-   "level": 1,
-   "order": 5,
+   "code": "FR5.14",
+   "category": "FR",
+   "level": 5,
+   "order": 14,
    "name": "Divide a whole number by a unit fraction",
    "texasMain": [
     "5.3J",
@@ -3113,7 +3321,7 @@
    ],
    "texasAlso": [],
    "prereqs": [
-    "FM1.4"
+    "FR5.13"
    ],
    "tools": [
     "FB",
@@ -3121,7 +3329,8 @@
     "FS",
     "FT",
     "CR"
-   ]
+   ],
+   "section": "Multiply and divide"
   },
   {
    "code": "FD1.1",
@@ -3134,7 +3343,7 @@
    ],
    "texasAlso": [],
    "prereqs": [
-    "FN4.3",
+    "FR4.5",
     "PV5.1"
    ],
    "tools": [
@@ -3173,7 +3382,7 @@
    ],
    "texasAlso": [],
    "prereqs": [
-    "FN3.3",
+    "FR3.7",
     "FD1.1"
    ],
    "tools": [
@@ -3869,7 +4078,7 @@
    "texasAlso": [],
    "prereqs": [
     "LA1.3",
-    "FN3.1"
+    "FR3.1"
    ],
    "tools": [
     "PRO"
@@ -4818,7 +5027,7 @@
    "texasAlso": [],
    "prereqs": [
     "DG4.1",
-    "FN3.3"
+    "FR3.7"
    ],
    "tools": [
     "GR"

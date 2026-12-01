@@ -411,3 +411,15 @@
 .ht-reward button { margin-top: 6px; }
 @media (max-width: 640px) { .ht-reward-pair { grid-template-columns: 1fr; } .ht-top-coins { order: 2; } }
 
+
+/* Sections inside a long camp (December 1, 2026): named stops on the way to the camp badge. */
+.ht-skills .ht-section { display: flex; align-items: baseline; gap: 8px; margin: 10px 2px 0; padding: 0 2px; }
+.ht-skills .ht-section:first-child { margin-top: 0; }
+.ht-skills .ht-section span { font-size: 11px; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; color: var(--ht-gold-ink); }
+.ht-skills .ht-section b { font-size: 14px; font-weight: 900; color: #291454; }
+.ht-skills .ht-section small { margin-left: auto; font-size: 12px; font-weight: 800; color: #685485; white-space: nowrap; }
+.ht-skills .ht-section.done small { color: #0f766e; }
+.ht-flag { font-size: 54px; line-height: 1; justify-self: center; }
+.ht-stops { display: flex; justify-content: center; gap: 8px; }
+.ht-stops i { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 900; font-size: 14px; color: #685485; background: #fff; border: 2px solid #e2d9f7; }
+.ht-stops i.done { color: #fff; background: #14b8a6; border-color: #0f9488; }
