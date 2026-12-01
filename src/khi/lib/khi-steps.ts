@@ -1357,17 +1357,28 @@ export function fitLabel(f: LessonFit, toolName: (code: string) => string): stri
   return 'Needs a new activity type'
 }
 /**
- * Sections inside a long level (Kennady, December 1, 2026: "17 lessons in level 4 seems really big … split levels that are really
+ * Stops inside a long level (Kennady, December 1, 2026: "17 lessons in level 4 seems really big … split levels that are really
  * intensive into section so students feel a sense of accomplishment"). A level is still one grade, and growth is still counted by level;
- * a section is a named run of two to five lessons with its own finish. Keyed by category and level; `from` is the order of the section's
- * first skill. The skill map file carries the same names on each skill (a test holds the two together). Only Fractions has sections so
- * far; any level with more than SECTION_OVER lessons is meant to get them.
+ * a stop (a section) is a named run of lessons with its own finish. Keyed by category and level; `from` is the order of the stop's first
+ * skill. The skill map file carries the same names on each skill (a test holds the two together).
+ * The rule (Kennady, December 1, 2026: "I want max 4 before a stop would occur. A level can go up to 5 without a stop. So a level with 6
+ * would have 1 stop broken into 3/3"): a level of up to NO_STOPS_UP_TO lessons has no stops; a longer level is split into stops of at
+ * most STOP_MAX lessons, as few as that allows, grouped by what the lessons teach.
  */
-export const SECTION_OVER = 6
+export const NO_STOPS_UP_TO = 5
+export const STOP_MAX = 4
+/** @deprecated kept for older imports: a level needs stops when it has more than NO_STOPS_UP_TO lessons. */
+export const SECTION_OVER = NO_STOPS_UP_TO
 export const LEVEL_SECTIONS: Record<string, { name: string; from: number }[]> = {
+  CC1: [{ name: 'Numbers to 10', from: 1 }, { name: 'Count to 20', from: 5 }, { name: 'Teen numbers and counting to 100', from: 8 }],
+  MD2: [{ name: 'Equal groups and sharing', from: 1 }, { name: 'Multiply, divide and solve', from: 4 }],
+  MD3: [{ name: 'Multiply', from: 1 }, { name: 'Divide', from: 4 }],
+  MD4: [{ name: 'Big numbers and decimal models', from: 1 }, { name: 'Multiply and divide decimals', from: 4 }],
   FR3: [{ name: 'What a fraction is', from: 1 }, { name: 'Groups and number lines', from: 5 }, { name: 'The same whole', from: 8 }, { name: 'Equivalent fractions', from: 10 }, { name: 'Compare', from: 13 }],
-  FR4: [{ name: 'Mixed numbers', from: 1 }, { name: 'Same amount, different amount', from: 4 }, { name: 'Add and subtract fractions', from: 7 }, { name: 'Add and subtract mixed numbers', from: 12 }, { name: 'Without models', from: 16 }],
-  FR5: [{ name: 'Add and subtract fractions', from: 1 }, { name: 'Add and subtract mixed numbers', from: 6 }, { name: 'Without models', from: 8 }, { name: 'Multiply a whole number and a fraction', from: 10 }, { name: 'Divide with unit fractions', from: 14 }, { name: 'Multiply and divide without models', from: 17 }],
+  FR4: [{ name: 'Mixed numbers', from: 1 }, { name: 'Same amount, different amount', from: 4 }, { name: 'Add fractions', from: 7 }, { name: 'Subtract fractions', from: 9 }, { name: 'Add and subtract mixed numbers', from: 12 }, { name: 'Without models', from: 16 }],
+  FR5: [{ name: 'Cut one fraction', from: 1 }, { name: 'Cut both fractions', from: 3 }, { name: 'Add and subtract mixed numbers', from: 6 }, { name: 'Without models', from: 8 }, { name: 'Multiply a whole number and a fraction', from: 10 }, { name: 'Divide with unit fractions', from: 14 }, { name: 'Multiply and divide without models', from: 17 }],
+  SA1: [{ name: 'Name shapes and solids', from: 1 }, { name: 'Describe, sort and make shapes', from: 4 }],
+  LA1: [{ name: 'Lines and angles', from: 1 }, { name: 'Measure angles', from: 5 }],
 }
 /** A level's skills in their sections, in order. A level without sections comes back as one unnamed section. */
 export function levelSections<T extends { order: number }>(category: string, level: number, skills: T[]): { name: string; skills: T[] }[] {

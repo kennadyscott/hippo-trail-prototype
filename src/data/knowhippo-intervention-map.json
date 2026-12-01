@@ -491,7 +491,8 @@
    "tools": [
     "NL",
     "CTR"
-   ]
+   ],
+   "section": "Numbers to 10"
   },
   {
    "code": "CC1.2",
@@ -510,7 +511,8 @@
     "CTR",
     "LC",
     "PIL"
-   ]
+   ],
+   "section": "Numbers to 10"
   },
   {
    "code": "CC1.3",
@@ -528,7 +530,8 @@
    "tools": [
     "TF",
     "CTR"
-   ]
+   ],
+   "section": "Numbers to 10"
   },
   {
    "code": "CC1.4",
@@ -546,7 +549,8 @@
    "tools": [
     "TF",
     "CTR"
-   ]
+   ],
+   "section": "Numbers to 10"
   },
   {
    "code": "CC1.5",
@@ -564,7 +568,8 @@
    "tools": [
     "NL",
     "HB"
-   ]
+   ],
+   "section": "Count to 20"
   },
   {
    "code": "CC1.6",
@@ -583,7 +588,8 @@
    "tools": [
     "TF",
     "HB"
-   ]
+   ],
+   "section": "Count to 20"
   },
   {
    "code": "CC1.7",
@@ -605,7 +611,8 @@
     "TF",
     "PIL",
     "STK"
-   ]
+   ],
+   "section": "Count to 20"
   },
   {
    "code": "CC1.8",
@@ -622,7 +629,8 @@
     "TF",
     "B10",
     "LC"
-   ]
+   ],
+   "section": "Teen numbers and counting to 100"
   },
   {
    "code": "CC1.9",
@@ -641,7 +649,8 @@
    "tools": [
     "TF",
     "PVT"
-   ]
+   ],
+   "section": "Teen numbers and counting to 100"
   },
   {
    "code": "CC1.10",
@@ -659,7 +668,8 @@
    "tools": [
     "HB",
     "NL"
-   ]
+   ],
+   "section": "Teen numbers and counting to 100"
   },
   {
    "code": "CC2.1",
@@ -1949,7 +1959,8 @@
    "tools": [
     "AR",
     "CTR"
-   ]
+   ],
+   "section": "Equal groups and sharing"
   },
   {
    "code": "MD2.2",
@@ -1967,7 +1978,8 @@
    "tools": [
     "AR",
     "CTR"
-   ]
+   ],
+   "section": "Equal groups and sharing"
   },
   {
    "code": "MD2.3",
@@ -1985,7 +1997,8 @@
    "tools": [
     "AR",
     "CTR"
-   ]
+   ],
+   "section": "Equal groups and sharing"
   },
   {
    "code": "MD2.4",
@@ -2004,7 +2017,8 @@
    "tools": [
     "AR",
     "CTR"
-   ]
+   ],
+   "section": "Multiply, divide and solve"
   },
   {
    "code": "MD2.5",
@@ -2024,7 +2038,8 @@
     "B10",
     "CUP",
     "PVT"
-   ]
+   ],
+   "section": "Multiply, divide and solve"
   },
   {
    "code": "MD2.6",
@@ -2043,7 +2058,8 @@
    ],
    "tools": [
     "SD"
-   ]
+   ],
+   "section": "Multiply, divide and solve"
   },
   {
    "code": "MD3.1",
@@ -2063,7 +2079,8 @@
     "B10",
     "CUP",
     "PVT"
-   ]
+   ],
+   "section": "Multiply"
   },
   {
    "code": "MD3.2",
@@ -2082,7 +2099,8 @@
    "tools": [
     "AR",
     "CTR"
-   ]
+   ],
+   "section": "Multiply"
   },
   {
    "code": "MD3.3",
@@ -2100,7 +2118,8 @@
    "tools": [
     "AR",
     "CTR"
-   ]
+   ],
+   "section": "Multiply"
   },
   {
    "code": "MD3.4",
@@ -2119,7 +2138,8 @@
    "tools": [
     "AR",
     "CTR"
-   ]
+   ],
+   "section": "Divide"
   },
   {
    "code": "MD3.5",
@@ -2138,7 +2158,8 @@
     "B10",
     "CUP",
     "PVT"
-   ]
+   ],
+   "section": "Divide"
   },
   {
    "code": "MD3.6",
@@ -2156,7 +2177,8 @@
    ],
    "tools": [
     "SD"
-   ]
+   ],
+   "section": "Divide"
   },
   {
    "code": "MD4.1",
@@ -2174,7 +2196,8 @@
    "tools": [
     "AR",
     "CTR"
-   ]
+   ],
+   "section": "Big numbers and decimal models"
   },
   {
    "code": "MD4.2",
@@ -2192,7 +2215,8 @@
    "tools": [
     "AR",
     "CTR"
-   ]
+   ],
+   "section": "Big numbers and decimal models"
   },
   {
    "code": "MD4.3",
@@ -2211,7 +2235,8 @@
    "tools": [
     "PVC",
     "US"
-   ]
+   ],
+   "section": "Big numbers and decimal models"
   },
   {
    "code": "MD4.4",
@@ -2229,7 +2254,8 @@
    "tools": [
     "AR",
     "CTR"
-   ]
+   ],
+   "section": "Multiply and divide decimals"
   },
   {
    "code": "MD4.5",
@@ -2248,7 +2274,8 @@
    "tools": [
     "PVC",
     "US"
-   ]
+   ],
+   "section": "Multiply and divide decimals"
   },
   {
    "code": "MD4.6",
@@ -2266,7 +2293,8 @@
    "tools": [
     "AR",
     "CTR"
-   ]
+   ],
+   "section": "Multiply and divide decimals"
   },
   {
    "code": "FR1.1",
@@ -2903,7 +2931,7 @@
     "FT",
     "CR"
    ],
-   "section": "Add and subtract fractions"
+   "section": "Add fractions"
   },
   {
    "code": "FR4.8",
@@ -2928,7 +2956,7 @@
     "FT",
     "CR"
    ],
-   "section": "Add and subtract fractions"
+   "section": "Add fractions"
   },
   {
    "code": "FR4.9",
@@ -2950,7 +2978,7 @@
     "FT",
     "CR"
    ],
-   "section": "Add and subtract fractions"
+   "section": "Subtract fractions"
   },
   {
    "code": "FR4.10",
@@ -2975,7 +3003,7 @@
     "FT",
     "CR"
    ],
-   "section": "Add and subtract fractions"
+   "section": "Subtract fractions"
   },
   {
    "code": "FR4.11",
@@ -2995,7 +3023,7 @@
     "NL",
     "FB"
    ],
-   "section": "Add and subtract fractions"
+   "section": "Subtract fractions"
   },
   {
    "code": "FR4.12",
@@ -3150,7 +3178,7 @@
     "FT",
     "CR"
    ],
-   "section": "Add and subtract fractions"
+   "section": "Cut one fraction"
   },
   {
    "code": "FR5.2",
@@ -3173,7 +3201,7 @@
     "FT",
     "CR"
    ],
-   "section": "Add and subtract fractions"
+   "section": "Cut one fraction"
   },
   {
    "code": "FR5.3",
@@ -3196,7 +3224,7 @@
     "FT",
     "CR"
    ],
-   "section": "Add and subtract fractions"
+   "section": "Cut both fractions"
   },
   {
    "code": "FR5.4",
@@ -3219,7 +3247,7 @@
     "FT",
     "CR"
    ],
-   "section": "Add and subtract fractions"
+   "section": "Cut both fractions"
   },
   {
    "code": "FR5.5",
@@ -3242,7 +3270,7 @@
     "FT",
     "CR"
    ],
-   "section": "Add and subtract fractions"
+   "section": "Cut both fractions"
   },
   {
    "code": "FR5.6",
@@ -3918,7 +3946,8 @@
    "tools": [
     "GB",
     "PB"
-   ]
+   ],
+   "section": "Name shapes and solids"
   },
   {
    "code": "SA1.2",
@@ -3933,7 +3962,8 @@
    "prereqs": [],
    "tools": [
     "SOL"
-   ]
+   ],
+   "section": "Name shapes and solids"
   },
   {
    "code": "SA1.3",
@@ -3951,7 +3981,8 @@
    ],
    "tools": [
     "SOL"
-   ]
+   ],
+   "section": "Name shapes and solids"
   },
   {
    "code": "SA1.4",
@@ -3969,7 +4000,8 @@
    "tools": [
     "GB",
     "PB"
-   ]
+   ],
+   "section": "Describe, sort and make shapes"
   },
   {
    "code": "SA1.5",
@@ -3987,7 +4019,8 @@
    "tools": [
     "GB",
     "PB"
-   ]
+   ],
+   "section": "Describe, sort and make shapes"
   },
   {
    "code": "SA1.6",
@@ -4005,7 +4038,8 @@
    "tools": [
     "GB",
     "PB"
-   ]
+   ],
+   "section": "Describe, sort and make shapes"
   },
   {
    "code": "SA2.1",
@@ -4260,7 +4294,8 @@
    "tools": [
     "GB",
     "PB"
-   ]
+   ],
+   "section": "Lines and angles"
   },
   {
    "code": "LA1.2",
@@ -4278,7 +4313,8 @@
    "tools": [
     "GB",
     "PB"
-   ]
+   ],
+   "section": "Lines and angles"
   },
   {
    "code": "LA1.3",
@@ -4295,7 +4331,8 @@
    ],
    "tools": [
     "PRO"
-   ]
+   ],
+   "section": "Lines and angles"
   },
   {
    "code": "LA1.4",
@@ -4314,7 +4351,8 @@
    "tools": [
     "GB",
     "PB"
-   ]
+   ],
+   "section": "Lines and angles"
   },
   {
    "code": "LA1.5",
@@ -4333,7 +4371,8 @@
    ],
    "tools": [
     "PRO"
-   ]
+   ],
+   "section": "Measure angles"
   },
   {
    "code": "LA1.6",
@@ -4350,7 +4389,8 @@
    ],
    "tools": [
     "PRO"
-   ]
+   ],
+   "section": "Measure angles"
   },
   {
    "code": "LA1.7",
@@ -4367,7 +4407,8 @@
    ],
    "tools": [
     "PRO"
-   ]
+   ],
+   "section": "Measure angles"
   },
   {
    "code": "LA1.8",
@@ -4385,7 +4426,8 @@
    ],
    "tools": [
     "PRO"
-   ]
+   ],
+   "section": "Measure angles"
   },
   {
    "code": "LA2.1",
