@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {Nunito} from 'next/font/google'
 import {Stacked,ToolView} from './khi-tools'
-import {isUnlike,renameBlanks,checkRename,isFraction,fractionScene,fractionPrompt,fractionCoach,fractionSides,fractionWin,checkFractionBuild,checkFraction,checkParts,checkMult,multParts,multAnswer,fracTyped,fracText,fracWords,partsOpen,sayFractions,type FracCheck,type FracTyped,voiceScore,numberRun,numberWords,decimalsOf,COUNT_BYS,PLACE_NAMES,BY_WORD,DEFAULT_HINTS,GROUP_WORDS,STEP_NAMES,applyMove,b10Of,blankScene,checkBuild,compareAnswer,fillHint,fillSeq,hearChoices,lookScene,matchScene,numberName,pileEach,pileScene,likeProblem,lookWord,problemPile,problemPrompt,sceneNumber,shownScene,startScene,type Item,type LessonSteps,type Problem,type Scene} from '@/lib/khi-steps'
+import {firstDifferent,compareChart,orderAnswer,signAnswer,isUnlike,renameBlanks,checkRename,isFraction,fractionScene,fractionPrompt,fractionCoach,fractionSides,fractionWin,checkFractionBuild,checkFraction,checkParts,checkMult,multParts,multAnswer,fracTyped,fracText,fracWords,partsOpen,sayFractions,type FracCheck,type FracTyped,voiceScore,numberRun,numberWords,decimalsOf,COUNT_BYS,PLACE_NAMES,BY_WORD,DEFAULT_HINTS,GROUP_WORDS,STEP_NAMES,applyMove,b10Of,blankScene,checkBuild,compareAnswer,fillHint,fillSeq,hearChoices,lookScene,matchScene,numberName,pileEach,pileScene,likeProblem,lookWord,problemPile,problemPrompt,sceneNumber,shownScene,startScene,type Item,type LessonSteps,type Problem,type Scene} from '@/lib/khi-steps'
 import styles from './khi.module.css'
 // The student site's own typeface, served with the CMS (no request goes to Google from the browser).
 const nunito=Nunito({subsets:['latin'],display:'swap'})
@@ -284,7 +284,7 @@ function FractionProblem({run,index,total,runs,steps,tool,guided,title,compact,o
  const showModel=!p.noModel||misses>0
  const kh=!!student?.narrate,{hold,pause,fast}=useKnowHowHold(kh)
  // Hugo explains the answer: the right side or sentence is marked, and the problem is over.
- const explain=()=>{const text=`Let me show you. ${fractionWin(p,tool).replace(/^Yes!\s*/,'')}`;setSolved(true);setHelpNode(null);if(p.kind==='why'&&p.answer!==undefined)setPicked(p.answer);else if(sides)setPicked(sides.answer);setMsg({ok:'soft',text});pause(khExplainMs(text));onDone(false)}
+ const explain=()=>{const text=`Let me show you. ${fractionWin(p,tool).replace(/^Yes!\s*/,'')}`;setSolved(true);setHelpNode(null);if(p.kind==='why'&&p.answer!==undefined)setPicked(p.answer);else if(sides)setPicked(sides.answer);setMsg({ok:'soft',text});pause(khExplainMs(text));onDone(false)}   // a build-both problem shows its own answer once it is solved
  const miss=(said:string)=>{const m=misses+1,guess=fast(),text=(guess?'Slow down and take your time. ':'')+(p.noModel&&misses===0?`${said} The bars are here now. Use them to check.`:said);setMisses(m);if(kh&&m>=KH_TRIES){explain();return}setMsg({ok:false,text});pause(khPauseMs(text,guess));const h=student?.help?.({misses:m,text,p,tool,scene:p.kind==='build'?scene:null});setHelpNode(h?.show??null);if(h?.stop){const stop=h.stop;setDetour(()=>stop)}}
  const nudge=(text:string)=>{setHelpNode(null);setMsg({ok:'soft',text})}
  const answer=(c:FracCheck,parts?:number[])=>{if(c.ok==='right')win(fractionWin(p,tool,parts));else if(c.ok==='nudge')nudge(c.note);else miss(hint(c.hint==='fracName'&&tool==='CTR'?'fracGroup':c.hint))}
@@ -320,7 +320,7 @@ function FractionProblem({run,index,total,runs,steps,tool,guided,title,compact,o
  // On the full card the two bars to compare are drawn at student size, a little over half as long, so the pieces can carry their labels.
  const side=(sc:Scene)=>!compact&&sc.tool==='FC'?<span style={{'--fc-d':'150px'} as React.CSSProperties}><ToolView scene={sc} size="lg"/></span>:compact||sc.tool!=='FB'?<ToolView scene={sc} size="sm"/>:<ToolView scene={{...sc,size:Math.round((sc.size??100)*.52)}} size="lg"/>
  if(detour)return <>{detour(()=>{setDetour(null);setHelpNode(null);setMsg(null)})}</>
- const coach=guided?fractionCoach(p,tool):null,nums=open?[0,0]:p.nums??[p.target]
+ const coach=guided?(p.kind==='compare'&&p.make?'Shade each fraction on its own bar. Then tap Check.':fractionCoach(p,tool)):null,nums=open?[0,0]:p.nums??[p.target]
  const bigTarget=!!student?.narrate&&p.kind==='build'&&fractionPrompt(p,tool).includes(fracText(p.target,den,!!p.mixed))
  return <KnowHowWork on={kh} hold={hold}>
   {!student?.narrate&&<h2 className={styles.kTitle}>{title}</h2>}
@@ -331,6 +331,7 @@ function FractionProblem({run,index,total,runs,steps,tool,guided,title,compact,o
   {p.kind==='why'?<>
     {scene&&<div className={styles.kVis}><ToolView scene={scene} size={size}/></div>}
     <div className={styles.kChoices} data-long="true">{(p.choices??[]).map((c,j)=><button key={j} type="button" className={styles.kChoice} data-state={picked===j?(j===p.answer?'right':'wrong'):undefined} disabled={solved} onClick={()=>choose(j)}><Rich t={c}/></button>)}</div></>
+   :p.kind==='compare'&&p.make?<CompareBuild p={p} tool={tool} size={size} guided={guided} solved={solved} onWin={win} onMiss={k=>miss(hint(k))} onNudge={nudge}/>
    :sides&&symbols?<>
      {scene&&<div className={styles.kMat}><ToolView scene={scene} onChange={p.pick&&!solved?s=>setScene(s):undefined} size={size} label="Cut the bars into same-sized pieces"/></div>}
      <div className={styles.kEq}><b><Rich t={sides.texts[0]}/></b>
@@ -365,6 +366,68 @@ function FractionProblem({run,index,total,runs,steps,tool,guided,title,compact,o
   <div className={styles.kRow}>{p.kind==='build'&&!solved?<><span/><button type="button" className={styles.kGo} onClick={check}>Check</button></>:<span/>}{solved&&<span className={styles.kRowGroup}>{sentence&&<button type="button" className={styles.kSoft} onClick={()=>speak(spokenCaption((msg?.text??'').replace(/^Yes!\s*/,'')))}>🔊 Hear it</button>}<button type="button" className={styles.kGo} onClick={onNext}>Next →</button></span>}</div>
  </KnowHowWork>
 }
+const SIGNS=['>','<','='] as const,SIGN_SAYS=['is greater than','is less than','is equal to'] as const
+/** The three symbol buttons between two amounts. */
+function SignRow({left,right,answer,picked,solved,onPick}:{left:React.ReactNode;right:React.ReactNode;answer:number;picked:number|null;solved:boolean;onPick:(k:number)=>void}){
+ return <div className={styles.kEq}><b>{left}</b><span className={styles.kSigns}>{SIGNS.map((sym,k)=><button key={sym} type="button" className={styles.kChoice} data-state={(solved&&k===answer)||picked===k?(k===answer?'right':'wrong'):undefined} disabled={solved} aria-label={SIGN_SAYS[k]} onClick={()=>onPick(k)}>{sym}</button>)}</span><b>{right}</b></div>
+}
+/**
+ * Build steps are for doing, not answering (Kennady, December 1, 2026, on a compare problem that only asked "Which is more?": "This isn't
+ * building to me. This is just answering assessment questions. I always want them DOING something in build it"). So a compare problem in a
+ * build step has the student work the tool first and place the symbol second.
+ *
+ * Fractions: the student shades each fraction on its own bar, checks them, then places the symbol between them.
+ */
+function CompareBuild({p,tool,size,guided,solved,onWin,onMiss,onNudge}:{p:Problem;tool:LessonSteps['together']['tool'];size:'sm'|'lg';guided:boolean;solved:boolean;onWin:(text:string)=>void;onMiss:(key:keyof LessonSteps['hints'])=>void;onNudge:(text:string)=>void}){
+ const den=p.den??4,a=p.target,b=p.other??a,on=tool==='FC'?'FC' as const:'FB' as const,answer=signAnswer(a,b)
+ const part=(n:number,kind:'build'|'read'):Problem=>({id:p.id,kind,target:n,den}),blank=(n:number)=>fractionScene(part(n,'build'),on,guided),made=(n:number)=>fractionScene(part(n,'read'),on,guided)
+ const [bars,setBars]=useState<[Scene|null,Scene|null]>(()=>[blank(a),blank(b)]),[phase,setPhase]=useState<'build'|'sign'>('build'),[picked,setPicked]=useState<number|null>(null)
+ const shown:[Scene|null,Scene|null]=solved?[made(a),made(b)]:bars,texts=[fracText(a,den),fracText(b,den)]
+ const check=()=>{
+  const ra=bars[0]?checkFractionBuild(bars[0],part(a,'build')):null,rb=bars[1]?checkFractionBuild(bars[1],part(b,'build')):null
+  if(ra?.right&&rb?.right){setPhase('sign');onNudge('You built both fractions. Now choose the symbol that goes between them.')}else onMiss((ra&&!ra.right?ra:rb)?.hint??'fracCount')
+ }
+ const pick=(k:number)=>{if(solved||phase!=='sign')return;setPicked(k);if(k===answer)onWin(`Yes! ${texts[0]} ${SIGN_SAYS[k]} ${texts[1]}. We write ${texts[0]} ${SIGNS[k]} ${texts[1]}.`);else onMiss('fracCompare')}
+ return <>
+  <div className={styles.kPair}>{shown.map((sc,k)=><div key={k} className={styles.kMat}><b className={styles.kPairName}><Rich t={texts[k]}/></b>{sc&&<ToolView scene={sc} size={size} onChange={solved||phase!=='build'?undefined:next=>setBars(x=>(k===0?[next,x[1]]:[x[0],next]))} label={`Shade ${texts[k]}`}/>}</div>)}</div>
+  {phase==='build'&&!solved&&<div className={styles.kRow}><span/><button type="button" className={styles.kGo} onClick={check}>Check</button></div>}
+  {(phase==='sign'||solved)&&<SignRow left={<Rich t={texts[0]}/>} right={<Rich t={texts[1]}/>} answer={answer} picked={picked} solved={solved} onPick={pick}/>}
+ </>
+}
+/** Whole numbers: the student taps the first place where the digits are different (or says every place is the same), then places the symbol. */
+function ComparePlace({p,size,solved,onWin,onMiss,onNudge,line}:{p:Problem;size:'sm'|'lg';solved:boolean;onWin:(text:string)=>void;onMiss:(key:keyof LessonSteps['hints'])=>void;onNudge:(text:string)=>void;line:(a:number,b:number)=>string}){
+ const a=p.target,b=p.other??a,want=firstDifferent(a,b),answer=signAnswer(a,b)
+ const [mark,setMark]=useState<number|undefined>(undefined),[phase,setPhase]=useState<'place'|'sign'>('place'),[picked,setPicked]=useState<number|null>(null)
+ const chart=compareChart([a,b],solved||phase==='sign'?(want>=0?want:undefined):mark),places=chart.tool==='PVC'?chart.digits.map((_,i)=>PLACE_NAMES[chart.top-i][1]):[]
+ const found=()=>{setPhase('sign');onNudge(want>=0?`Yes, the ${places[want]} are the first place that is different. Now choose the symbol.`:'Yes, every place is the same. Now choose the symbol.')}
+ const check=()=>{if(mark===undefined){onNudge('Tap a place on the chart first.');return}if(mark===want)found();else onMiss('placeCompare')}
+ const pick=(k:number)=>{if(solved||phase!=='sign')return;setPicked(k);if(k===answer)onWin(`Yes! ${line(a,b)}`);else onMiss('placeCompare')}
+ return <>
+  <div className={styles.kMat}><ToolView scene={chart} size={size} onChange={solved||phase!=='place'?undefined:sc=>setMark(sc.tool==='PVC'?sc.mark:undefined)} label="Tap the first place where the digits are different"/></div>
+  {phase==='place'&&!solved&&<div className={styles.kRow}><button type="button" className={styles.kSoft} onClick={()=>{if(want<0)found();else onMiss('placeCompare')}}>Every place is the same</button><button type="button" className={styles.kGo} onClick={check}>Check</button></div>}
+  {(phase==='sign'||solved)&&<SignRow left={fmt(a)} right={fmt(b)} answer={answer} picked={picked} solved={solved} onPick={pick}/>}
+ </>
+}
+/**
+ * Order three (Kennady, December 1, 2026, for "Order Whole Numbers up to 100,000"): the three numbers sit on one place value chart and the
+ * student taps them in order. The order is checked when the third is tapped; a wrong order clears the boxes. Solved without a win (Hugo
+ * explained it), the boxes show the right order.
+ */
+function OrderBody({p,tool,size,solved,onWin,onMiss}:{p:Problem;tool:LessonSteps['together']['tool'];size:'sm'|'lg';solved:boolean;onWin:(text:string)=>void;onMiss:(key:keyof LessonSteps['hints'])=>void}){
+ const nums=p.nums??[],want=orderAnswer(p),down=p.ask==='more',[placed,setPlaced]=useState<number[]>([]),shown=solved?want:placed,[mark,setMark]=useState<number|undefined>(undefined)
+ const tap=(n:number)=>{
+  if(solved||placed.includes(n))return
+  const next=[...placed,n]
+  if(next.length<nums.length){setPlaced(next);return}
+  if(next.every((x,i)=>x===want[i])){setPlaced(next);onWin(`Yes! ${down?'From greatest to least':'From least to greatest'}: ${want.map(fmt).join(', ')}.`)}else{setPlaced([]);onMiss('placeCompare')}
+ }
+ return <>
+  {tool==='PVC'&&<div className={styles.kMat}><ToolView scene={compareChart(nums,mark)} size={size} onChange={solved?undefined:sc=>setMark(sc.tool==='PVC'?sc.mark:undefined)} label="Tap a place to look at it"/></div>}
+  <div className={styles.kOrder} role="group" aria-label={down?'Greatest to least':'Least to greatest'}>{want.map((_,i)=><span key={i} className={styles.kOrderSlot} data-full={shown[i]!==undefined||undefined}>{shown[i]!==undefined?fmt(shown[i]):i===0?(down?'greatest':'least'):i===want.length-1?(down?'least':'greatest'):''}</span>)}</div>
+  <div className={styles.kChoices}>{nums.map(n=><button key={n} type="button" className={styles.kChoice} disabled={solved||placed.includes(n)} onClick={()=>tap(n)}>{fmt(n)}</button>)}</div>
+  {placed.length>0&&!solved&&<div className={styles.kRow}><button type="button" className={styles.kSoft} onClick={()=>setPlaced([])}>Start over</button><span/></div>}
+ </>
+}
 function Problem1({run,index,total,runs,steps,tool,guided,title,compact,onDone,onNext,student}:ProblemProps){
  const p=run.p,size=compact?'sm':'lg'
  const stick=(sc:Scene):Scene=>sc.tool==='B10'&&p.sticks?{...sc,sticks:true}:sc.tool==='PVC'&&p.disks?{...sc,disks:true}:sc   // the look a problem asks for: sticks and bundles, or place value disks
@@ -390,7 +453,9 @@ function Problem1({run,index,total,runs,steps,tool,guided,title,compact,onDone,o
  // Hugo explains the answer: it is shown on the tool, typed into the box or marked, and the problem is over.
  const explain=()=>{
   const a=p.target,b=p.other??a,place=tool==='B10'||tool==='PVC'||tool==='US'
-  const line=p.kind==='compare'?(a===b?`${fmt(a)} and ${fmt(b)} are the same.`:`${fmt(Math.max(a,b))} is more than ${fmt(Math.min(a,b))}.`)
+  const line=p.kind==='order'?`${p.ask==='more'?'From greatest to least':'From least to greatest'}: ${orderAnswer(p).map(fmt).join(', ')}.`
+   :p.kind==='compare'&&(p.sign||p.make)?signLine(a,b)
+   :p.kind==='compare'?(a===b?`${fmt(a)} and ${fmt(b)} are the same.`:`${fmt(Math.max(a,b))} is more than ${fmt(Math.min(a,b))}.`)
    :p.kind==='fact'?`${p.start} ${p.op==='-'?'−':'+'} ${p.other} = ${fmt(a)}.`
    :p.kind==='fill'?`The numbers are ${numberRun(fillSeq(p))}.`
    :p.kind==='count'?`The count ends at ${fmt(a)}.`
@@ -400,14 +465,16 @@ function Problem1({run,index,total,runs,steps,tool,guided,title,compact,onDone,o
    :`The answer is ${fmt(a)}.`
   const text=`Let me show you. ${line}`
   setSolved(true);setHelpNode(null)
-  if((p.kind==='build'||p.kind==='change')&&!p.set)setScene(stick(shownScene(tool,a)));else if(p.kind==='read'||p.kind==='fact')setTyped(fmt(a));else if(p.kind==='compare')setPicked(compareAnswer(p))
+  if((p.kind==='build'||p.kind==='change')&&!p.set)setScene(stick(shownScene(tool,a)));else if(p.kind==='read'||p.kind==='fact')setTyped(fmt(a));else if(p.kind==='compare'&&!p.make)setPicked(p.sign?signAnswer(a,b):compareAnswer(p))
   setMsg({ok:'soft',text});pause(khExplainMs(text));onDone(false)
  }
  const miss=(said:string)=>{const m=misses+1,guess=fast(),text=(guess?'Slow down and take your time. ':'')+said;setMisses(m);if(kh&&m>=KH_TRIES){explain();return}setMsg({ok:false,text});pause(khPauseMs(text,guess));const h=student?.help?.({misses:m,text,p,tool,scene:p.kind==='build'||p.kind==='change'?scene:null});setHelpNode(h?.show??null);if(h?.stop){const stop=h.stop;setDetour(()=>stop)}}
  const prompt=round===2&&p.set?`The ${lookWord(p.set.look)} moved around. How many now?`:p.set&&(p.kind==='read'||p.kind==='build')?problemPrompt(p):p.kind==='read'?(tool==='NL'?'What number is the marker on?':tool==='HB'?'Which number is hidden?':tool==='LC'?'How many cubes?':tool==='B10'?(p.sticks?'What number do the sticks show? Count the bundles of ten first.':p.target>99?'What number do the blocks show? Start with the biggest pieces.':'What number do the blocks show? Count the tens first.'):tool==='PVC'?(p.disks?'What number do the disks show? Count the disks in each place.':decimalsOf(p.target)>0?'What decimal does the chart show?':'What number does the chart show?'):tool==='US'?'What decimal is shaded?':tool==='UT'?'How many tiles?':'How many counters?')
   :p.kind==='build'?(guided?guidePrompt(tool,scene,p.target,!!p.sticks,!!p.disks):buildPrompt(tool,p.target,!!p.sticks,!!p.disks)):problemPrompt(p)
  const jump=COUNT_BYS.some(x=>x===p.other)?p.other!:1,jumpWord=({2:'two',5:'five',10:'ten',100:'one hundred',1000:'one thousand',10000:'ten thousand'} as Record<number,string>)[jump]??''
- const coach=p.kind==='count'&&guided?(jump>1?(p.target>(p.start??0)?`Tap the number that is ${jumpWord} more. Count by ${BY_WORD[jump]}.`:`Tap the number that is ${jumpWord} less. Count back by ${BY_WORD[jump]}.`):p.target>(p.start??0)?'Tap the number that comes next. One number at a time.':'Tap the number that comes just before. One number at a time.'):p.kind==='fact'&&guided?(p.op==='-'?`${p.start} are here. Take away ${p.other}. How many are left?`:`${p.start} are here. Add ${p.other} more. How many now?`):null
+ const coach0=p.kind==='count'&&guided?(jump>1?(p.target>(p.start??0)?`Tap the number that is ${jumpWord} more. Count by ${BY_WORD[jump]}.`:`Tap the number that is ${jumpWord} less. Count back by ${BY_WORD[jump]}.`):p.target>(p.start??0)?'Tap the number that comes next. One number at a time.':'Tap the number that comes just before. One number at a time.'):p.kind==='fact'&&guided?(p.op==='-'?`${p.start} are here. Take away ${p.other}. How many are left?`:`${p.start} are here. Add ${p.other} more. How many now?`):null
+ // Comparing and ordering big numbers: the guided step says where to start looking.
+ const coach=coach0??((p.kind==='order'||(p.kind==='compare'&&p.sign&&!p.make))&&guided?'Start at the left. Find the first place where the digits are different.':null)
  const check=()=>{
   if(solved)return
   if(p.kind==='read'||p.kind==='fact'){const a=typedNumber(typed)
@@ -434,6 +501,9 @@ function Problem1({run,index,total,runs,steps,tool,guided,title,compact,onDone,o
  const pick=(side:number)=>{if(solved)return;setPicked(side);const a=p.target,b=p.other??a
   if(side===compareAnswer(p))win(a===b?`Yes! ${a} and ${b} are the same.`:`Yes! ${Math.max(a,b)} is more than ${Math.min(a,b)}.`);else miss(hint('compareAgain',null))}
  const sets=tool==='TF'||tool==='CTR'||tool==='LC'
+ // Comparing with a symbol (Grade 3, numbers to 100,000): both numbers sit on one place value chart and the student picks >, < or =.
+ const signLine=(a:number,b:number)=>`${fmt(a)} is ${a>b?'greater than':a<b?'less than':'equal to'} ${fmt(b)}. We write ${fmt(a)} ${a>b?'>':a<b?'<':'='} ${fmt(b)}.`
+ const pickSign=(k:number)=>{if(solved)return;setPicked(k);const a=p.target,b=p.other??a;if(k===signAnswer(a,b))win(`Yes! ${signLine(a,b)}`);else miss(hint('placeCompare',null))}
  const bigTarget=!!student?.narrate&&p.kind==='build'&&prompt.includes(fmt(p.target))
  if(detour)return <>{detour(()=>{setDetour(null);setHelpNode(null);setMsg(null)})}</>
  return <KnowHowWork on={kh} hold={hold}>
@@ -445,6 +515,13 @@ function Problem1({run,index,total,runs,steps,tool,guided,title,compact,onDone,o
    :p.kind==='look'?<LookBody p={p} solved={solved} onWin={win} onMiss={k=>miss(hint(k,null))} guided={guided} size={size} onPeek={()=>setPeeked(true)}/>
    :p.kind==='match'?<MatchBody p={p} solved={solved} onWin={win} onMiss={k=>miss(hint(k,null))}/>
    :p.kind==='hear'?<HearBody p={p} solved={solved} onWin={win} onMiss={k=>miss(hint(k,null))} auto={!compact}/>
+   :p.kind==='order'?<OrderBody p={p} tool={tool} size={size} solved={solved} onWin={win} onMiss={k=>miss(hint(k,null))}/>
+   :p.kind==='compare'&&p.make?<ComparePlace p={p} size={size} solved={solved} onWin={win} onMiss={k=>miss(hint(k,null))} onNudge={text=>setMsg({ok:'soft',text})} line={signLine}/>
+   :p.kind==='compare'&&p.sign?<>
+    {tool==='PVC'&&<div className={styles.kMat}><ToolView scene={compareChart([p.target,p.other??p.target])} size={size}/></div>}
+    <div className={styles.kEq}><b>{fmt(p.target)}</b>
+     <span className={styles.kSigns}>{(['>','<','='] as const).map((sym,k)=><button key={sym} type="button" className={styles.kChoice} data-state={picked===k?(k===signAnswer(p.target,p.other??p.target)?'right':'wrong'):undefined} disabled={solved} aria-label={k===0?'is greater than':k===1?'is less than':'is equal to'} onClick={()=>pickSign(k)}>{sym}</button>)}</span>
+     <b>{fmt(p.other??p.target)}</b></div></>
    :p.kind==='compare'?<div className={styles.kCmp}>
     {[p.target,p.other??p.target].map((n,side)=><button key={side} type="button" className={styles.kCmpSide} data-state={picked===side?(side===compareAnswer(p)?'right':'wrong'):undefined} disabled={solved} onClick={()=>pick(side)} aria-label={sets&&!guided&&!solved?(side===0?'Left set':'Right set'):`${n}`}>
      {sets?<ToolView scene={shownScene(tool,n)} size="sm"/>:null}{(!sets||guided||solved)&&<b>{n}</b>}</button>)}

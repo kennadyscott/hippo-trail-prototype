@@ -714,6 +714,14 @@ const TOOLS: {code: ToolCode; name: string; about: string; start: Scene}[] = [
   {code: 'FB', name: 'Fraction wall', about: 'Every strip at once: find the ones that reach the same point', start: fbWall()},
   {code: 'FC', name: 'Fraction circles', about: 'Tap pieces to shade, compare and find equal amounts', start: fcScene(0, 4, {can: ['cut', 'color']})},
   {code: 'FS', name: 'Fraction squares', about: 'Split one whole in different ways', start: fsScene(0, 4, 'cols', {can: ['split']})},
+  // Graphic organizers (December 1, 2026).
+  {code: 'PPW', name: 'Part-part-whole', about: 'Two parts that make a whole', start: {tool: 'PPW', whole: 10, a: 6, look: 'bond', dots: true}},
+  {code: 'SD', name: 'Strip diagram', about: 'Draw a word problem: parts, a total, and the unknown', start: {tool: 'SD', look: 'parts', parts: [8, 5]}},
+  {code: 'AR', name: 'Arrays and area models', about: 'Rows and columns for multiplying', start: {tool: 'AR', rows: 3, cols: 4, look: 'dots'}},
+  {code: 'PVT', name: 'Place value table', about: 'Line numbers up place by place', start: {tool: 'PVT', top: 2, low: 0, rows: [[3, 4, 7], [3, 7, 4]]}},
+  {code: 'IO', name: 'Input-output table', about: 'A rule turns each input into an output', start: blankScene('IO', 3)},
+  {code: 'GR', name: 'Graph builder', about: 'Bar graphs, picture graphs and dot plots', start: {tool: 'GR', kind: 'bar', cats: ['Dog', 'Cat', 'Fish', 'Bird'], vals: [5, 3, 2, 4], each: 1}},
+  {code: 'CG', name: 'Coordinate grid', about: 'Plot points where two lines cross', start: blankScene('CG', 0)},
 ]
 const SOON = ['Geoboard', 'Clocks', 'Coins']
 function Tools({onBack}: {onBack: () => void}) {

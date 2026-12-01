@@ -421,3 +421,131 @@ g.nlLabelMark line { stroke: var(--kt-purple); }
 /* The area model on a fraction square: shaded once is light, shaded twice is the answer. */
 .fsPart[data-on] { fill: #99f6e4; }
 .fsPart[data-twice] { fill: #0d9488; }
+
+/* Comparing and ordering on the place value chart: the numbers stacked place for place, and the one place being looked at. */
+.pvcStack { display: grid; justify-items: center; align-self: stretch; }
+.pvcStack .pvcDigit { display: block; width: 100%; min-height: 1.2em; text-align: center; padding: 4px 0; }
+.pvcStack .pvcDigit + .pvcDigit { border-top: 2px solid #d9d2ee; }
+.pvcCol[data-mark] .pvcBody { background: #fff4c2; box-shadow: inset 0 0 0 4px #f5a524; }
+.pvcCol[data-dim] .pvcDigit { opacity: .4; }
+.pvcRead { margin: 8px 0 0; text-align: center; font-size: 15px; font-weight: 800; color: #5b4a86; font-variant-numeric: tabular-nums; }
+.sm .pvcStack .pvcDigit { padding: 1px 0; } .sm .pvcStack .pvcDigit + .pvcDigit { border-top-width: 1px; } .sm .pvcCol[data-mark] .pvcBody { box-shadow: inset 0 0 0 1px #f5a524; } .sm .pvcRead { display: none; }
+.pvcCol[data-tap] { cursor: pointer; } .pvcCol[data-tap]:hover .pvcBody { background: #fffbe6; } .pvcCol[data-tap]:focus-visible { outline: 3px solid #6b47c9; outline-offset: -3px; }
+.pvcStack .pvcDigit[data-aside] { opacity: .22; } .pvcCol[data-mark] .pvcDigit[data-aside] { opacity: .22; }
+
+/* ---- Graphic organizers (December 1, 2026): src/components/khi-organizers.tsx ---- */
+.orgRow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.orgIn { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; color: var(--kt-ink); }
+.orgIn input { width: 84px; padding: 8px 10px; border: 2px solid #c4b5fd; border-radius: 12px; font: inherit; font-weight: 900; text-align: center; }
+/* Graph builder */
+.gr { display: grid; gap: 14px; justify-items: start; max-width: 100%; }
+.grBars { display: flex; align-items: stretch; gap: 14px; padding: 6px 10px 0 0; }
+.grAxis { display: flex; flex-direction: column; justify-content: space-between; height: 232px; margin-top: -6px; font-size: 13px; font-weight: 800; color: var(--kt-ink); text-align: right; min-width: 26px; }
+.grCol { display: grid; gap: 6px; justify-items: center; }
+.grArea { position: relative; width: 62px; height: 220px; border-left: 3px solid var(--kt-ink); border-bottom: 3px solid var(--kt-ink); background: repeating-linear-gradient(to top, transparent 0, transparent calc(10% - 1px), #d6ccf5 calc(10% - 1px), #d6ccf5 10%); display: flex; align-items: flex-end; justify-content: center; }
+.grCol + .grCol .grArea { border-left-color: transparent; }
+.grBar { width: 70%; border: 2px solid var(--kt-ink); border-bottom: 0; border-radius: 6px 6px 0 0; background: #5eead4; }
+.grBar[data-c='1'], .grPic[data-c='1'] { background: #fcd34d; } .grBar[data-c='2'], .grPic[data-c='2'] { background: #c4b5fd; } .grBar[data-c='3'], .grPic[data-c='3'] { background: #f9a8d4; } .grBar[data-c='4'], .grPic[data-c='4'] { background: #93c5fd; } .grBar[data-c='5'], .grPic[data-c='5'] { background: #fdba74; }
+.grLabel { font-size: 14px; font-weight: 900; color: var(--kt-ink); text-align: center; }
+.grPics { display: grid; gap: 8px; }
+.grPicRow { display: grid; grid-template-columns: 84px auto; align-items: center; gap: 10px; padding-bottom: 8px; border-bottom: 2px solid #e5daf8; }
+.grPicRow .grLabel { text-align: left; }
+.grPicCells { display: flex; flex-wrap: wrap; gap: 5px; min-height: 30px; }
+.grPic { display: inline-block; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--kt-ink); background: #5eead4; }
+.grPic[data-half] { width: 14px; border-radius: 14px 0 0 14px; border-right: 0; }
+.grKey { margin: 4px 0 0; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 900; color: var(--kt-ink); }
+.grDots { display: flex; align-items: flex-end; gap: 0; border-bottom: 3px solid var(--kt-ink); padding: 0 6px; }
+.grDotCol { display: grid; justify-items: center; gap: 4px; width: 54px; }
+.grDotStack { display: flex; flex-direction: column-reverse; align-items: center; gap: 3px; min-height: 150px; justify-content: flex-start; }
+.grDot { width: 18px; height: 18px; border-radius: 50%; background: var(--kt-purple); }
+.grDotCol .grLabel { transform: translateY(26px); margin-top: -22px; }
+.grDots { margin-bottom: 26px; }
+.sm .grArea { width: 22px; height: 70px; border-width: 1.5px; } .sm .grAxis { height: 74px; font-size: 6px; min-width: 10px; margin-top: -2px; } .sm .grBars { gap: 4px; } .sm .grLabel { font-size: 7px; } .sm .grBar { border-width: 1px; }
+.sm .grPic { width: 10px; height: 10px; border-width: 1px; } .sm .grPic[data-half] { width: 5px; } .sm .grPicRow { grid-template-columns: 30px auto; gap: 4px; padding-bottom: 2px; border-bottom-width: 1px; } .sm .grPicCells { gap: 2px; min-height: 10px; } .sm .grKey { font-size: 7px; gap: 3px; }
+.sm .grDotCol { width: 18px; } .sm .grDot { width: 7px; height: 7px; } .sm .grDotStack { min-height: 50px; gap: 1px; } .sm .grDots { border-bottom-width: 1.5px; margin-bottom: 10px; } .sm .grDotCol .grLabel { transform: translateY(10px); margin-top: -8px; }
+/* Arrays and area models */
+.ar { display: grid; gap: 14px; justify-items: start; max-width: 100%; overflow-x: auto; }
+.arFrame { --ar: 30px; display: grid; grid-template-columns: auto auto; gap: 6px 8px; align-items: center; }
+.arFrame[data-fit='m'] { --ar: 20px; } .arFrame[data-fit='s'] { --ar: 14px; }
+.arTop { display: grid; }
+.arTop span { text-align: center; font-size: 18px; font-weight: 900; color: var(--kt-ink); border-bottom: 3px solid var(--kt-ink); padding-bottom: 2px; margin: 0 2px; }
+.arTop span[data-part='2'] { border-bottom-color: #b45309; color: #92400e; }
+.arSide { font-size: 18px; font-weight: 900; color: var(--kt-ink); border-right: 3px solid var(--kt-ink); padding-right: 8px; align-self: stretch; display: grid; place-items: center; }
+.arGrid { display: grid; }
+.arGrid[data-look='dots'] { gap: 0; }
+.tool .arCell { display: block; margin: 0; padding: 0; border: 0; background: transparent; position: relative; min-width: 0; min-height: 0; border-radius: 0; box-shadow: none; }
+.arGrid[data-look='dots'] .arCell::after { content: ''; position: absolute; inset: 14%; border-radius: 50%; background: #5eead4; border: 2px solid var(--kt-ink); }
+.tool .arGrid[data-look='area'] .arCell { background: #99f6e4; border: 1px solid var(--kt-ink); }
+.tool .arGrid[data-look='area'] .arCell[data-part='2'] { background: #fcd34d; }
+.tool .arGrid[data-look='area'] button.arCell { cursor: pointer; } .tool .arGrid[data-look='area'] button.arCell:hover { filter: brightness(.93); }
+.arGrid[data-look='area'] { border: 2px solid var(--kt-ink); }
+.sm .arFrame { --ar: 10px; gap: 2px 3px; } .sm .arFrame[data-fit='m'] { --ar: 7px; } .sm .arFrame[data-fit='s'] { --ar: 4.5px; }
+.sm .arTop span, .sm .arSide { font-size: 8px; border-width: 1.5px; padding: 0 2px 0 0; } .sm .arTop span { padding: 0; margin: 0 1px; }
+.sm .arGrid[data-look='dots'] .arCell::after { border-width: 1px; } .sm .arGrid[data-look='area'] { border-width: 1px; } .sm.tool .arGrid[data-look='area'] .arCell, .sm .arGrid[data-look='area'] .arCell { border-width: .5px; }
+/* Place value table: the same colored place names as the place value chart, with a row for each number. */
+.pvt { display: grid; border: 3px solid #111; background: #fff; box-shadow: 0 3px 8px rgb(0 0 0 / .18); max-width: 100%; overflow-x: auto; }
+.pvtCorner, .pvtRow { display: grid; place-items: center; min-width: 44px; padding: 0 8px; font-size: 18px; font-weight: 900; color: #111; background: #f5f3ff; border-right: 3px solid #111; }
+.pvtRow { border-top: 3px solid #111; }
+.pvtHead { display: grid; place-items: center; width: 104px; min-height: 58px; padding: 6px; box-sizing: border-box; font-size: 15px; font-weight: 900; line-height: 1.15; text-align: center; color: #111; }
+.pvtHead + .pvtHead { border-left: 3px solid #111; }
+.tool .pvtCell { display: grid; place-items: center; min-height: 62px; margin: 0; padding: 0; border: 0; border-top: 3px solid #111; border-left: 3px solid #111; border-radius: 0; background: #fff; box-shadow: none; font: inherit; font-size: 40px; font-weight: 900; color: var(--kt-ink); font-variant-numeric: tabular-nums; }
+.pvt .pvtRow + .pvtCell { border-left: 0; }
+.tool button.pvtCell { cursor: pointer; } .tool button.pvtCell:hover { background: #f5f3ff; }
+.pvtHead[data-point], .tool .pvtCell[data-point] { border-left-style: double; border-left-width: 7px; }
+.sm .pvt { border-width: 1px; box-shadow: none; } .sm .pvtHead { width: 30px; min-height: 16px; font-size: 5px; padding: 1px; } .sm .pvtHead + .pvtHead, .sm .tool .pvtCell { border-left-width: 1px; }
+.sm .pvtCorner, .sm .pvtRow { min-width: 12px; padding: 0 2px; font-size: 7px; border-right-width: 1px; } .sm .pvtRow { border-top-width: 1px; }
+.sm.tool .pvtCell, .sm .pvtCell { min-height: 18px; font-size: 12px; border-top-width: 1px; border-left-width: 1px; }
+/* Strip diagrams */
+.sd { display: block; width: 520px; max-width: 100%; height: auto; }
+.sm .sd { width: 170px; }
+.sdPart { fill: #99f6e4; stroke: var(--kt-ink); stroke-width: 2.5; }
+.sdPart[data-c='1'] { fill: #fcd34d; } .sdPart[data-c='2'] { fill: #c4b5fd; } .sdPart[data-c='3'] { fill: #f9a8d4; } .sdPart[data-c='4'] { fill: #93c5fd; }
+.sdGap { fill: #fff; stroke: #6d28d9; stroke-width: 2.5; stroke-dasharray: 7 5; }
+.sdText { font-size: 22px; font-weight: 900; fill: var(--kt-ink); }
+.sdNote { font-size: 17px; font-weight: 800; fill: #5b4f86; }
+.sdBracket path { fill: none; stroke: var(--kt-ink); stroke-width: 2.5; }
+.sdBracket text { font-size: 19px; font-weight: 900; fill: var(--kt-ink); }
+/* Part-part-whole charts */
+.ppw { display: grid; justify-items: center; width: 360px; max-width: 100%; }
+.ppwTop { display: flex; justify-content: center; width: 100%; }
+.ppwParts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; width: 100%; }
+.ppw[data-look='mat'] { border: 3px solid var(--kt-ink); border-radius: 14px; overflow: hidden; background: #fff; }
+.ppw[data-look='mat'] .ppwParts { gap: 0; }
+.ppwLines { width: 100%; height: 40px; }
+.ppwLines line { stroke: var(--kt-ink); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.ppwBox { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 104px; padding: 8px 10px; box-sizing: border-box; background: #fff; }
+.ppwBox[data-look='bond'] { width: 130px; min-height: 130px; border: 3px solid var(--kt-ink); border-radius: 50%; justify-self: center; background: #ecfeff; }
+.ppwBox[data-look='bond'][data-k='whole'] { background: #f5f3ff; }
+.ppwBox[data-look='mat'] { width: 100%; }
+.ppwBox[data-look='mat'][data-k='b'] { border-left: 3px solid var(--kt-ink); background: #fffbeb; }
+.ppwBox[data-look='mat'][data-k='a'] { background: #ecfeff; }
+.ppwBox[data-look='mat'][data-k='whole'] { border-top: 3px solid var(--kt-ink); background: #f5f3ff; }
+.ppwBox small { font-size: 12px; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; color: #5b4f86; }
+.ppwBox b { font-size: 38px; font-weight: 900; line-height: 1; color: var(--kt-ink); }
+.ppwDots { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; max-width: 106px; }
+.ppwDots i { width: 13px; height: 13px; border-radius: 50%; background: #14b8a6; border: 1.5px solid var(--kt-ink); }
+.ppwDots i[data-k='b'] { background: #f59e0b; }
+/* While a part is the unknown, the whole's counters are one color: two colors would count the missing part for the student. */
+.ppwDots i[data-k='whole'] { background: #a78bfa; }
+.sm .ppw { width: 130px; } .sm .ppwBox { min-height: 38px; padding: 2px; } .sm .ppwBox[data-look='bond'] { width: 46px; min-height: 46px; border-width: 1.5px; } .sm .ppwBox b { font-size: 14px; } .sm .ppwBox small { font-size: 5px; }
+.sm .ppwLines { height: 14px; } .sm .ppwParts { gap: 0 10px; } .sm .ppwDots { gap: 1px; max-width: 40px; } .sm .ppwDots i { width: 4px; height: 4px; border-width: .5px; } .sm .ppw[data-look='mat'] { border-width: 1.5px; border-radius: 6px; }
+/* Coordinate grids */
+.cg { display: block; width: 380px; max-width: 100%; height: auto; }
+.sm .cg { width: 130px; }
+.cgLine { stroke: #c4b5fd; stroke-width: 1; } .cgAxis { stroke: var(--kt-ink); stroke-width: 2.6; }
+.cgNum { font-size: 11px; font-weight: 800; fill: var(--kt-ink); } .cgName { font-size: 13px; font-weight: 900; font-style: italic; fill: var(--kt-ink); }
+.cgSpot { fill: transparent; cursor: pointer; } .cgSpot:hover { fill: rgb(139 92 246 / .22); }
+.cgPoint circle { fill: #f59e0b; stroke: var(--kt-ink); stroke-width: 2; pointer-events: none; } .cgPoint text { font-size: 13px; font-weight: 900; fill: var(--kt-ink); pointer-events: none; }
+.cgAt { fill: none; stroke: transparent; stroke-width: 3; pointer-events: none; } .cg:focus-visible { outline: 3px solid #6d28d9; outline-offset: 4px; border-radius: 8px; } .cg:focus-visible .cgAt { stroke: #6d28d9; }
+.cgJoin { fill: none; stroke: #6d28d9; stroke-width: 2.5; pointer-events: none; }
+/* Input-output tables */
+.ioRule { margin: 0; font-size: 18px; font-weight: 800; color: var(--kt-ink); }
+.ioRule b { font-weight: 900; color: #6d28d9; }
+.io { display: grid; border: 3px solid var(--kt-ink); border-radius: 12px; overflow: hidden; background: #fff; min-width: 260px; }
+.ioHead, .ioRow { display: grid; grid-template-columns: 1fr 1fr; }
+.ioHead span { padding: 8px 12px; font-size: 16px; font-weight: 900; text-align: center; color: #fff; background: var(--kt-ink); }
+.ioRow span { display: grid; place-items: center; min-height: 52px; padding: 4px 10px; font-size: 24px; font-weight: 900; color: var(--kt-ink); border-top: 2px solid #c4b5fd; }
+.ioRow span + span, .ioHead span + span { border-left: 2px solid #c4b5fd; }
+.ioBox { width: 96px; padding: 6px 8px; border: 2px solid #c4b5fd; border-radius: 10px; font: inherit; font-size: 22px; font-weight: 900; text-align: center; color: var(--kt-ink); }
+.ioBlank { display: block; width: 60px; height: 30px; border: 2px dashed #a78bfa; border-radius: 8px; }
+.sm .io { min-width: 90px; border-width: 1.5px; border-radius: 5px; } .sm .ioHead span { padding: 2px; font-size: 6px; } .sm .ioRow span { min-height: 16px; font-size: 9px; padding: 1px; border-top-width: 1px; } .sm .ioRule { font-size: 7px; } .sm .ioBlank { width: 20px; height: 9px; border-width: 1px; border-radius: 3px; }

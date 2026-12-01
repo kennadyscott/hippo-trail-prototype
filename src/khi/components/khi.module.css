@@ -509,3 +509,16 @@
 /* Hear it: a question read aloud, for students still learning to read. */
 .kHear { margin: 8px 0 0; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; color: #685485; }
 .kHear .kSoft { padding: 7px 14px; font-size: 14px; box-shadow: 0 3px #e5daf8; }
+
+/* Order three: the boxes the numbers go into, in order. */
+.kOrder { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.kOrderSlot { display: grid; place-items: center; min-width: 150px; min-height: 58px; padding: 6px 14px; border: 3px dashed #c9b6f2; border-radius: 16px; background: #fbf9ff; font-size: 14px; font-weight: 800; color: #8a7bb0; }
+.kOrderSlot[data-full] { border-style: solid; border-color: #6b47c9; background: #fff; font-size: 26px; font-weight: 900; color: #291454; font-variant-numeric: tabular-nums; }
+.kCompact .kOrderSlot { min-width: 70px; min-height: 30px; font-size: 10px; border-width: 2px; } .kCompact .kOrderSlot[data-full] { font-size: 14px; }
+
+/* Build both, then compare: one mat for each fraction, side by side. */
+.kPair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.kPair > div { display: grid; gap: 10px; justify-items: center; align-content: start; }
+.kPairName { font-size: 26px; font-weight: 900; color: #291454; line-height: 1; }
+.kCompact .kPairName { font-size: 14px; }
+@media (max-width: 760px) { .kPair { grid-template-columns: 1fr; } }

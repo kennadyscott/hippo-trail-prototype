@@ -8,6 +8,8 @@
 import {useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent} from 'react'
 import {type FBRow, type FSWay, fcMove, fcPieces, fsCrossCuts, unevenCuts, FS_WAYS, FS_WAY_NAMES, fsMove, fsParts, fsWays, PLACE_NAMES, PVC_MAX, B10_MAX, UT_MAX, FB_DENS, FB_MAX, GROUP_WORDS, fbMove, pieceName, rowCut, rowPieces, nlBuilt, nlParts, nlSecond, nlString, nlTypedParts, pileEach, pileSpot, type PileLook, type Scene} from '@/lib/khi-steps'
 import styles from './khi-tools.module.css'
+import {OrganizerView, ORGANIZER_NAMES, describeOrganizer} from './khi-organizers'
+import {isOrganizer} from '@/lib/khi-organizers'
 
 type Size = 'sm' | 'lg'
 type Of<T extends Scene['tool']> = Extract<Scene, {tool: T}>
@@ -15,7 +17,7 @@ type Props<T extends Scene['tool']> = {scene: Of<T>; onChange?: (s: Scene) => vo
 
 /** validateScene's limits: counters and cubes up to 30, marked squares up to 60. */
 const MAX_COUNT = 30, MAX_MARKED = 60
-const TOOL_NAMES: Record<Scene['tool'], string> = {CTR: 'Counters', LC: 'Linking cubes', TF: 'Ten frames', NL: 'Number line', HB: 'Hundreds board', B10: 'Base-ten blocks', UT: 'Unit tiles', PVC: 'Place value chart', US: 'Decimal grids', FB: 'Fraction bars', FS: 'Fraction squares', FC: 'Fraction circles'}
+const TOOL_NAMES: Record<Scene['tool'], string> = {CTR: 'Counters', LC: 'Linking cubes', TF: 'Ten frames', NL: 'Number line', HB: 'Hundreds board', B10: 'Base-ten blocks', UT: 'Unit tiles', PVC: 'Place value chart', US: 'Decimal grids', FB: 'Fraction bars', FS: 'Fraction squares', FC: 'Fraction circles', ...ORGANIZER_NAMES}
 const cx = (...c: Array<string | false | undefined>) => c.filter(Boolean).join(' ')
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
@@ -24,6 +26,7 @@ const tens = (n: number) => Array.from({length: Math.ceil(n / 10)}, (_, t) => Ar
 
 /** Words for the tool: `full` names a picture for screen readers; the short form is what the live region announces while building. */
 function describe(scene: Scene, full: boolean): string {
+  if (isOrganizer(scene)) return describeOrganizer(scene, full)
   switch (scene.tool) {
     case 'CTR': {
       // A collection being counted never says how many there are: that is the answer. With the tally on, it says how many are counted so far.
@@ -97,6 +100,7 @@ export function ToolView({scene, onChange, size = 'lg', label}: {scene: Scene; o
       case 'FB': return <FractionBars scene={scene} onChange={onChange} />
       case 'FS': return <FractionSquares scene={scene} onChange={onChange} />
       case 'FC': return <FractionCircles scene={scene} onChange={onChange} />
+      case 'GR': case 'AR': case 'PVT': case 'SD': case 'PPW': case 'CG': case 'IO': return <OrganizerView scene={scene} onChange={onChange} />
     }
   })()
   const className = cx(styles.tool, size === 'sm' ? styles.sm : styles.lg)
@@ -286,6 +290,12 @@ function PlaceValueChart({scene, onChange}: Props<'PVC'>) {
   const set = (list: number[]) => onChange?.({...scene, digits: list})
   const step = (i: number, d: number) => set(digits.map((x, k) => (k === i ? clamp(x + d, 0, max) : x)))
   const places = digits.map((_, i) => scene.top - i)
+  // Comparing and ordering (December 1, 2026): more numbers sit under the first, place for place, and one place can be looked at.
+  // A number's empty places on the left are left blank, the way the number is written. Such a chart is a picture: nothing is stepped.
+  const stack = scene.rows?.length ? [digits, ...scene.rows] : null, blank = (row: number[], i: number) => i < row.length - 1 && row.slice(0, i + 1).every(d => d === 0)
+  const numberOf = (row: number[]) => Number(row.join('')).toLocaleString('en-US')
+  // On a comparing chart the student taps a place to look at it; tapping it again looks at none.
+  const look = (i: number) => { const {mark: was, ...rest} = scene; onChange?.(was === i ? rest : {...rest, mark: i}) }
   // The first trade a student can make, from the right: ten of a place for one of the next; and the first trade back, from the left.
   const up = disks ? [...digits.keys()].reverse().find(i => i > 0 && digits[i] >= 10 && digits[i - 1] < max) : undefined
   const down = disks ? [...digits.keys()].find(i => i < digits.length - 1 && digits[i] > 0 && digits[i + 1] + 10 <= max) : undefined
@@ -293,13 +303,16 @@ function PlaceValueChart({scene, onChange}: Props<'PVC'>) {
     <>
       <div className={cx(styles.tray, styles.pvc)} data-disks={disks} data-wide={places.length > 6}>
         {places.map((p, i) => (
-          <div key={p} className={styles.pvcCol} data-place={((p % 3) + 3) % 3} data-point={p === -1 && i > 0 ? true : undefined}>
+          <div key={p} className={styles.pvcCol} data-place={((p % 3) + 3) % 3} data-point={p === -1 && i > 0 ? true : undefined} data-mark={scene.mark === i || undefined} data-dim={scene.mark !== undefined && scene.mark !== i || undefined}
+            {...(stack && onChange ? {role: 'button', tabIndex: 0, 'aria-label': `Look at the ${PLACE_NAMES[p][1]}`, 'aria-pressed': scene.mark === i, 'data-tap': true, onClick: () => look(i), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); look(i) } }} : {})}>
             <span className={styles.pvcHead} style={{background: PLACE_COLORS[p]}}>{placeTitle(p)}</span>
             <div className={styles.pvcBody}>
               {disks
                 ? <div className={styles.pvcDisks} role="img" aria-label={`${digits[i]} in the ${PLACE_NAMES[p][1]}`}>{Array.from({length: digits[i]}, (_, k) => <span key={k} className={styles.pvcDisk}>{diskFace(p)}</span>)}</div>
-                : <span className={styles.pvcDigit} aria-label={`${digits[i]} in the ${PLACE_NAMES[p][1]}`}>{digits[i]}</span>}
-              {onChange && (
+                : stack
+                  ? <div className={styles.pvcStack} role="img" aria-label={`${PLACE_NAMES[p][1]}: ${stack.map(r => (blank(r, i) ? 'none' : r[i])).join(', ')}`}>{stack.map((r, k) => <span key={k} className={styles.pvcDigit} data-blank={blank(r, i) || undefined} data-aside={scene.aside?.includes(k) || undefined}>{blank(r, i) ? '' : r[i]}</span>)}</div>
+                  : <span className={styles.pvcDigit} aria-label={`${digits[i]} in the ${PLACE_NAMES[p][1]}`}>{digits[i]}</span>}
+              {onChange && !stack && (
                 <div className={styles.pvcBtns}>
                   <button type="button" className={cx(styles.btn, styles.soft)} aria-label={`One less in the ${PLACE_NAMES[p][1]}`} disabled={digits[i] === 0} onClick={() => step(i, -1)}>−</button>
                   <button type="button" className={styles.btn} aria-label={`One more in the ${PLACE_NAMES[p][1]}`} disabled={digits[i] >= max} onClick={() => step(i, 1)}>+</button>
@@ -309,7 +322,8 @@ function PlaceValueChart({scene, onChange}: Props<'PVC'>) {
           </div>
         ))}
       </div>
-      {onChange && (
+      {stack && <p className={styles.pvcRead}>{stack.map(numberOf).join('   ·   ')}</p>}
+      {onChange && !stack && (
         <div className={styles.controls}>
           {up !== undefined && <button type="button" className={styles.btn} onClick={() => set(digits.map((x, k) => (k === up ? x - 10 : k === up - 1 ? x + 1 : x)))}>Trade 10 {PLACE_NAMES[places[up]][1]} for 1 {PLACE_NAMES[places[up - 1]][0]}</button>}
           {down !== undefined && <button type="button" className={cx(styles.btn, styles.soft)} onClick={() => set(digits.map((x, k) => (k === down ? x - 1 : k === down + 1 ? x + 10 : x)))}>Trade 1 {PLACE_NAMES[places[down]][0]} for 10 {PLACE_NAMES[places[down + 1]][1]}</button>}

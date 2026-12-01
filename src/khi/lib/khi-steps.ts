@@ -6,11 +6,15 @@
  * validation, and the rules the tools use to check answers and pick hints.
  */
 
+import { type OrganizerScene, ORGANIZER_MOVES, isOrganizer, organizerBlank, organizerMove, organizerNumber, organizerShown, validateOrganizer } from './khi-organizers.ts'
+
 /** The product's name. It was "Hippo Trail" until November 30, 2026, when Kennady renamed it Hippo Basecamp. Every label reads from here. */
 export const TRAIL_NAME = 'Hippo Basecamp'
 
 /** Tools with a working editor and preview. Others in the toolkit show an outline until they are built. */
-export const BUILT_TOOLS = ['CTR', 'LC', 'TF', 'NL', 'HB', 'B10', 'UT', 'PVC', 'US', 'FB', 'FS', 'FC'] as const
+export const BUILT_TOOLS = ['CTR', 'LC', 'TF', 'NL', 'HB', 'B10', 'UT', 'PVC', 'US', 'FB', 'FS', 'FC',
+  // The graphic organizers (Kennady, December 1, 2026: "Finish building all the graphic organizers"): src/lib/khi-organizers.ts.
+  'GR', 'AR', 'PVT', 'SD', 'PPW', 'CG', 'IO'] as const
 export type ToolCode = typeof BUILT_TOOLS[number]
 export const isBuiltTool = (code: string): code is ToolCode => (BUILT_TOOLS as readonly string[]).includes(code)
 
@@ -33,12 +37,16 @@ export type Scene =
   | { tool: 'NL'; min: number; max: number; step: number; at: number | null; orient: 'h' | 'v' } & NLMore
   | { tool: 'HB'; max: 100 | 120; marked: number[]; hidden: number[]; tint?: Record<string, 2 | 3> }
   | { tool: 'B10'; hundreds: number; tens: number; ones: number; thousands?: number; sticks?: boolean; cups?: boolean; places?: 3 | 4 }
-  | { tool: 'PVC'; top: number; low: number; digits: number[]; disks?: boolean }
+  // rows: more numbers under the first, digit for digit in the same places, for comparing and ordering (December 1, 2026). mark: the one
+  // place being looked at, counted from the left (0 = the first column). aside: numbers already put in their place while ordering, by
+  // row (0 = the first number), drawn faded so the ones still being compared stand out. A chart with rows is a picture: its digits are not stepped.
+  | { tool: 'PVC'; top: number; low: number; digits: number[]; disks?: boolean; rows?: number[][]; mark?: number; aside?: number[] }
   | { tool: 'US'; wholes: number; parts: 10 | 100; shaded: number[] }
   | { tool: 'UT'; cols: number; rows: number; tiles: number[]; tint?: Record<string, 2 | 3 | 4>; cover?: [number, number] }
   | { tool: 'FB'; den: number; wholes: number; fill: number[]; out?: number; joined?: number; outW?: number; size?: number; ref?: FBRef; can?: FBCan[]; rows?: FBRow[]; base?: number; bare?: boolean; cover?: boolean; wall?: FBWallRow[]; plain?: boolean }
   | { tool: 'FS'; den: number; way: FSWay; fill: number[]; ref?: FSRef; dots?: number; can?: FSCan[]; cross?: { den: number; n: number }; uneven?: boolean }
   | { tool: 'FC'; den: number; wholes: number; fill: number[]; ref?: FCRef; can?: FCCan[]; uneven?: boolean; plain?: boolean }
+  | OrganizerScene
 /**
  * Fraction bars (tool FB; plan agreed with Kennady, November 30, 2026). Each bar is one whole, cut into `den` equal pieces (den 1 is a bar
  * that is not cut yet). `fill` lists the pieces on the bars from the left, each in the first or second color (1 or 2), so two addends or
@@ -244,7 +252,7 @@ export type Move = { id: string; act: MoveAct; value: number; caption: string }
  * compare: `target` is on the left and `other` on the right; the student picks which is more or less, or that they are the same.
  * fact: `start` `op` `other` = `target`; the student types the answer and can model it on the tool.
  */
-export type ProblemKind = 'build' | 'read' | 'change' | 'compare' | 'fact' | 'count' | 'fill' | 'look' | 'match' | 'hear' | 'parts' | 'why' | 'mult'
+export type ProblemKind = 'build' | 'read' | 'change' | 'compare' | 'fact' | 'count' | 'fill' | 'look' | 'match' | 'hear' | 'parts' | 'why' | 'mult' | 'order'
 /** set: on a Build it or Read it problem with counters, the student counts a collection (a pile and a cup, a line, or touching each one). */
 export type ProblemSet = { way: PileWay; look: PileLook; layout: PileLayout; again?: boolean }
 /**
@@ -297,7 +305,7 @@ export type LookShown = 'dice' | 'scatter' | 'frame' | 'domino'
  *   on that fraction (a double number line).
  */
 export type Problem = { id: string; kind: ProblemKind; target: number; start?: number; other?: number; op?: '+' | '-' | 'x' | '/'; ask?: 'more' | 'less'; set?: ProblemSet; gaps?: number[]; nums?: number[]; shown?: LookShown; parts?: [number, number]; sticks?: boolean; words?: boolean; disks?: boolean
-  den?: number; den2?: number; mixed?: boolean; pick?: boolean; sizes?: [number, number]; way?: number[]; stem?: string; choices?: [string, string, string]; answer?: 0 | 1 | 2; pic?: Scene; rename?: boolean; sign?: boolean; shape?: FSWay; improper?: boolean; noModel?: boolean; double?: boolean; wall?: boolean; unit?: boolean; count?: boolean }
+  den?: number; den2?: number; mixed?: boolean; pick?: boolean; sizes?: [number, number]; way?: number[]; stem?: string; choices?: [string, string, string]; answer?: 0 | 1 | 2; pic?: Scene; rename?: boolean; sign?: boolean; make?: boolean; shape?: FSWay; improper?: boolean; noModel?: boolean; double?: boolean; wall?: boolean; unit?: boolean; count?: boolean }
 /** What a collection's objects are called, one and many. */
 export const lookWord = (look: PileLook | undefined, n = 2) => GROUP_WORDS[look ?? 'counter']?.unit ?? `${look ?? 'counter'}${n === 1 ? '' : 's'}`
 // Voices that sound like a machine or a joke (old Apple voices, eSpeak, compact voices). Never chosen while another English voice exists.
@@ -395,7 +403,7 @@ export const matchScene = (n: number, i: number, set?: ProblemSet): Scene => (se
 export const problemPile = (p: Pick<Problem, 'kind' | 'target' | 'set'>, tally: boolean): PileScene => { const { again: _again, ...set } = p.set ?? { way: 'cup' as const, look: 'counter' as const, layout: 'scatter' as const }, each = pileEach(set.look); void _again; return pileScene(p.kind === 'build' ? Math.min(30, p.target + 4) : p.target / each, { ...set, tally }) }
 /** The number a picture shows: for a collection that is the whole pile. */
 export const shownNumber = (s: Scene): number | null => (s.tool === 'CTR' && s.pile ? s.pile * pileEach(s.look) : sceneNumber(s))
-export const PROBLEM_KINDS: Array<[ProblemKind, string, string]> = [['build', 'Build it', 'show a number on the tool'], ['read', 'Read it', 'type the number the tool shows'], ['change', 'Change it', 'start at one number and make another (one more, one less, make 10)'], ['compare', 'Compare two', 'pick which is more or less, or the same'], ['fact', 'Fact', 'type the answer to an add or subtract fact'], ['count', 'Count along', 'count forward or back from one number to another, by ones, twos, fives or tens'],
+export const PROBLEM_KINDS: Array<[ProblemKind, string, string]> = [['build', 'Build it', 'show a number on the tool'], ['read', 'Read it', 'type the number the tool shows'], ['change', 'Change it', 'start at one number and make another (one more, one less, make 10)'], ['compare', 'Compare two', 'pick which is more or less, or the same (or pick >, < or =)'], ['order', 'Order three', 'tap three numbers from least to greatest, or greatest to least'], ['fact', 'Fact', 'type the answer to an add or subtract fact'], ['count', 'Count along', 'count forward or back from one number to another, by ones, twos, fives or tens'],
   ['fill', 'Fill the blanks', 'type the missing numbers in a counting sequence, forward or back'], ['look', 'Quick look', 'see a group for a moment and say how many, without counting'],
   ['match', 'Match', 'match each number card to its picture'], ['hear', 'Hear it, tap it', 'listen to a number and tap it'],
   ['parts', 'Break apart', 'type the missing parts of a fraction (3/4 = 1/4 + 1/4 + __)'], ['why', 'Say why', 'finish a sentence that explains the math, or answer a question, by tapping one of three choices'],
@@ -420,13 +428,13 @@ export const DEFAULT_RULES: PracticeRules = { addPerMiss: 2, finishStreak: 2, mi
 export const DEFAULT_PASS_MARK = 80
 
 /** The mistakes the tools can spot, and the words students read for each. {n} = the number, {have} = what they made. */
-export const HINT_KEYS = ['recount', 'offByOne', 'fillFirstFrame', 'countJumps', 'rowsAreTens', 'nextDoor', 'compareAgain', 'factModel', 'changeAgain', 'countSkip', 'fillAgain', 'lookAgain', 'matchAgain', 'hearAgain', 'stillSame', 'skipBy', 'partsAgain', 'tensOnes', 'placeAgain', 'readPlaces',
+export const HINT_KEYS = ['recount', 'offByOne', 'fillFirstFrame', 'countJumps', 'rowsAreTens', 'nextDoor', 'compareAgain', 'placeCompare', 'fracCompare', 'factModel', 'changeAgain', 'countSkip', 'fillAgain', 'lookAgain', 'matchAgain', 'hearAgain', 'stillSame', 'skipBy', 'partsAgain', 'tensOnes', 'placeAgain', 'readPlaces',
   'fracCut', 'fracCount', 'fracName', 'fracSame', 'fracKeep', 'fracModel', 'fracParts', 'mixedParts', 'whyAgain', 'fracUnlike', 'fracTops', 'fracRename', 'fracShape', 'fracGroup', 'mixedCut', 'multGroups', 'multUnit', 'ofGroup', 'multArea', 'divHowMany', 'divShare'] as const
 export type HintKey = typeof HINT_KEYS[number]
 export const HINT_LABELS: Record<HintKey, string> = {
   recount: 'Counted wrong', offByOne: 'Off by one', fillFirstFrame: 'Started the second ten frame too soon',
   countJumps: 'Number line: wrong spot', rowsAreTens: 'Hundreds board: wrong row', nextDoor: 'Hundreds board: one square off',
-  compareAgain: 'Compare: picked the wrong one', factModel: 'Fact: wrong answer', changeAgain: 'Change it: wrong number', countSkip: 'Count along: skipped a number or went the wrong way',
+  compareAgain: 'Compare: picked the wrong one', placeCompare: 'Compare or order big numbers: wrong', fracCompare: 'Compare fractions you built: wrong symbol', factModel: 'Fact: wrong answer', changeAgain: 'Change it: wrong number', countSkip: 'Count along: skipped a number or went the wrong way',
   fillAgain: 'Fill the blanks: wrong number', lookAgain: 'Quick look: wrong number', matchAgain: 'Match: wrong pair', hearAgain: 'Hear it, tap it: wrong number', stillSame: 'Rearranged set: said a different number',
   skipBy: 'Skip counting: wrong jump', partsAgain: 'Quick look: wrong parts', tensOnes: 'Base-ten blocks: tens and ones mixed up', placeAgain: 'Place value: a digit in the wrong place', readPlaces: 'Chart, blocks or grids: read the wrong number',
   fracCut: 'Fraction bars: cut into the wrong number of pieces', fracCount: 'Fraction bars: wrong number of pieces', fracName: 'Fraction: named it wrong', fracSame: 'Equivalent fractions: not the same amount',
@@ -444,6 +452,8 @@ export const DEFAULT_HINTS: Record<HintKey, string> = {
   rowsAreTens: 'Each row is 10 more. Find the row for {n} first.',
   nextDoor: 'So close! {n} is right next door.',
   compareAgain: 'Look again. Count each one. Which has more? Which has less?',
+  placeCompare: 'Start at the left. Find the first place where the digits are different. That place tells you which number is greater.',
+  fracCompare: 'Look at your two bars. The pieces are the same size, so the bar with more shaded pieces is the greater fraction.',
   factModel: 'Show it with the tool, then count how many you have.',
   changeAgain: 'Go back to {n}. Then do just what the question says.',   // {n} is the starting number here, so the hint never gives the answer away
   countSkip: 'Say every number, one at a time. You are on {have}.',
@@ -482,7 +492,7 @@ export const DEFAULT_HINTS: Record<HintKey, string> = {
 export const STEP_NAMES = ['Warm-up', 'Show Me', 'Build it together', 'Build it yourself', 'Show what you know'] as const
 
 export const sceneNumber = (s: Scene): number | null =>
-  s.tool === 'CTR' || s.tool === 'LC' ? s.count : s.tool === 'TF' ? s.cells.length : s.tool === 'NL' ? (s.at === null ? null : s.at / (s.den ?? 1)) : s.tool === 'B10' ? (s.thousands ?? 0) * 1000 + s.hundreds * 100 + s.tens * 10 + s.ones : s.tool === 'UT' ? s.tiles.length : s.tool === 'PVC' ? pvcValue(s) : s.tool === 'US' ? Number((s.shaded.length / s.parts).toFixed(2)) : s.tool === 'FB' ? fbPieces(s) / s.den : s.tool === 'FS' ? s.fill.length / s.den : s.tool === 'FC' ? fcPieces(s) / s.den : s.marked.length === 1 ? s.marked[0] : null
+  isOrganizer(s) ? organizerNumber(s) : s.tool === 'CTR' || s.tool === 'LC' ? s.count : s.tool === 'TF' ? s.cells.length : s.tool === 'NL' ? (s.at === null ? null : s.at / (s.den ?? 1)) : s.tool === 'B10' ? (s.thousands ?? 0) * 1000 + s.hundreds * 100 + s.tens * 10 + s.ones : s.tool === 'UT' ? s.tiles.length : s.tool === 'PVC' ? pvcValue(s) : s.tool === 'US' ? Number((s.shaded.length / s.parts).toFixed(2)) : s.tool === 'FB' ? fbPieces(s) / s.den : s.tool === 'FS' ? s.fill.length / s.den : s.tool === 'FC' ? fcPieces(s) / s.den : s.marked.length === 1 ? s.marked[0] : null
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : Math.abs(a))
 /**
  * How the amount num/den is written on a number line: a whole number, a fraction (3/4, or the mixed number 1 1/4), or a decimal.
@@ -532,6 +542,7 @@ export function blankScene(tool: ToolCode, target: number): Scene {
     case 'FB': return fbScene(0, 4, { wholes: Math.ceil(target / 4) })   // with no fraction named, a bar of fourths: `target` counts fourths
     case 'FS': return fsScene(0, 4)
     case 'FC': return fcScene(0, 4, { wholes: Math.ceil(target / 4) })
+    case 'GR': case 'AR': case 'PVT': case 'SD': case 'PPW': case 'CG': case 'IO': return organizerBlank(tool, target)
   }
 }
 /** The most squares a tile grid has across and down. */
@@ -569,6 +580,7 @@ export function shownScene(tool: ToolCode, n: number): Scene {
     case 'FB': return fbScene(Math.min(16, Math.max(0, Math.round(n))), 4)
     case 'FS': return fsScene(Math.max(0, Math.round(n)), 4)
     case 'FC': return fcScene(Math.max(0, Math.round(n)), 4)
+    case 'GR': case 'AR': case 'PVT': case 'SD': case 'PPW': case 'CG': case 'IO': return organizerShown(tool, n)
   }
 }
 /** Number line window: 0-10, 0-20, then the decade or hundred around the number. */
@@ -605,9 +617,24 @@ export function startScene(tool: ToolCode, start: number, target: number): Scene
     case 'FB': return fbScene(Math.min(16, Math.max(0, Math.round(start))), 4, { wholes: Math.ceil(top / 4) })
     case 'FS': return fsScene(Math.max(0, Math.round(start)), 4)
     case 'FC': return fcScene(Math.max(0, Math.round(start)), 4, { wholes: Math.ceil(top / 4) })
+    case 'GR': case 'AR': case 'PVT': case 'SD': case 'PPW': case 'CG': case 'IO': return organizerShown(tool, start)
   }
 }
 /** Which side a compare problem's right answer is: 0 left, 1 right, 2 the same. */
+/** Comparing and ordering whole numbers on a place value chart (Grade 3: to 100,000; Kennady, December 1, 2026). */
+export const COMPARE_MAX = 999_999_999
+/** The numbers of an Order three problem in the order asked for: least to greatest unless it asks for greatest to least. */
+export const orderAnswer = (p: Pick<Problem, 'nums' | 'ask'>): number[] => [...(p.nums ?? [])].sort((a, b) => (p.ask === 'more' ? b - a : a - b))
+/** Which symbol goes between two numbers: 0 is >, 1 is <, 2 is =. */
+export const signAnswer = (a: number, b: number): 0 | 1 | 2 => (a > b ? 0 : a < b ? 1 : 2)
+/** Two or three whole numbers on one place value chart, one under the other, so each place lines up. `mark` looks at one column (0 = the first on the left). */
+export function compareChart(nums: number[], mark?: number): Scene {
+  const list = nums.slice(0, 3).map(n => Math.max(0, Math.round(n))), top = Math.min(PVC_MAX.top, Math.max(1, ...list.map(n => String(n).length - 1)))
+  const row = (n: number) => String(n).padStart(top + 1, '0').slice(-(top + 1)).split('').map(Number), [first, ...rest] = list
+  return { tool: 'PVC', top, low: 0, digits: row(first ?? 0), ...(rest.length ? { rows: rest.map(row) } : {}), ...(mark !== undefined && mark >= 0 && mark <= top ? { mark } : {}) }
+}
+/** The first place, from the left, where two numbers' digits differ on a shared chart (0 = the first column); -1 when the numbers are the same. */
+export function firstDifferent(a: number, b: number): number { const c = compareChart([a, b]) as PVCScene, r = c.rows![0]; return c.digits.findIndex((d, i) => d !== r[i]) }
 export function compareAnswer(p: Pick<Problem, 'target' | 'other' | 'ask'>): 0 | 1 | 2 {
   const a = p.target, b = p.other ?? p.target
   return a === b ? 2 : (p.ask === 'less' ? a < b : a > b) ? 0 : 1
@@ -623,7 +650,9 @@ export function problemPrompt(p: Problem): string {
     const what = lookWord(p.set.look), how = p.set.way === 'cup' ? `Move each one into the cup as you count.` : p.set.way === 'line' ? 'Line them up as you count.' : p.set.way === 'frames' ? 'Put each one on the ten frames as you count.' : p.set.way === 'bundle' ? 'Move each one over as you count. Ten make a bundle.' : 'Touch each one once as you count.'
     return p.kind === 'read' ? `How many ${what}? ${how}` : p.set.way === 'cup' ? `Count out ${p.target} ${lookWord(p.set.look, p.target)}. Put them in the cup.` : p.set.way === 'line' ? `Count out ${p.target} ${lookWord(p.set.look, p.target)}. Line them up.` : p.set.way === 'frames' ? `Count out ${p.target} ${lookWord(p.set.look, p.target)}. Put them on the ten frames.` : p.set.way === 'bundle' ? `Count out ${p.target} ${lookWord(p.set.look, p.target)}. Bundle ten of them.` : `Count ${p.target} ${lookWord(p.set.look, p.target)}. Touch each one you count.`
   }
-  if (p.kind === 'compare') return p.ask === 'less' ? 'Which is less?' : 'Which is more?'
+  if (p.kind === 'compare' && p.make) return 'Tap the first place where the digits are different. Then choose the symbol.'
+  if (p.kind === 'compare') return p.sign ? 'Which symbol makes this true?' : p.ask === 'less' ? 'Which is less?' : 'Which is more?'
+  if (p.kind === 'order') return p.ask === 'more' ? 'Tap the numbers in order from greatest to least.' : 'Tap the numbers in order from least to greatest.'
   if (p.kind === 'fact') return `${a} ${p.op === '-' ? '−' : '+'} ${b} = ?`
   if (p.kind === 'count') { const step = Math.abs(p.other ?? 1), by = step > 1 ? `by ${BY_WORD[step] ?? step} ` : ''; return d > 0 ? `Count forward ${by}from ${a.toLocaleString('en-US')} to ${p.target.toLocaleString('en-US')}. Tap each number as you say it.` : `Count back ${by}from ${a.toLocaleString('en-US')} to ${p.target.toLocaleString('en-US')}. Tap each number as you say it.` }
   if (p.kind === 'fill') { const st = p.other ?? 1, by = Math.abs(st); return `${by > 1 ? `Count ${st < 0 ? 'back ' : ''}by ${BY_WORD[by] ?? by}` : st < 0 ? 'Count back' : 'Count forward'}. Fill in the missing numbers.` }
@@ -971,6 +1000,7 @@ export function fractionPrompt(p: Problem, tool: ToolCode): string {
   if (p.kind === 'why') return p.stem ?? ''
   const lead = p.stem && (p.kind === 'build' || p.kind === 'read') ? `${p.stem} ` : ''   // a story before a Build it or Read it (3 brownies shared by 4 friends)
   if (p.kind === 'mult') { const u = fracText(1, p.den2 ?? 1); return p.count ? `${fracText(multAnswer(p).n, p.den2 ?? 1)} is how many pieces of size ${u}? Fill in the blank.` : `${multText(p)} = ?${p.unit ? ` First write it as a number of ${u} pieces.` : ''}` }
+  if (p.kind === 'compare' && p.make) return 'Build both fractions. Then choose the symbol.'
   if (p.kind === 'compare' && p.words) return `Which part is ${p.ask === 'less' ? 'smaller' : 'bigger'}: ${fracWords(p.target, den)} or ${fracWords(p.other ?? p.target, p.den2 ?? den)}?`
   if ((p.kind === 'build' || p.kind === 'read') && tool === 'CTR') return p.kind === 'read' ? 'What fraction of the group is red?' : `Make ${f} of the group red. Tap a counter to flip it.`
   if ((p.kind === 'build' || p.kind === 'read') && tool === 'FS') return p.kind === 'read' ? 'What fraction of the square is shaded?' : p.shape ? `The first square shows ${f}. Split the second square into ${names} a different way. Then shade ${f}.` : `Split the square into ${names}. Then shade ${f}.`
@@ -1194,6 +1224,10 @@ export function applyMove(scene: Scene, m: Move): Scene {
     case 'PVC': {
       // Adding or taking away a number changes each place by that number's digit (add 300 puts three more in the hundreds). A trade turns ten of a place into one of the next place.
       const max = scene.disks ? PVC_MAX.disks : PVC_MAX.digit
+      // Looking at one place (comparing and ordering): 1 is the first column on the left; 0 looks at none.
+      if (m.act === 'mark') { const i = Math.round(m.value) - 1, { mark: _was, ...rest } = scene; void _was; return i >= 0 && i < scene.digits.length ? { ...rest, mark: i } : rest }
+      // Setting a number aside while ordering: 1 is the first number on the chart. It fades, and the rest are still compared.
+      if (m.act === 'drop') { const r = Math.round(m.value) - 1; return scene.rows && r >= 0 && r <= scene.rows.length && !scene.aside?.includes(r) ? { ...scene, aside: [...(scene.aside ?? []), r].sort() } : scene }
       if (m.act === 'trade') { const i = [...scene.digits.keys()].reverse().find(k => k > 0 && scene.digits[k] >= 10 && scene.digits[k - 1] < max); return i === undefined ? scene : { ...scene, digits: scene.digits.map((d, k) => (k === i ? d - 10 : k === i - 1 ? d + 1 : d)) } }
       if (m.act !== 'add' && m.act !== 'remove') return scene
       // On a chart with decimal places the move's number counts the smallest place (on a chart to thousandths, 100 is one tenth), so moves stay whole numbers.
@@ -1218,6 +1252,7 @@ export function applyMove(scene: Scene, m: Move): Scene {
     case 'FB': return fbMove(scene, m.act, m.value)
     case 'FS': return fsMove(scene, m.act, m.value)
     case 'FC': return fcMove(scene, m.act, m.value)
+    case 'GR': case 'AR': case 'PVT': case 'SD': case 'PPW': case 'CG': case 'IO': return organizerMove(scene, m.act, m.value)
     case 'UT': {
       // Adding puts tiles on the next empty squares, the outlined rectangle first, across each row; taking away lifts the last ones put down.
       if (m.act === 'remove') { const tiles = scene.tiles.slice(0, Math.max(0, scene.tiles.length - Math.max(1, m.value))), tint = Object.fromEntries(Object.entries(scene.tint ?? {}).filter(([k]) => tiles.includes(Number(k)))); const { tint: _t, ...rest } = scene; void _t; return { ...rest, tiles, ...(Object.keys(tint).length ? { tint } : {}) } }
@@ -1237,10 +1272,11 @@ export const MOVE_OPTIONS: Record<ToolCode, Array<[MoveAct, string]>> = {
   HB: [['say', 'Just the caption'], ['mark', 'Mark the square']],
   B10: [['say', 'Just the caption'], ['add', 'Add (10 adds a ten, 1 adds a one, 100 a hundred)'], ['remove', 'Take away (10 is a ten, 1 is a one)'], ['trade', 'Trade ten ones for a ten']],
   UT: [['say', 'Just the caption'], ['add', 'Add tiles'], ['remove', 'Take tiles away']],
-  PVC: [['say', 'Just the caption'], ['add', 'Add a number (100 adds one to the hundreds)'], ['remove', 'Take a number away'], ['trade', 'Trade ten for one of the next place']],
+  PVC: [['say', 'Just the caption'], ['add', 'Add a number (100 adds one to the hundreds)'], ['remove', 'Take a number away'], ['trade', 'Trade ten for one of the next place'], ['mark', 'Look at one place (1 = the first place on the left, 0 = none)'], ['drop', 'Set a number aside when it is in order (1 = the first number on the chart)']],
   US: [['say', 'Just the caption'], ['add', 'Shade parts'], ['remove', 'Unshade parts']],
   FB: [['say', 'Just the caption'], ['add', 'Add pieces'], ['flip', 'Add pieces in the second color'], ['remove', 'Cross out pieces (take away)'], ['drop', 'Cross out wholes (take away)'], ['trade', 'Trade a full bar of pieces for 1 whole'],
     ['cut', 'Cut: 0 cuts one whole back into pieces; 4 cuts every bar into 4 pieces; 104 only the first fraction’s bar, 204 only the second'], ['join', 'Put the two fractions’ pieces together on one bar'], ['mark', 'Split into two parts after this many pieces'], ['jump', 'Cover the bars (1), for working with numbers only; 0 shows them again']],   // on a fraction wall, Add 403 shades 3 pieces of the fourths strip
+  ...(ORGANIZER_MOVES as Record<keyof typeof ORGANIZER_MOVES, Array<[MoveAct, string]>>),
   FC: [['say', 'Just the caption'], ['add', 'Shade pieces'], ['flip', 'Shade pieces in the second color'], ['remove', 'Clear pieces'], ['cut', 'Cut every circle into this many pieces (2/4 cut into 8 stays the same amount: 4/8)']],
   FS: [['say', 'Just the caption'], ['cut', 'Split the square: 4 is four parts side by side, 104 top to bottom, 204 in two rows, 304 corner to corner'], ['jump', 'Split the same parts the next way'], ['add', 'Shade parts'], ['remove', 'Unshade parts'], ['trade', 'Cut the square the other way into this many rows (the area model)'], ['flip', 'Take this many rows of the shaded part'], ['mark', 'Lay a grid of small squares over the square (4 is 4 by 4; 0 takes it off)']],
 }
@@ -1300,7 +1336,7 @@ export function skillActivity(s: Pick<DraftSkill, 'code' | 'name' | 'categoryCod
   }
   return null
 }
-const PLAN_FIRST_TOOLS = new Set(['B10', 'UT', 'PVC', 'US', 'FB', 'FS', 'FC'])
+const PLAN_FIRST_TOOLS = new Set(['B10', 'UT', 'PVC', 'US', 'FB', 'FS', 'FC', 'GR', 'AR', 'PVT', 'SD', 'PPW', 'CG', 'IO'])
 export function lessonFit(s: Pick<DraftSkill, 'code' | 'name' | 'levelNo' | 'categoryCode' | 'tools'>): LessonFit {
   // A skill whose family has been planned (it has a recipe) knows its own tools and activities, so it is ready once any tool it lists is built.
   if (skillRecipe(s) && s.tools.some(isBuiltTool)) return { ready: true }
@@ -1345,7 +1381,7 @@ export const sectionOf = (category: string, level: number, order: number): strin
 export const skillTool = (tools: string[]): ToolCode => (tools.find(isBuiltTool) as ToolCode | undefined) ?? 'TF'
 /** A tool that can show numbers in this range (ten frames stop at 20, counters and cubes at 30). */
 export function toolFor(tools: string[], hi: number): ToolCode {
-  const ok = tools.filter(isBuiltTool).filter(t => (t === 'TF' ? hi <= 20 : t === 'CTR' || t === 'LC' ? hi <= 30 : t === 'UT' ? hi <= 100 : t !== 'US' && t !== 'FB' && t !== 'FS' && t !== 'FC')) as ToolCode[]
+  const ok = tools.filter(isBuiltTool).filter(t => (t === 'TF' ? hi <= 20 : t === 'CTR' || t === 'LC' ? hi <= 30 : t === 'UT' ? hi <= 100 : t !== 'US' && t !== 'FB' && t !== 'FS' && t !== 'FC' && !isOrganizer({ tool: t }))) as ToolCode[]
   return ok[0] ?? (hi <= 20 ? 'TF' : hi <= 120 ? 'HB' : 'NL')
 }
 function spread(lo: number, hi: number, k: number, seed: number) {
@@ -2746,6 +2782,8 @@ export function draftLesson(skill: DraftSkill, prereq: DraftSkill | null): Lesso
 const capFor = (hi: number): number => (hi <= 120 ? 120 : hi <= 1200 ? 1200 : hi <= 100000 ? 100000 : 1_000_000_000)
 export function likeProblem(p: Problem, k: number): Problem {
   if (isFraction(p)) return likeFraction(p, k)
+  if (p.kind === 'order') { const nums = (p.nums ?? []).map(n => likeNumber(n, k)), ask = p.ask === 'more' ? 'more' as const : 'less' as const; return new Set(nums).size === 3 ? { id: nid('p'), kind: 'order', nums, ask, target: orderAnswer({ nums, ask })[0] } : { ...p, id: nid('p') } }
+  if (p.kind === 'compare' && (p.sign || Math.max(p.target, p.other ?? 0) > 120)) { const a = likeNumber(p.target, k), b = p.other === p.target ? a : likeNumber(p.other ?? 0, k); return { id: nid('p'), kind: 'compare', target: a, other: b, ask: p.ask ?? 'more', ...(p.sign ? { sign: true } : {}) } }
   if (p.kind === 'fill') { const step = p.other ?? 1, by = Math.abs(step), s0 = p.start ?? 0, lo0 = Math.min(s0, s0 + 4 * step)
     // A run that crosses a decade keeps crossing one: it moves by whole tens.
     // Past 120 (Grade 2) a run keeps its last digits and moves by whole hundreds, or by tens when it counts by hundreds, so it still crosses a hundred or 1,000.
@@ -2864,7 +2902,11 @@ export function validateScene(v: unknown): Scene {
       return out }
     case 'PVC': { const top = int(v.top, 0, PVC_MAX.top, 'The highest place'), low = int(v.low, PVC_MAX.low, 0, 'The lowest place'), disks = v.disks === true
       const digits = list(v.digits, top - low + 1, 'Place value columns', x => int(x, 0, disks ? PVC_MAX.disks : PVC_MAX.digit, disks ? 'Disks in a column' : 'A digit'), top - low + 1)
-      return { tool: 'PVC', top, low, digits, ...(disks ? { disks: true } : {}) } }
+      const out: PVCScene = { tool: 'PVC', top, low, digits, ...(disks ? { disks: true } : {}) }
+      if (v.rows !== undefined) { if (disks || low < 0) bad('Numbers are compared on a whole-number chart with digits.'); out.rows = list(v.rows, 2, 'Numbers to compare', r => list(r, digits.length, 'A number to compare', x => int(x, 0, 9, 'A digit'), digits.length), 1) }
+      if (v.mark !== undefined) out.mark = int(v.mark, 0, digits.length - 1, 'The place to look at')
+      if (v.aside !== undefined) { const n = 1 + (out.rows?.length ?? 0), a = list(v.aside, n, 'Numbers set aside', x => int(x, 0, n - 1, 'A number to set aside')); if (a.length) out.aside = [...new Set(a)].sort() }
+      return out }
     case 'US': { const wholes = int(v.wholes, 1, US_MAX_WHOLES, 'Decimal grids'), parts = (v.parts === 100 ? 100 : v.parts === 10 ? 10 : bad('A decimal grid is cut into tenths or hundredths.')) as 10 | 100
       const shaded = list(v.shaded, wholes * parts, 'Shaded parts', x => int(x, 0, wholes * parts - 1, 'A shaded part')); if (new Set(shaded).size !== shaded.length) bad('A part is shaded twice.')
       return { tool: 'US', wholes, parts, shaded } }
@@ -2894,6 +2936,7 @@ export function validateScene(v: unknown): Scene {
       if (v.plain === true) o.plain = true
       if (v.can !== undefined) { const can = list(v.can, FC_CAN.length, 'What the student may do', x => FC_CAN.find(c => c === x) ?? bad('The fraction circles cannot do that.')); if (can.length) o.can = can }
       return o }
+    case 'GR': case 'AR': case 'PVT': case 'SD': case 'PPW': case 'CG': case 'IO': return validateOrganizer(v, bad)
     case 'FS': {
       const den = FB_DENS.find(d => d === v.den) ?? bad('A fraction square is split into 1, 2, 3, 4, 5, 6, 8, 10 or 12 equal parts.'), way = (x: unknown, d: number): FSWay => fsWays(d).find(w => w === x) ?? bad('A square with that many parts cannot be split that way.')
       const shaded = (x: unknown, d: number) => { const f = list(x, d, 'Shaded parts', y => int(y, 0, d - 1, 'A shaded part')); if (new Set(f).size !== f.length) bad('A part is shaded twice.'); return f }
@@ -2946,6 +2989,8 @@ function validateFraction(v: Record<string, unknown>, id: string, kind: ProblemK
     const d2 = v.den2 === undefined ? den : cut(v.den2), out: Problem = { id, kind, target: int(v.target, 1, den, 'The left fraction'), den, other: int(v.other, 1, d2, 'The right fraction'), den2: d2, ask: v.ask === 'less' ? 'less' : 'more' }
     if (v.sizes !== undefined) { const z = Array.isArray(v.sizes) ? v.sizes : bad('The sizes of the two wholes are missing.'); out.sizes = [int(z[0], 30, 100, 'The left whole'), int(z[1], 30, 100, 'The right whole')] }
     if (v.pick === true) out.pick = true; if (v.sign === true) out.sign = true; if (v.words === true) out.words = true
+    // make (December 1, 2026): the student shades both fractions on their own bars first, then places the symbol. Same-sized pieces only.
+    if (v.make === true) { if (d2 !== den || out.sizes) bad('Building both fractions first is for two fractions with the same-sized pieces and wholes.'); out.make = true }
     return out
   }
   if (kind === 'parts') {
@@ -3010,7 +3055,9 @@ function validateProblem(v: unknown): Problem {
   if (kind === 'match') { const nums = list(v.nums, 4, 'Numbers to match', x => amount(x, 0, NUM_MAX, 'A number to match'), 2); if (new Set(nums).size !== nums.length) bad('Each number to match must be different.')
     const out: Problem = { id, kind, target: nums[0], nums }; if (v.words === true) { out.words = true; return out } if (v.set !== undefined) { if (!obj(v.set)) bad('The collection is missing.'); if (nums.some(n => n < 1 || n > 30)) bad('A collection has 1 to 30 objects.'); out.set = setOf(v.set as Record<string, unknown>); if (pileEach(out.set.look) > 1) bad('Match uses single objects.') } return out }
   if (kind === 'hear') return { id, kind, target: amount(v.target, 0, NUM_MAX, 'The number said aloud') }
-  if (kind === 'compare') return { id, kind, target: int(v.target, 0, 10000, 'The left number'), other: int(v.other, 0, 10000, 'The right number'), ask: v.ask === 'less' ? 'less' : 'more' }
+  if (kind === 'compare') { const out: Problem = { id, kind, target: int(v.target, 0, COMPARE_MAX, 'The left number'), other: int(v.other, 0, COMPARE_MAX, 'The right number'), ask: v.ask === 'less' ? 'less' : 'more' }; if (v.sign === true) out.sign = true; if (v.make === true) out.make = true; return out }
+  if (kind === 'order') { const nums = list(v.nums, 3, 'Numbers to order', x => int(x, 0, COMPARE_MAX, 'A number to order'), 3); if (new Set(nums).size !== 3) bad('The three numbers to order must all be different.')
+    return { id, kind, nums, ask: v.ask === 'more' ? 'more' : 'less', target: orderAnswer({ nums, ask: v.ask === 'more' ? 'more' : 'less' })[0] } }
   const a = int(v.start, 0, 1000, 'The first number'), b = int(v.other, 0, 1000, 'The second number'), op = v.op === '-' ? '-' : '+'
   if (op === '-' && b > a) bad('A subtraction fact cannot go below zero.')
   return { id, kind, start: a, other: b, op, target: op === '-' ? a - b : a + b }
