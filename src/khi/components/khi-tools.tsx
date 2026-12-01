@@ -6,7 +6,7 @@
  * thumbnail; 'lg' is the student look with kid-sized tap targets.
  */
 import {useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent} from 'react'
-import {PLACE_NAMES, PVC_MAX, B10_MAX, UT_MAX, GROUP_WORDS, nlBuilt, nlParts, nlSecond, nlString, nlTypedParts, pileEach, pileSpot, type PileLook, type Scene} from '@/lib/khi-steps'
+import {PLACE_NAMES, PVC_MAX, B10_MAX, UT_MAX, FB_DENS, FB_MAX, GROUP_WORDS, fbMove, pieceName, nlBuilt, nlParts, nlSecond, nlString, nlTypedParts, pileEach, pileSpot, type PileLook, type Scene} from '@/lib/khi-steps'
 import styles from './khi-tools.module.css'
 
 type Size = 'sm' | 'lg'
@@ -15,7 +15,7 @@ type Props<T extends Scene['tool']> = {scene: Of<T>; onChange?: (s: Scene) => vo
 
 /** validateScene's limits: counters and cubes up to 30, marked squares up to 60. */
 const MAX_COUNT = 30, MAX_MARKED = 60
-const TOOL_NAMES: Record<Scene['tool'], string> = {CTR: 'Counters', LC: 'Linking cubes', TF: 'Ten frames', NL: 'Number line', HB: 'Hundreds board', B10: 'Base-ten blocks', UT: 'Unit tiles', PVC: 'Place value chart', US: 'Decimal grids'}
+const TOOL_NAMES: Record<Scene['tool'], string> = {CTR: 'Counters', LC: 'Linking cubes', TF: 'Ten frames', NL: 'Number line', HB: 'Hundreds board', B10: 'Base-ten blocks', UT: 'Unit tiles', PVC: 'Place value chart', US: 'Decimal grids', FB: 'Fraction bars'}
 const cx = (...c: Array<string | false | undefined>) => c.filter(Boolean).join(' ')
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
@@ -58,6 +58,12 @@ function describe(scene: Scene, full: boolean): string {
     }
     case 'US': { const n = new Set(scene.shaded).size, what = scene.parts === 10 ? plural(n, 'tenth') : plural(n, 'hundredth'); return full ? `${plural(scene.wholes, 'decimal grid')} cut into ${scene.parts === 10 ? 'tenths' : 'hundredths'}, ${what} shaded` : `${what} shaded` }
     case 'UT': { const tiles = plural(new Set(scene.tiles).size, 'tile'); return full ? `${tiles} on a grid${scene.cover ? ', with a rectangle to cover' : ''}` : tiles }
+    case 'FB': {
+      // Says the pieces, never the fraction they make: naming the fraction is the skill.
+      const joined = scene.joined ?? 0, loose = scene.fill.length - joined * scene.den - (scene.out ?? 0), cut = scene.den === 1 ? 'not cut' : `cut into ${scene.den} equal pieces`
+      const now = [joined ? plural(joined - (scene.outW ?? 0), 'whole') : '', `${plural(Math.max(0, loose), 'piece')} shaded`, scene.out || scene.outW ? `${[scene.outW ? plural(scene.outW, 'whole') : '', scene.out ? plural(scene.out, 'piece') : ''].filter(Boolean).join(' and ')} crossed out` : ''].filter(Boolean).join(', ')
+      return full ? `${scene.wholes > 1 ? `${scene.wholes} fraction bars, each` : 'A fraction bar,'} ${cut}: ${now}${scene.ref ? `. Above, a ${scene.ref.size && scene.ref.size < (scene.size ?? 100) ? 'shorter ' : scene.ref.size && scene.ref.size > (scene.size ?? 100) ? 'longer ' : ''}bar cut into ${scene.ref.den} equal pieces with ${scene.ref.n} shaded` : ''}` : now
+    }
   }
 }
 
@@ -74,6 +80,7 @@ export function ToolView({scene, onChange, size = 'lg', label}: {scene: Scene; o
       case 'UT': return <UnitTiles scene={scene} onChange={onChange} />
       case 'PVC': return <PlaceValueChart scene={scene} onChange={onChange} />
       case 'US': return <UnitSquares scene={scene} onChange={onChange} />
+      case 'FB': return <FractionBars scene={scene} onChange={onChange} />
     }
   })()
   const className = cx(styles.tool, size === 'sm' ? styles.sm : styles.lg)
@@ -687,5 +694,92 @@ function HundredsBoard({scene, onChange}: Props<'HB'>) {
         </div>
       )}
     </>
+  )
+}
+
+/** A piece's own label: 1 over how many pieces make the whole. */
+function UnitLabel({den}: {den: number}) { return <span className={styles.fbUnit} aria-hidden="true">{den === 1 ? '1' : <><span>1</span><span>{den}</span></>}</span> }
+/**
+ * Fraction bars (plan agreed with Kennady, November 30, 2026). Each bar is one whole, cut into equal pieces; each piece on it is one
+ * unit fraction and says so. Tap an empty space to put a piece down, or the last piece to pick it up. What else a student can do depends
+ * on the lesson (scene.can): cut the whole into pieces, use a second color for a second addend, split the pieces into two parts, cross
+ * pieces or wholes out to take them away, trade a full bar for 1 whole, and cut a whole back into pieces when more pieces are needed.
+ * A second bar above (scene.ref) is for comparing: the same whole cut another way, or a whole of another size.
+ */
+function FractionBars({scene, onChange}: Props<'FB'>) {
+  const den = scene.den, wholes = clamp(scene.wholes, 1, FB_MAX.wholes), fill = scene.fill.slice(0, wholes * den)
+  const joined = clamp(scene.joined ?? 0, 0, Math.floor(fill.length / den)), out = clamp(scene.out ?? 0, 0, fill.length - joined * den), outW = clamp(scene.outW ?? 0, 0, joined)
+  const can = new Set(scene.can ?? []), [second, setSecond] = useState(() => (scene.can ?? []).includes('color') && scene.fill.length > 0)
+  const go = (act: Parameters<typeof fbMove>[1], value = 1) => onChange?.(fbMove(scene, act, value))
+  const names = pieceName(den), one = pieceName(den, 1), loose = fill.length - joined * den, full = den > 1 && fill.length - out >= (joined + 1) * den
+  const tight = den > 8 || (wholes > 1 && den > 5), width = (size?: number) => ({width: `calc(var(--fb-w) * ${(size ?? 100) / 100})`})
+  const recut = (d: number) => { if (!onChange || d === den) return; if (fill.length && d % den === 0) { go('cut', d); return } onChange({tool: 'FB', den: d, wholes, fill: [], ...(scene.size ? {size: scene.size} : {}), ...(scene.ref ? {ref: scene.ref} : {}), ...(scene.can ? {can: scene.can} : {})}) }
+  const tap = (s: number) => {
+    if (can.has('given') && !can.has('split')) return
+    if (s >= fill.length) { if (!out) go(second && can.has('color') ? 'flip' : 'add'); return }
+    if (can.has('split')) go('mark', s + 1 >= fill.length ? fill.length : s + 1)
+    else if (s === fill.length - 1 && !out && s >= joined * den) go('take')
+  }
+  return (
+    <div className={styles.fb} data-many={wholes > 1 || undefined} data-tight={tight || undefined}>
+      {scene.ref && (
+        <div className={styles.fbBar} style={width(scene.ref.size)}>
+          {Array.from({length: scene.ref.den}, (_, i) => <span key={i} className={styles.fbPiece} data-color={i < scene.ref!.n ? 3 : undefined}>{i < scene.ref!.n && (scene.ref!.den <= 8) && <UnitLabel den={scene.ref!.den} />}</span>)}
+        </div>
+      )}
+      <div className={styles.fbBars} style={{gridTemplateColumns: `repeat(${wholes > 2 ? 2 : wholes}, auto)`}}>
+        {Array.from({length: wholes}, (_, b) => b < joined
+          ? <div key={b} className={styles.fbBar} style={width(scene.size)} data-whole="true" data-out={b < outW || undefined} data-color={fill[b * den]}><span>1</span></div>
+          : (
+            <div key={b} className={styles.fbBar} style={width(scene.size)}>
+              {Array.from({length: den}, (_, i) => {
+                const s = b * den + i, on = s < fill.length, crossed = on && s >= fill.length - out
+                const inner = on && !tight ? <UnitLabel den={den} /> : null
+                return onChange
+                  ? <button key={s} type="button" className={styles.fbPiece} data-color={on ? fill[s] : undefined} data-out={crossed || undefined} onClick={() => tap(s)}
+                      aria-label={`${wholes > 1 ? `Bar ${b + 1}, ` : ''}piece ${i + 1} of ${den}: ${on ? `${crossed ? 'crossed out' : fill[s] === 2 ? 'second color' : 'shaded'}` : 'empty'}`}>{inner}</button>
+                  : <span key={s} className={styles.fbPiece} data-color={on ? fill[s] : undefined} data-out={crossed || undefined}>{inner}</span>
+              })}
+            </div>
+          ))}
+      </div>
+      {onChange && (
+        <div className={styles.fbControls}>
+          {can.has('cut') && (
+            <div className={styles.fbCut} role="group" aria-label="Cut each whole into equal pieces">
+              <span>Cut into</span>
+              {FB_DENS.filter(d => d > 1).map(d => <button key={d} type="button" className={cx(styles.btn, styles.soft)} aria-pressed={den === d} onClick={() => recut(d)}>{d}</button>)}
+            </div>
+          )}
+          {!can.has('given') && <div className={styles.controls}>
+            {can.has('color') && (
+              <div className={styles.hbColors} role="radiogroup" aria-label="Piece color">
+                <span>Color</span>
+                <button type="button" role="radio" aria-checked={!second} aria-label="First color" className={styles.fbSwatch} data-color={1} onClick={() => setSecond(false)} />
+                <button type="button" role="radio" aria-checked={second} aria-label="Second color" className={styles.fbSwatch} data-color={2} onClick={() => setSecond(true)} />
+              </div>
+            )}
+            <button type="button" className={styles.btn} disabled={fill.length >= wholes * den || out > 0} onClick={() => go(second && can.has('color') ? 'flip' : 'add')}>+ 1 {one}</button>
+            <button type="button" className={cx(styles.btn, styles.soft)} disabled={loose <= 0 || out > 0} onClick={() => go('take')}>− 1 {one}</button>
+          </div>}
+          {can.has('take') && (
+            <div className={styles.controls}>
+              <button type="button" className={styles.btn} disabled={out >= loose} onClick={() => go('remove')}>Cross out 1 {one}</button>
+              <button type="button" className={cx(styles.btn, styles.soft)} disabled={out === 0} onClick={() => go('unremove')}>Put 1 {one} back</button>
+              {joined > 0 && <>
+                <button type="button" className={styles.btn} disabled={outW >= joined} onClick={() => go('drop')}>Cross out 1 whole</button>
+                <button type="button" className={cx(styles.btn, styles.soft)} disabled={outW === 0} onClick={() => go('undrop')}>Put 1 whole back</button>
+              </>}
+            </div>
+          )}
+          {can.has('trade') && den > 1 && (
+            <div className={styles.controls}>
+              {!(can.has('take') && can.has('given')) && <button type="button" className={styles.btn} disabled={!full} onClick={() => go('trade')}>Trade {den} {names} for 1 whole</button>}
+              <button type="button" className={cx(styles.btn, styles.soft)} disabled={joined <= outW} onClick={() => go('cut', 0)}>Cut 1 whole into {names}</button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   )
 }

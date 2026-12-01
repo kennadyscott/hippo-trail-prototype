@@ -4,7 +4,8 @@
 import {useMemo, useRef, useState} from 'react'
 import {StepView, type StepNo, type StudentHooks} from '@/components/khi-player'
 import styles from '@/components/khi.module.css'
-import {STEP_NAMES, sceneNumber, type Problem, type Scene} from '@/lib/khi-steps'
+import {STEP_NAMES, fbPieces, fracText, pieceName, sceneNumber, type Problem, type Scene} from '@/lib/khi-steps'
+import {Rich} from '@/components/khi-player'
 import type {KhiSkill} from '@/lib/khi-contract'
 import {byCode, stepsFor} from '../shared/trail'
 import hugo from './art/hugo-hippo.png'
@@ -27,7 +28,7 @@ export function Lesson({skill, step, setStep, onDone}: {skill: KhiSkill; step: n
     // The help ladder: 1 a hint for the exact mistake, 2 a closer look, 3 a Building blocks stop on the skill this one builds on (once a
     // lesson), and after that the student moves down a level.
     help: ({misses, text, p, tool, scene}) => {
-      if (misses === 1) return {show: <Help title="Not quite.">{text}</Help>}
+      if (misses === 1) return {show: <Help title="Not quite."><Rich t={text}/></Help>}
       if (misses === 2) return {show: <Help title="Let’s look closer."><Closer p={p} tool={tool} scene={scene} text={text}/></Help>}
       if (detours.current > 0) { onDone({kind: 'stepBack', reason: 'still stuck after the Building blocks stop'}); return }
       detours.current += 1
@@ -42,7 +43,15 @@ export function Lesson({skill, step, setStep, onDone}: {skill: KhiSkill; step: n
 /** "Let's look closer": what the student made beside what the number needs, when the problem is a plain build; otherwise the hint again. */
 function Closer({p, tool, scene, text}: {p: Problem; tool: string; scene: Scene | null; text: string}) {
   const n = p.target, plain = p.kind === 'build' && !p.set && Number.isInteger(n) && n <= 120
-  if (!plain || !scene) return <p className="ht-expl">{text}</p>
+  // A fraction built on the bars: the pieces the student has, and how the whole is cut, beside what the fraction needs.
+  if (p.den !== undefined && p.kind === 'build' && p.other === undefined && scene?.tool === 'FB') {
+    const have = fbPieces(scene), cut = (d: number) => (d === 1 ? 'not cut yet' : `${d} ${pieceName(d)}`)
+    return <><table className="ht-cmp"><thead><tr><th/><th>Pieces shaded</th><th>Each whole is cut into</th></tr></thead><tbody>
+      <tr><th>You have</th><td data-ok={have === n && scene.den === p.den}>{have}</td><td data-ok={scene.den === p.den}>{cut(scene.den)}</td></tr>
+      <tr><th><Rich t={`${fracText(n, p.den)} needs`}/></th><td>{n}</td><td>{cut(p.den)}</td></tr></tbody></table>
+      <p className="ht-expl"><Rich t={text}/></p></>
+  }
+  if (!plain || !scene || p.den !== undefined) return <p className="ht-expl"><Rich t={text}/></p>
   const have = sceneNumber(scene)
   if (tool === 'TF' && scene.tool === 'TF') {
     const first = scene.cells.filter(c => c < 10).length, second = scene.cells.filter(c => c >= 10).length, needFirst = Math.min(n, 10), needSecond = Math.max(0, n - 10)

@@ -4,9 +4,10 @@
 // quick review, Math tools, and the Know & Grow adventures. Progress is kept in this browser only.
 import {useEffect, useMemo, useRef, useState} from 'react'
 import {ToolView} from '@/components/khi-tools'
-import {blankScene, isBuiltTool, shownScene, type Item, type Scene, type ToolCode} from '@/lib/khi-steps'
+import {blankScene, fbScene, isBuiltTool, shownScene, type Item, type Scene, type ToolCode} from '@/lib/khi-steps'
+import {Rich} from '@/components/khi-player'
 import type {KhiSkill} from '@/lib/khi-contract'
-import {TRAILS, byCode, climbLevels, levelsOf, playable, setStudentGrade, skillsOf, stepsFor, studentGrade, summitLevel, waitingOn, type TrailCode} from '../shared/trail'
+import {FIRST_CAMP, TRAIL_GRADE, TRAILS, byCode, climbLevels, levelsOf, playable, setStudentGrade, skillsOf, stepsFor, studentGrade, summitLevel, waitingOn, type TrailCode} from '../shared/trail'
 import {Header, Subjects} from './Chrome'
 import {Lesson, STEPS, type Outcome} from './Lesson'
 import classcade from './art/classcade-logo-transparent.png'
@@ -25,7 +26,7 @@ import ridgeArt from './art/climb-ridge.jpg'
 const ISLANDS = [mathIsland, portalIsland, bridgeIsland, towerIsland]
 const KNOW_GROW = ['Represent Data', 'Multiplicative Comparison', 'Represent Numbers', 'Rounding Numbers']
 /** The Know & Grow adventure each climb opens up (example pairing for the prototype). */
-const UNLOCKS: Record<TrailCode, string> = {CC: 'Represent Numbers', PV: 'Rounding Numbers'}
+const UNLOCKS: Record<TrailCode, string> = {CC: 'Represent Numbers', PV: 'Rounding Numbers', FN: 'Compare Fractions', FO: 'Add & Subtract Fractions'}
 
 type Progress = {level: number; done: Record<string, number>; review: {code: string; from: string; reason: string} | null; minutes: number; started: string; finished?: boolean}
 /**
@@ -44,10 +45,12 @@ type View =
 const START: Record<TrailCode, Progress> = {
   CC: {level: 2, done: {'CC2.1': 100, 'CC2.2': 75}, review: null, minutes: 42, started: 'Nov 3'},
   PV: {level: 1, done: {}, review: null, minutes: 0, started: 'Nov 24'},
+  FN: {level: FIRST_CAMP.FN, done: {}, review: null, minutes: 0, started: 'Nov 30'},
+  FO: {level: FIRST_CAMP.FO, done: {}, review: null, minutes: 0, started: 'Nov 30'},
 }
 const KEY = 'hippo-trail-progress-v3'   // v3: skills were renumbered when every level became one grade
 const load = (): {trail: TrailCode; prog: Record<TrailCode, Progress>; rewards: Rewards} => {
-  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s?.prog?.CC?.started && s?.prog?.PV?.started) return {...s, rewards: Number.isFinite(s.rewards?.coins) && Number.isFinite(s.rewards?.passed) ? s.rewards : {...START_REWARDS}} } catch { /* ignore */ }
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s?.prog?.CC?.started && s?.prog?.PV?.started && s.trail in START) return {...s, prog: {...structuredClone(START), ...s.prog}, rewards: Number.isFinite(s.rewards?.coins) && Number.isFinite(s.rewards?.passed) ? s.rewards : {...START_REWARDS}} } catch { /* ignore */ }
   return {trail: 'CC', prog: structuredClone(START), rewards: {...START_REWARDS}}
 }
 const LESSON_MINUTES = 10
@@ -65,7 +68,9 @@ export function App() {
   useEffect(() => { window.scrollTo(0, 0) }, [view.name, (view as {code?: string}).code])
   const P = prog[trail], T = TRAILS[trail]
   const levelSkills = skillsOf(trail).filter(s => s.level === P.level)
-  const current = levelSkills.find(s => P.done[s.code] == null) ?? null
+  // The next skill is the first one not yet passed that has a lesson to play; a camp whose other lessons are not planned yet (the
+  // fraction camps) is climbed through the lessons it has.
+  const current = levelSkills.find(s => P.done[s.code] == null && playable(s)) ?? (levelSkills.some(playable) ? null : levelSkills.find(s => P.done[s.code] == null) ?? null)
   const update = (f: (p: Progress) => Progress) => setProg(all => ({...all, [trail]: f(structuredClone(all[trail]))}))
 
   const finishLesson = (code: string, review: boolean, o: Outcome) => {
@@ -79,7 +84,7 @@ export function App() {
     const first = P.done[code] == null   // coins are for the first time a skill is passed
     const next = {...P, done: {...P.done, [code]: o.pct}, minutes: P.minutes + LESSON_MINUTES}
     update(() => next)
-    const campDone = levelSkills.every(s => next.done[s.code] != null), after: View = campDone ? {name: 'levelup', level: P.level} : {name: 'climb'}
+    const campDone = (levelSkills.some(playable) ? levelSkills.filter(playable) : levelSkills).every(s => next.done[s.code] != null), after: View = campDone ? {name: 'levelup', level: P.level} : {name: 'climb'}
     if (!first) { setView(after); return }
     const passed = rewards.passed + 1, campCoins = campDone ? COINS.level + (P.level >= summitLevel(trail) ? COINS.grade : 0) : 0
     setRewards({coins: rewards.coins + COINS.skill + campCoins, passed})
@@ -132,7 +137,15 @@ export function App() {
       {page}
     </div>
     <ScreenBar active={view.name} onJump={jump} lessons={levelSkills.filter(playable)} lesson={view.name === 'lesson' ? view.code : ''} onLesson={code => play(code)} name={name} onName={n => { setName(n); saveName(n) }} trail={trail} level={P.level}
-      onTrail={t => { setTrail(t); setView({name: 'climb'}) }} onLevel={l => { update(p => ({...p, level: l, review: null})); setView({name: 'climb'}) }}
+      onTrail={t => {
+        const need = TRAIL_GRADE[t]
+        if (need !== undefined) {
+          const g = Math.max(grade, need)
+          if (g !== grade) { setGrade(g); try { localStorage.setItem('hippo-trail-grade', String(g)) } catch { /* ignore */ } setStudentGrade(g) }
+          setProg(all => ({...all, [t]: {...all[t], finished: false, level: Math.min(summitLevel(t), Math.max(all[t].level, FIRST_CAMP[t]))}}))
+        }
+        setTrail(t); setView({name: 'climb'})
+      }} onLevel={l => { update(p => ({...p, level: l, review: null})); setView({name: 'climb'}) }}
       onReset={() => { setProg(structuredClone(START)); setRewards({...START_REWARDS}); setTrail('CC'); setView({name: 'home'}) }}
       grade={grade} onGrade={g => { setGrade(g); try { localStorage.setItem('hippo-trail-grade', String(g)) } catch { /* ignore */ } setStudentGrade(g); setProg(all => Object.fromEntries(Object.entries(all).map(([k, v]) => [k, {...v, finished: false, level: Math.min(v.level, summitLevel(k as TrailCode))}])) as Record<TrailCode, Progress>); setView({name: 'climb'}) }}/>
   </>
@@ -366,7 +379,7 @@ function Climb(p: ClimbProps) {
     </div>
   </main>
 }
-const TOOL_WORDS: Record<string, string> = {CTR: 'counters', LC: 'linking cubes', TF: 'ten frames', NL: 'number line', HB: 'hundreds board', B10: 'base-ten blocks', PVC: 'place value chart', US: 'decimal grids', UT: 'unit tiles'}
+const TOOL_WORDS: Record<string, string> = {CTR: 'counters', LC: 'linking cubes', TF: 'ten frames', NL: 'number line', HB: 'hundreds board', B10: 'base-ten blocks', PVC: 'place value chart', US: 'decimal grids', UT: 'unit tiles', FB: 'fraction bars'}
 
 /* ---------- D: the drawn mountain (the earlier climb page, kept as an option) ---------- */
 function ClimbDrawn(p: ClimbProps) {
@@ -416,7 +429,10 @@ function DrawnMountain({levels, level, names, top}: {levels: number[]; level: nu
 
 /* ---------- Hippo Check: where the climb starts ---------- */
 function HippoCheck({name, trail, onDone, onBack}: {name: string; trail: TrailCode; onDone: () => void; onBack: () => void}) {
-  const qs: {q: string; scene?: Scene; ch: string[]}[] = trail === 'CC'
+  const qs: {q: string; scene?: Scene; ch: string[]}[] = trail === 'FN'
+    ? [{q: 'How many equal pieces is this bar cut into?', scene: fbScene(0, 6), ch: ['5', '6', '8']}, {q: 'What fraction of the bar is shaded?', scene: fbScene(1, 4), ch: ['1/3', '1/4', '3/4']}, {q: 'Which is the same amount as 1/2?', ch: ['1/4', '2/4', '2/2']}]
+    : trail === 'FO' ? [{q: 'What fraction of the bar is shaded?', scene: fbScene(3, 4), ch: ['1/4', '3/4', '4/3']}, {q: '5/4 is the same as…', ch: ['1 1/4', '5 1/4', '4/5']}, {q: '1/4 + 2/4 = ?', ch: ['3/8', '3/4', '2/4']}]
+    : trail === 'CC'
     ? [{q: 'How many counters?', scene: shownScene('TF', 8), ch: ['6', '8', '9']}, {q: 'What number comes after 12?', ch: ['11', '13', '20']}, {q: 'What number is the marker on?', scene: shownScene('NL', 15), ch: ['14', '15', '16']}]
     : [{q: 'How many in all?', scene: shownScene('TF', 7), ch: ['5', '7', '8']}, {q: 'Which is 10 and 4 more?', ch: ['14', '41', '104']}, {q: 'How many counters?', scene: shownScene('TF', 16), ch: ['15', '16', '61']}]
   const [i, setI] = useState(-1)
@@ -433,8 +449,8 @@ function HippoCheck({name, trail, onDone, onBack}: {name: string; trail: TrailCo
         <p className="ht-note">Every camp you reach makes your class math easier.</p>
         <div className="ht-row ht-row-center"><button type="button" className="ht-gold" onClick={onDone}>See my climb →</button></div></div>
       : <><p className="ht-count">Question {i + 1} of {qs.length}</p><div className="ht-bar"><i style={{width: `${(i + 1) / qs.length * 100}%`}}/></div>
-        <h2>{qs[i].q}</h2>{qs[i].scene && <div className="ht-mat"><ToolView scene={qs[i].scene!}/></div>}
-        <div className="ht-choices">{qs[i].ch.map(c => <button key={c} type="button" className="ht-choice" onClick={() => setI(i + 1)}>{c}</button>)}</div>
+        <h2><Rich t={qs[i].q}/></h2>{qs[i].scene && <div className="ht-mat"><ToolView scene={qs[i].scene!}/></div>}
+        <div className="ht-choices">{qs[i].ch.map(c => <button key={c} type="button" className="ht-choice" onClick={() => setI(i + 1)}><Rich t={c}/></button>)}</div>
         <div className="ht-row"><span/><button type="button" className="ht-soft" onClick={() => setI(i + 1)}>I’m not sure</button></div></>}
     </section></main>
 }
@@ -558,7 +574,7 @@ function LessonPage({name, skill, trailName, level, review, step, setStep, onBac
       <button type="button" className="ht-lbar-back" onClick={onBack} aria-label={`Back to the ${trailName} climb`}>‹ Back</button>
       <div className="ht-lbar-title">
         <span>{name} · {trailName} · {review ? 'Review stop' : `Camp ${level}`}</span>
-        <h1>{skill.name}</h1>
+        <h1><Rich t={skill.name}/></h1>
       </div>
       <ol className="ht-lbar-steps" aria-label={`Step ${step + 1} of 5: ${STEPS[step]}`}>
         {STEPS.map((n, k) => <li key={n} className={k < step ? 'done' : k === step ? 'current' : undefined} title={n} aria-current={k === step ? 'step' : undefined}><span>{k < step ? '✓' : k + 1}</span><b>{n}</b></li>)}
@@ -653,8 +669,9 @@ const TOOLS: {code: ToolCode; name: string; about: string; start: Scene}[] = [
   {code: 'PVC', name: 'Place value chart', about: 'Give every place its digit', start: blankScene('PVC', 1234)},
   {code: 'US', name: 'Decimal grids', about: 'Shade tenths and hundredths', start: blankScene('US', 1.25)},
   {code: 'UT', name: 'Unit tiles', about: 'Build rows and rectangles', start: blankScene('UT', 24)},
+  {code: 'FB', name: 'Fraction bars', about: 'Cut wholes into pieces, add them and take them away', start: fbScene(0, 4, {wholes: 2, can: ['cut', 'color', 'take', 'trade']})},
 ]
-const SOON = ['Fraction bars', 'Geoboard', 'Clocks', 'Coins']
+const SOON = ['Fraction circles', 'Geoboard', 'Clocks', 'Coins']
 function Tools({onBack}: {onBack: () => void}) {
   const [pick, setPick] = useState<ToolCode>('TF'), [scenes, setScenes] = useState<Record<string, Scene>>(() => Object.fromEntries(TOOLS.map(t => [t.code, t.start])))
   const t = TOOLS.find(x => x.code === pick)!

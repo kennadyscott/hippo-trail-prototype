@@ -479,3 +479,23 @@
 /* Match pictures of base-ten blocks are big enough to count the tens at student size. */
 .kMatchPic [data-tool="B10"] { --kt-unit: 8px; }
 .kCompact .kMatchPic [data-tool="B10"] { --kt-unit: 4px; }
+
+/* Fractions: answer boxes (a top number over a bottom number), the break-apart equation, and choices that are whole sentences. */
+.kFrac { display: inline-flex; align-items: center; gap: 8px; }
+.kFracStack { display: inline-grid; justify-items: center; gap: 5px; }
+.kFracStack i { display: block; width: 100%; height: 4px; border-radius: 2px; background: #291454; }
+.kFracIn { width: 66px; height: 52px; border: 3px solid #ddd2f7; border-radius: 12px; font-size: 26px; font-weight: 900; text-align: center; font-family: inherit; color: #291454; background: #fff; }
+.kFracWhole .kFracIn { height: 66px; }
+.kFracIn:focus { outline: 3px solid #6d28d9; outline-offset: 2px; }
+.kFracIn:disabled { border-color: #22a565; background: #e5f7ee; }
+.kCompact .kFracIn { width: 40px; height: 32px; font-size: 16px; border-radius: 8px; border-width: 2px; }
+.kCompact .kFracWhole .kFracIn { height: 40px; }
+.kCompact .kFracStack { gap: 3px; } .kCompact .kFracStack i { height: 2px; }
+.kEq { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 30px; font-weight: 900; color: #291454; }
+.kEqTerm { display: inline-flex; align-items: center; gap: 12px; }
+.kEq .kGo { margin-left: 8px; }
+.kCompact .kEq { font-size: 18px; gap: 6px; } .kCompact .kEqTerm { gap: 6px; }
+.kChoices[data-long] { grid-template-columns: 1fr; gap: 10px; }
+.kChoices[data-long] .kChoice { font-size: 19px; font-weight: 800; text-align: left; padding: 14px 18px; }
+.kCompact .kChoices[data-long] .kChoice { font-size: 14px; padding: 8px 10px; }
+.kFb[data-ok=soft] { background: #eef2ff; color: #3730a3; }

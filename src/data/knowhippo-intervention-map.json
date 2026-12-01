@@ -2501,14 +2501,14 @@
    "category": "FN",
    "level": 3,
    "order": 6,
-   "name": "Equivalent fractions with models and number lines",
-   "texasMain": [
-    "3.3F",
-    "3.3G"
+   "name": "Fractions need same-sized wholes",
+   "texasMain": [],
+   "texasAlso": [
+    "3.3G",
+    "3.3H"
    ],
-   "texasAlso": [],
    "prereqs": [
-    "FN3.3"
+    "FN3.4"
    ],
    "tools": [
     "FB",
@@ -2523,6 +2523,30 @@
    "category": "FN",
    "level": 3,
    "order": 7,
+   "name": "Equivalent fractions with models and number lines",
+   "texasMain": [
+    "3.3F",
+    "3.3G"
+   ],
+   "texasAlso": [],
+   "prereqs": [
+    "FN3.6",
+    "FN3.3"
+   ],
+   "tools": [
+    "FB",
+    "NL",
+    "FC",
+    "FS",
+    "FT",
+    "CR"
+   ]
+  },
+  {
+   "code": "FN3.8",
+   "category": "FN",
+   "level": 3,
+   "order": 8,
    "name": "Compare fractions with the same numerator or denominator",
    "texasMain": [
     "3.3H"
@@ -2540,10 +2564,10 @@
    ]
   },
   {
-   "code": "FN3.8",
+   "code": "FN3.9",
    "category": "FN",
    "level": 3,
-   "order": 8,
+   "order": 9,
    "name": "Equal areas as unit fractions of a whole",
    "texasMain": [
     "3.6E"
@@ -2564,7 +2588,7 @@
    "category": "FN",
    "level": 4,
    "order": 1,
-   "name": "Fractions as sums of unit fractions, including more than one whole",
+   "name": "Fractions past one whole: wholes and parts",
    "texasMain": [
     "4.3A"
    ],
@@ -2612,7 +2636,7 @@
    ],
    "texasAlso": [],
    "prereqs": [
-    "FN3.6"
+    "FN3.7"
    ],
    "tools": [
     "FB",
@@ -2633,7 +2657,7 @@
    ],
    "texasAlso": [],
    "prereqs": [
-    "FN3.7",
+    "FN3.8",
     "FN4.3"
    ],
    "tools": [
@@ -2649,7 +2673,7 @@
    "category": "FO",
    "level": 1,
    "order": 1,
-   "name": "Add and subtract fractions with like denominators",
+   "name": "Add fractions with same-sized pieces",
    "texasMain": [
     "4.3E"
    ],
@@ -2670,17 +2694,177 @@
    "category": "FO",
    "level": 1,
    "order": 2,
+   "name": "Add fractions past one whole",
+   "texasMain": [
+    "4.3E"
+   ],
+   "texasAlso": [
+    "4.3A"
+   ],
+   "prereqs": [
+    "FO1.1",
+    "FN4.1"
+   ],
+   "tools": [
+    "FB",
+    "FC",
+    "FS",
+    "FT",
+    "CR"
+   ]
+  },
+  {
+   "code": "FO1.3",
+   "category": "FO",
+   "level": 1,
+   "order": 3,
+   "name": "Subtract fractions with same-sized pieces",
+   "texasMain": [
+    "4.3E"
+   ],
+   "texasAlso": [],
+   "prereqs": [
+    "FO1.1"
+   ],
+   "tools": [
+    "FB",
+    "FC",
+    "FS",
+    "FT",
+    "CR"
+   ]
+  },
+  {
+   "code": "FO1.4",
+   "category": "FO",
+   "level": 1,
+   "order": 4,
+   "name": "Subtract a fraction from a whole by breaking the whole apart",
+   "texasMain": [
+    "4.3E"
+   ],
+   "texasAlso": [
+    "4.3A"
+   ],
+   "prereqs": [
+    "FO1.3",
+    "FN4.1"
+   ],
+   "tools": [
+    "FB",
+    "FC",
+    "FS",
+    "FT",
+    "CR"
+   ]
+  },
+  {
+   "code": "FO1.5",
+   "category": "FO",
+   "level": 1,
+   "order": 5,
    "name": "Check fraction sums with benchmarks 0, 1/4, 1/2, 3/4, 1",
    "texasMain": [
     "4.3F"
    ],
    "texasAlso": [],
    "prereqs": [
-    "FO1.1",
+    "FO1.4",
     "FN4.4"
    ],
    "tools": [
-    "NL"
+    "NL",
+    "FB"
+   ]
+  },
+  {
+   "code": "FO1.6",
+   "category": "FO",
+   "level": 1,
+   "order": 6,
+   "name": "Add mixed numbers: wholes with wholes, pieces with pieces",
+   "texasMain": [
+    "4.3E"
+   ],
+   "texasAlso": [],
+   "prereqs": [
+    "FO1.2"
+   ],
+   "tools": [
+    "FB",
+    "FC",
+    "FS",
+    "FT",
+    "CR"
+   ]
+  },
+  {
+   "code": "FO1.7",
+   "category": "FO",
+   "level": 1,
+   "order": 7,
+   "name": "Add mixed numbers when the pieces make another whole",
+   "texasMain": [
+    "4.3E"
+   ],
+   "texasAlso": [
+    "4.3A"
+   ],
+   "prereqs": [
+    "FO1.6"
+   ],
+   "tools": [
+    "FB",
+    "FC",
+    "FS",
+    "FT",
+    "CR"
+   ]
+  },
+  {
+   "code": "FO1.8",
+   "category": "FO",
+   "level": 1,
+   "order": 8,
+   "name": "Subtract mixed numbers: wholes from wholes, pieces from pieces",
+   "texasMain": [
+    "4.3E"
+   ],
+   "texasAlso": [],
+   "prereqs": [
+    "FO1.6",
+    "FO1.3"
+   ],
+   "tools": [
+    "FB",
+    "FC",
+    "FS",
+    "FT",
+    "CR"
+   ]
+  },
+  {
+   "code": "FO1.9",
+   "category": "FO",
+   "level": 1,
+   "order": 9,
+   "name": "Subtract mixed numbers by breaking a whole apart",
+   "texasMain": [
+    "4.3E"
+   ],
+   "texasAlso": [
+    "4.3B"
+   ],
+   "prereqs": [
+    "FO1.8",
+    "FO1.4"
+   ],
+   "tools": [
+    "FB",
+    "FC",
+    "FS",
+    "FT",
+    "CR"
    ]
   },
   {
