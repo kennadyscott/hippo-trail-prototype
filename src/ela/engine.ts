@@ -318,7 +318,7 @@ export function mountLesson(root: HTMLElement, lesson: ElaLesson, opts: {onStep:
       v.equals ? [h('span', {class: 'ela-plus', 'aria-hidden': 'true'}, '='), h('span', {class: 'ela-made'}, h('b', null, v.equals), h('small', null, v.means ?? ''))] : null))
     if (v.passage) {
       const pv = passageView(v.passage, {lit: v.lit ?? []})
-      const side = v.question ? h('div', {class: 'ela-q'}, h('p', {class: styles.kPrompt}, v.question), h('div', {class: styles.kChoices, 'data-long': true}, (v.choices ?? []).map((c, j) =>
+      const side = v.question ? h('div', {class: 'ela-q'}, h('p', {class: styles.kPrompt}, v.question), !!v.choices?.length && h('div', {class: styles.kChoices, 'data-long': true}, (v.choices ?? []).map((c, j) =>
         h('div', {class: cls(CHOICE, 'ela-shown'), 'data-state': v.right === j ? 'right' : undefined, 'data-cross': v.cross?.[j] ? 'true' : undefined}, h('span', null, c), v.cross?.[j] ? h('em', null, v.cross[j]) : null)))) : null
       mat.className = 'ela-read ela-read-show'; put(mat, pv.el, side)
     }

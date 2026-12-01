@@ -89,6 +89,9 @@
 .ela-sent[data-state="picked"] { box-shadow: 0 0 0 2px #e0b400; }
 .ela-sent[data-state="right"] { background: #c8f5ea; box-shadow: 0 0 0 2px #00aa98; }
 .ela-shown { cursor: default !important; display: grid; gap: 2px; }
+/* In Show Me the answers are for watching, not tapping: flat, so they do not look like buttons. */
+.ela-lesson .ela-shown { box-shadow: none; border-style: dashed; background: #fbf9ff; }
+.ela-lesson .ela-shown[data-state=right] { border-style: solid; border-color: #00aa98; background: #e3fbf6; }
 .ela-shown[data-cross] span { text-decoration: line-through; text-decoration-thickness: 2px; color: #8a7bb0; }
 .ela-shown[data-cross] { background: #f7f5fb; box-shadow: none; }
 .ela-shown em { font-style: normal; font-size: 13px; font-weight: 900; color: #a04a00; text-transform: uppercase; letter-spacing: .5px; }
