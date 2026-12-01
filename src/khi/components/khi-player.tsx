@@ -30,10 +30,12 @@ export type StudentHooks={
  doneNext?:string
  /** Hippo Know Hows: a narrator outside the card (Hugo) says the Show Me captions and the feedback, so the card does not show them. */
  narrate?:(text:string,mood?:'talk'|'ok'|'miss'|'soft'|'quiet')=>void
+ /** Hippo Know Hows: the narrator's own voice for the Show Me captions (Hugo's recorded voice), in place of the browser's. */
+ say?:(text:string,onEnd?:(spoke:boolean)=>void)=>boolean
  muted?:boolean
 }
 export function StepView({steps,step,compact=false,onNext,student}:{steps:LessonSteps;step:StepNo;compact?:boolean;onNext?:()=>void;student?:StudentHooks}){
- if(step===1||step===5)return <ItemsStep key={step} items={step===1?steps.warmup.items:steps.mastery.items} title={STEP_NAMES[step-1]} mastery={step===5} passMark={steps.mastery.passMark} compact={compact} onNext={onNext} student={student}/>
+ if(step===1||step===5)return <ItemsStep key={step} hear={!!steps.hear} items={step===1?steps.warmup.items:steps.mastery.items} title={STEP_NAMES[step-1]} mastery={step===5} passMark={steps.mastery.passMark} compact={compact} onNext={onNext} student={student}/>
  if(step===2)return <ShowMeStep key="show" steps={steps} compact={compact} onNext={onNext} student={student}/>
  return <PracticeStep key={step} steps={steps} together={step===3} compact={compact} onNext={onNext} student={student}/>
 }
@@ -47,7 +49,15 @@ export function Rich({t}:{t:string}){
 }
 function Next({label,onClick}:{label:string;onClick?:()=>void}){return onClick?<div className={styles.kRow}><span/><button type="button" className={styles.kGo} onClick={onClick}>{label} →</button></div>:null}
 
-function ItemsStep({items,title,mastery,passMark,compact,onNext,student}:{items:Item[];title:string;mastery:boolean;passMark:number;compact:boolean;onNext?:()=>void;student?:StudentHooks}){
+/**
+ * Hear it (Kennady, December 1, 2026: students in Levels 1 and 2 of Fractions may not read well yet). Reads the question, and its
+ * choices, with the same browser voice as Show Me. No service is called. It says so when the device has no voice.
+ */
+function HearIt({text}:{text:string}){
+ const [silent,setSilent]=useState(false)
+ return <p className={styles.kHear}><button type="button" className={styles.kSoft} onClick={()=>setSilent(!speak(spokenCaption(text.replace(/…/g,' ').replace(/\?\./g,'?'))))}>🔊 Hear it</button>{silent&&<span>This device cannot play the sound.</span>}</p>
+}
+function ItemsStep({items,title,mastery,passMark,compact,onNext,student,hear}:{items:Item[];title:string;mastery:boolean;passMark:number;compact:boolean;onNext?:()=>void;student?:StudentHooks;hear?:boolean}){
  const [i,setI]=useState(0),[picked,setPicked]=useState<number|null>(null),[tries,setTries]=useState(0),[right,setRight]=useState(0),[seen,setSeen]=useState<string|null>(null)
  if(!items.length)return <p className={styles.kSub}>Add a question to preview it.</p>
  if(i>=items.length){
@@ -63,6 +73,7 @@ function ItemsStep({items,title,mastery,passMark,compact,onNext,student}:{items:
  return <>
   <h2 className={styles.kTitle}>{student?.itemsTitle??title}</h2><p className={styles.kCount}>{i+1} of {items.length}</p>
   <p className={styles.kPrompt}><Rich t={it.prompt}/></p>
+  {hear&&<HearIt text={[it.prompt,...it.choices].join('. ')}/>}
   {it.scene&&(it.flash?<FlashPicture key={it.id} scene={it.scene} size={compact?'sm':'lg'} shown={done} onSeen={()=>setSeen(it.id)}/>:<div className={styles.kVis}><ToolView scene={it.scene} size={compact?'sm':'lg'}/></div>)}
   {it.say!==undefined&&<SayIt key={it.id} n={it.say} auto={!compact}/>}
   <div className={styles.kChoices} data-long={it.choices.some(c=>c.length>14)||undefined}>{it.choices.map((c,j)=><button key={j} type="button" className={styles.kChoice} data-state={picked===j?(j===it.answer?'right':'wrong'):undefined} disabled={done||wait} onClick={()=>choose(j)}><Rich t={c}/></button>)}</div>
@@ -101,7 +112,7 @@ function ShowMeStep({steps,compact,onNext,student}:{steps:LessonSteps;compact:bo
   if(reduce.current&&at<end){const t=setTimeout(()=>setAt(end),0);return()=>clearTimeout(t)}
   let over=false,t2:ReturnType<typeof setTimeout>|undefined
   const step=()=>{if(over)return;over=true;if(at>=end){setPlaying(false);setWatched(true)}else setAt(a=>a+1)}
-  const talking=voice&&!!caption&&speak(spokenCaption(caption),spoke=>{if(!over)student?.narrate?.(caption,'quiet');t2=setTimeout(step,spoke?350:750)})
+  const talking=voice&&!!caption&&(student?.say??speak)(spokenCaption(caption),spoke=>{if(!over)student?.narrate?.(caption,'quiet');t2=setTimeout(step,spoke?350:750)})
   student?.narrate?.(caption,talking?'talk':'quiet')
   // Without a voice each move shows for a moment. With one, the timer is only a backstop for a browser that never reports the end.
   const t=setTimeout(step,talking?2500+caption.length*110:at>=end?0:750)
@@ -138,8 +149,9 @@ function PracticeStep({steps,together,compact,onNext,student}:{steps:LessonSteps
   if(!first){
    const missed=list.slice(0,i+1).filter(r=>r.result==='help').length
    let row=0;for(let k=i;k>=0&&list[k].result==='help';k--)row++
-   if(row>=rules.missRow){setStop(`${rules.missRow} problems in a row needed help`);return}
-   if(missed>=rules.missTotal){setStop(`${rules.missTotal} problems in this step needed help`);return}
+   // In a Know-How nobody is sent back or stopped: Hugo has explained the answer, and the step goes on.
+   if(!quick&&row>=rules.missRow){setStop(`${rules.missRow} problems in a row needed help`);return}
+   if(!quick&&missed>=rules.missTotal){setStop(`${rules.missTotal} problems in this step needed help`);return}
    const add=quick?0:Math.min(list[i].p.kind==='why'?1:rules.addPerMiss,rules.maxExtra-extras)/* a sentence to finish comes back once, not twice */;list.splice(i+1,0,...Array.from({length:Math.max(0,add)},(_,k)=>({p:likeProblem(list[i].p,extras+k+1)})));setExtras(extras+Math.max(0,add))
   }
   setRuns(list)
@@ -148,6 +160,8 @@ function PracticeStep({steps,together,compact,onNext,student}:{steps:LessonSteps
   student?.narrate?.('','quiet')   // Hippo Know Hows: a new problem clears what Hugo said about the last one
   if(quick){const done=runs.slice(0,i+1);if(done.length>=rules.finishStreak&&done.slice(-rules.finishStreak).every(r=>r.result==='first')){student?.narrate?.(together?'Nice building! Now try it on your own.':'You did it! You built it all by yourself.','ok');setRuns(done);setI(done.length);return}}
   if(i<runs.length-1){setI(i+1);return}
+  // A Know-How step always ends with its last problem, two in a row or not: no student is kept in it.
+  if(quick){student?.narrate?.(together?'Good work. Now try it on your own.':'Good work. You finished it.','ok');setI(runs.length);return}
   const tail=runs.slice(-rules.finishStreak)
   if(runs.length>=rules.finishStreak&&tail.every(r=>r.result==='first')){student?.narrate?.(together?'Nice building! Now try it on your own.':'You did it! You built it all by yourself.','ok');setI(i+1);return}
   if(extras>=rules.maxExtra){setStop(`${rules.maxExtra} extra problems without ${rules.finishStreak} right in a row`);return}
@@ -224,6 +238,29 @@ function HearBody({p,solved,onWin,onMiss,auto}:BodyProps&{auto:boolean}){
   <div className={styles.kChoices}>{choices.map(n=><button key={n} type="button" className={styles.kChoice} data-state={picked===n?(n===t?'right':'wrong'):undefined} disabled={solved} onClick={()=>pick(n)}>{fmt(n)}</button>)}</div>
  </>
 }
+/**
+ * Hippo Know Hows, from JV (December 1, 2026): "we can't have any place where a student can get stuck by not answering correctly. After X
+ * number of attempts, Hugo explains the correct answer and they move on. Probably should have some guess detectors ... to avoid fast
+ * clicking to get the answer to move on ... Should be faster and more enjoyable to get it correct vs waiting to answer and listening to
+ * Hugo's explanation."
+ * - A right answer moves on at once.
+ * - A miss pauses the problem while Hugo gives the hint. A miss that came very fast is a guess: the pause is longer and Hugo says to slow down.
+ * - After KH_TRIES misses Hugo explains the answer, the answer is shown where the tool can show it, and Next opens once he has said it.
+ * These are on only inside the Know-How frame (a narrator is passed in).
+ */
+export const KH_TRIES=2,KH_FAST_MS=2500
+export const khPauseMs=(text:string,guess:boolean)=>Math.min(8000,Math.max(3000,1500+text.length*50))+(guess?2500:0)
+export const khExplainMs=(text:string)=>Math.min(12000,Math.max(6000,2500+text.length*55))
+/** The pause after a miss or an explanation: `hold` is true while the problem cannot be touched. `fast()` says whether this answer came too quickly to be a real try. */
+function useKnowHowHold(on:boolean){
+ const [hold,setHold]=useState(false),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),since=useRef(0)
+ useEffect(()=>{since.current=Date.now();return()=>clearTimeout(timer.current)},[])
+ const pause=(ms:number)=>{if(!on)return;clearTimeout(timer.current);setHold(true);timer.current=setTimeout(()=>{since.current=Date.now();setHold(false)},ms)}
+ const fast=()=>on&&Date.now()-since.current<KH_FAST_MS
+ return {hold,pause,fast}
+}
+/** Wraps a problem in the Know-How frame so a pause really stops every tap; outside the frame the problem is drawn as it always was. */
+function KnowHowWork({on,hold,children}:{on:boolean;hold:boolean;children:React.ReactNode}){return on?<div className={hold?'kxWork kxHold':'kxWork'} inert={hold||undefined}>{children}</div>:<>{children}</>}
 type ProblemProps={run:Run;index:number;total:number;runs:Run[];steps:LessonSteps;tool:LessonSteps['together']['tool'];guided:boolean;title:string;compact:boolean;onDone:(first:boolean)=>void;onNext:()=>void;student?:StudentHooks}
 /** The answer boxes for a fraction: a top number over a bottom number and, for a mixed number, a whole number in front. */
 function FracBox({id,vals,set,whole,disabled,label}:{id:string;vals:Record<string,string>;set:(k:string,v:string)=>void;whole?:boolean;disabled:boolean;label:string}){
@@ -245,7 +282,10 @@ function FractionProblem({run,index,total,runs,steps,tool,guided,title,compact,o
  const win=(text:string)=>{setSolved(true);setHelpNode(null);setMsg({ok:true,text});onDone(misses===0)}
  // Without models (Kennady, December 1, 2026: "models show back up if they miss the problem"): the bars stay away until the first miss.
  const showModel=!p.noModel||misses>0
- const miss=(said:string)=>{const m=misses+1,text=p.noModel&&misses===0?`${said} The bars are here now. Use them to check.`:said;setMisses(m);setMsg({ok:false,text});const h=student?.help?.({misses:m,text,p,tool,scene:p.kind==='build'?scene:null});setHelpNode(h?.show??null);if(h?.stop){const stop=h.stop;setDetour(()=>stop)}}
+ const kh=!!student?.narrate,{hold,pause,fast}=useKnowHowHold(kh)
+ // Hugo explains the answer: the right side or sentence is marked, and the problem is over.
+ const explain=()=>{const text=`Let me show you. ${fractionWin(p,tool).replace(/^Yes!\s*/,'')}`;setSolved(true);setHelpNode(null);if(p.kind==='why'&&p.answer!==undefined)setPicked(p.answer);else if(sides)setPicked(sides.answer);setMsg({ok:'soft',text});pause(khExplainMs(text));onDone(false)}
+ const miss=(said:string)=>{const m=misses+1,guess=fast(),text=(guess?'Slow down and take your time. ':'')+(p.noModel&&misses===0?`${said} The bars are here now. Use them to check.`:said);setMisses(m);if(kh&&m>=KH_TRIES){explain();return}setMsg({ok:false,text});pause(khPauseMs(text,guess));const h=student?.help?.({misses:m,text,p,tool,scene:p.kind==='build'?scene:null});setHelpNode(h?.show??null);if(h?.stop){const stop=h.stop;setDetour(()=>stop)}}
  const nudge=(text:string)=>{setHelpNode(null);setMsg({ok:'soft',text})}
  const answer=(c:FracCheck,parts?:number[])=>{if(c.ok==='right')win(fractionWin(p,tool,parts));else if(c.ok==='nudge')nudge(c.note);else miss(hint(c.hint==='fracName'&&tool==='CTR'?'fracGroup':c.hint))}
  const open=p.kind==='parts'&&partsOpen(p),gaps=open?[0,1]:p.gaps??[],asksMixed=p.kind==='parts'&&!!p.mixed&&!p.way
@@ -282,10 +322,11 @@ function FractionProblem({run,index,total,runs,steps,tool,guided,title,compact,o
  if(detour)return <>{detour(()=>{setDetour(null);setHelpNode(null);setMsg(null)})}</>
  const coach=guided?fractionCoach(p,tool):null,nums=open?[0,0]:p.nums??[p.target]
  const bigTarget=!!student?.narrate&&p.kind==='build'&&fractionPrompt(p,tool).includes(fracText(p.target,den,!!p.mixed))
- return <>
+ return <KnowHowWork on={kh} hold={hold}>
   {!student?.narrate&&<h2 className={styles.kTitle}>{title}</h2>}
   <div className={styles.kDots} aria-label={`Problem ${index+1} of ${total}`}>{runs.map((r,k)=><i key={k} data-state={r.result??(k===index?'now':'')}/>)}<span>Finish with {steps.rules.finishStreak} right in a row</span></div>
   {student?.narrate?<BigPrompt t={fractionPrompt(p,tool)}/>:<p className={styles.kPrompt}><Rich t={fractionPrompt(p,tool)}/></p>}
+  {steps.hear&&<HearIt text={[fractionPrompt(p,tool),...(p.kind==='why'?p.choices??[]:[])].join('. ')}/>}
   {coach&&<p className={styles.kCoach}><Rich t={coach}/></p>}
   {p.kind==='why'?<>
     {scene&&<div className={styles.kVis}><ToolView scene={scene} size={size}/></div>}
@@ -322,7 +363,7 @@ function FractionProblem({run,index,total,runs,steps,tool,guided,title,compact,o
       :(p.kind==='read'||p.kind==='fact')&&<form className={styles.kTray} onSubmit={e=>{e.preventDefault();check()}}><FracBox id="a" vals={vals} set={setVal} whole={!!p.mixed} disabled={solved} label="Your answer"/><button className={styles.kGo} disabled={solved}>Check</button></form>}</>}
   <div aria-live="polite">{msg&&!student?.narrate&&(msg.ok===false&&helpNode?helpNode:<div className={styles.kFb} data-ok={String(msg.ok)}>{msg.ok===false&&<b>Not quite. </b>}<Rich t={msg.text}/></div>)}</div>
   <div className={styles.kRow}>{p.kind==='build'&&!solved?<><span/><button type="button" className={styles.kGo} onClick={check}>Check</button></>:<span/>}{solved&&<span className={styles.kRowGroup}>{sentence&&<button type="button" className={styles.kSoft} onClick={()=>speak(spokenCaption((msg?.text??'').replace(/^Yes!\s*/,'')))}>🔊 Hear it</button>}<button type="button" className={styles.kGo} onClick={onNext}>Next →</button></span>}</div>
- </>
+ </KnowHowWork>
 }
 function Problem1({run,index,total,runs,steps,tool,guided,title,compact,onDone,onNext,student}:ProblemProps){
  const p=run.p,size=compact?'sm':'lg'
@@ -345,7 +386,24 @@ function Problem1({run,index,total,runs,steps,tool,guided,title,compact,onDone,o
  // With a student app's help ladder, a miss can show its own help, or stop the problem for a Building blocks detour and come back to it.
  const [helpNode,setHelpNode]=useState<React.ReactNode>(null),[detour,setDetour]=useState<((back:()=>void)=>React.ReactNode)|null>(null)
  const win=(text:string)=>{setSolved(true);setHelpNode(null);setMsg({ok:true,text});onDone(misses===0&&!peeked)}
- const miss=(text:string)=>{const m=misses+1;setMisses(m);setMsg({ok:false,text});const h=student?.help?.({misses:m,text,p,tool,scene:p.kind==='build'||p.kind==='change'?scene:null});setHelpNode(h?.show??null);if(h?.stop){const stop=h.stop;setDetour(()=>stop)}}
+ const kh=!!student?.narrate,{hold,pause,fast}=useKnowHowHold(kh)
+ // Hugo explains the answer: it is shown on the tool, typed into the box or marked, and the problem is over.
+ const explain=()=>{
+  const a=p.target,b=p.other??a,place=tool==='B10'||tool==='PVC'||tool==='US'
+  const line=p.kind==='compare'?(a===b?`${fmt(a)} and ${fmt(b)} are the same.`:`${fmt(Math.max(a,b))} is more than ${fmt(Math.min(a,b))}.`)
+   :p.kind==='fact'?`${p.start} ${p.op==='-'?'−':'+'} ${p.other} = ${fmt(a)}.`
+   :p.kind==='fill'?`The numbers are ${numberRun(fillSeq(p))}.`
+   :p.kind==='count'?`The count ends at ${fmt(a)}.`
+   :p.kind==='match'?'Each number goes with its own picture.'
+   :p.set?`There are ${fmt(a)} ${lookWord(p.set.look,a)}.`
+   :place&&(p.kind==='build'||p.kind==='read')?placeWin(a,!!p.sticks).replace(/^Yes!\s*/,'')
+   :`The answer is ${fmt(a)}.`
+  const text=`Let me show you. ${line}`
+  setSolved(true);setHelpNode(null)
+  if((p.kind==='build'||p.kind==='change')&&!p.set)setScene(stick(shownScene(tool,a)));else if(p.kind==='read'||p.kind==='fact')setTyped(fmt(a));else if(p.kind==='compare')setPicked(compareAnswer(p))
+  setMsg({ok:'soft',text});pause(khExplainMs(text));onDone(false)
+ }
+ const miss=(said:string)=>{const m=misses+1,guess=fast(),text=(guess?'Slow down and take your time. ':'')+said;setMisses(m);if(kh&&m>=KH_TRIES){explain();return}setMsg({ok:false,text});pause(khPauseMs(text,guess));const h=student?.help?.({misses:m,text,p,tool,scene:p.kind==='build'||p.kind==='change'?scene:null});setHelpNode(h?.show??null);if(h?.stop){const stop=h.stop;setDetour(()=>stop)}}
  const prompt=round===2&&p.set?`The ${lookWord(p.set.look)} moved around. How many now?`:p.set&&(p.kind==='read'||p.kind==='build')?problemPrompt(p):p.kind==='read'?(tool==='NL'?'What number is the marker on?':tool==='HB'?'Which number is hidden?':tool==='LC'?'How many cubes?':tool==='B10'?(p.sticks?'What number do the sticks show? Count the bundles of ten first.':p.target>99?'What number do the blocks show? Start with the biggest pieces.':'What number do the blocks show? Count the tens first.'):tool==='PVC'?(p.disks?'What number do the disks show? Count the disks in each place.':decimalsOf(p.target)>0?'What decimal does the chart show?':'What number does the chart show?'):tool==='US'?'What decimal is shaded?':tool==='UT'?'How many tiles?':'How many counters?')
   :p.kind==='build'?(guided?guidePrompt(tool,scene,p.target,!!p.sticks,!!p.disks):buildPrompt(tool,p.target,!!p.sticks,!!p.disks)):problemPrompt(p)
  const jump=COUNT_BYS.some(x=>x===p.other)?p.other!:1,jumpWord=({2:'two',5:'five',10:'ten',100:'one hundred',1000:'one thousand',10000:'ten thousand'} as Record<number,string>)[jump]??''
@@ -378,7 +436,7 @@ function Problem1({run,index,total,runs,steps,tool,guided,title,compact,onDone,o
  const sets=tool==='TF'||tool==='CTR'||tool==='LC'
  const bigTarget=!!student?.narrate&&p.kind==='build'&&prompt.includes(fmt(p.target))
  if(detour)return <>{detour(()=>{setDetour(null);setHelpNode(null);setMsg(null)})}</>
- return <>
+ return <KnowHowWork on={kh} hold={hold}>
   {!student?.narrate&&<h2 className={styles.kTitle}>{title}</h2>}
   <div className={styles.kDots} aria-label={`Problem ${index+1} of ${total}`}>{runs.map((r,k)=><i key={k} data-state={r.result??(k===index?'now':'')}/>)}<span>Finish with {steps.rules.finishStreak} right in a row</span></div>
   {student?.narrate?<BigPrompt t={prompt}/>:<p className={styles.kPrompt}>{prompt}</p>}
@@ -397,7 +455,7 @@ function Problem1({run,index,total,runs,steps,tool,guided,title,compact,onDone,o
   {(p.kind==='read'||p.kind==='fact')&&<form className={styles.kTray} onSubmit={e=>{e.preventDefault();check()}}><input className={styles.kNum} value={typed} onChange={e=>setTyped(e.target.value)} inputMode={decimalsOf(p.target)>0?"decimal":"numeric"} aria-label="Your answer" disabled={solved}/><button className={styles.kGo} disabled={solved}>Check</button></form>}
   <div aria-live="polite">{msg&&!student?.narrate&&(!msg.ok&&helpNode?helpNode:<div className={styles.kFb} data-ok={msg.ok}>{msg.ok?msg.text:<><b>Not quite.</b> {msg.text}</>}</div>)}</div>
   <div className={styles.kRow}>{(p.kind==='build'||p.kind==='change')&&!solved?<><span/><button type="button" className={styles.kGo} onClick={check}>Check</button></>:<span/>}{solved&&<button type="button" className={styles.kGo} onClick={onNext}>Next →</button>}</div>
- </>
+ </KnowHowWork>
 }
 /** "4 tens and 7 ones" (or bundles of ten and sticks), with the hundred when there is one. */
 function tensOnes(n:number,sticks:boolean){const d=b10Of(n),ten=sticks?['bundle of ten','bundles of ten']:['ten','tens'],one=sticks?['stick','sticks']:['one','ones'],big=[d.thousands?`${d.thousands} thousand${d.thousands===1?'':'s'}`:'',d.hundreds||d.thousands?`${d.hundreds} hundred${d.hundreds===1?'':'s'}`:''].filter(Boolean).join(', ');return `${big?big+', ':''}${d.tens} ${ten[d.tens===1?0:1]} and ${d.ones} ${one[d.ones===1?0:1]}`}

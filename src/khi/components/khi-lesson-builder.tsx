@@ -166,6 +166,7 @@ export function ShowMeEditor({steps,tools,map,sets,edit}:{steps:LessonSteps;tool
    {s.moves.length<60&&<button type="button" className={styles.btn} onClick={()=>edit(x=>{x.showMe.moves.push({id:nid('m'),act:'say',value:0,caption:'New caption'});return x})}>+ Add move</button>}
   </div>
   <label className={styles.crow}><input type="checkbox" checked={s.readAloud} onChange={e=>edit(x=>{x.showMe.readAloud=e.target.checked;return x})}/> Read each caption aloud (students can turn the sound off)</label>
+  <label className={styles.crow}><input type="checkbox" checked={!!steps.hear} onChange={e=>edit(x=>{if(e.target.checked)x.hear=true;else delete x.hear;return x})}/> Give every question in this lesson a Hear it button (for students who are still learning to read)</label>
  </>
 }
 /** A subtraction fact never goes below zero; the answer follows the two numbers. */

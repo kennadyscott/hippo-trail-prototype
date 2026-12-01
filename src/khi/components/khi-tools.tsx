@@ -6,7 +6,7 @@
  * thumbnail; 'lg' is the student look with kid-sized tap targets.
  */
 import {useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent} from 'react'
-import {type FBRow, type FSWay, fcMove, fcPieces, fsCrossCuts, FS_WAYS, FS_WAY_NAMES, fsMove, fsParts, fsWays, PLACE_NAMES, PVC_MAX, B10_MAX, UT_MAX, FB_DENS, FB_MAX, GROUP_WORDS, fbMove, pieceName, rowCut, rowPieces, nlBuilt, nlParts, nlSecond, nlString, nlTypedParts, pileEach, pileSpot, type PileLook, type Scene} from '@/lib/khi-steps'
+import {type FBRow, type FSWay, fcMove, fcPieces, fsCrossCuts, unevenCuts, FS_WAYS, FS_WAY_NAMES, fsMove, fsParts, fsWays, PLACE_NAMES, PVC_MAX, B10_MAX, UT_MAX, FB_DENS, FB_MAX, GROUP_WORDS, fbMove, pieceName, rowCut, rowPieces, nlBuilt, nlParts, nlSecond, nlString, nlTypedParts, pileEach, pileSpot, type PileLook, type Scene} from '@/lib/khi-steps'
 import styles from './khi-tools.module.css'
 
 type Size = 'sm' | 'lg'
@@ -745,7 +745,7 @@ function FractionBars({scene, onChange}: Props<'FB'>) {
   const go = (act: Parameters<typeof fbMove>[1], value = 1) => onChange?.(fbMove(scene, act, value))
   const names = pieceName(den), one = pieceName(den, 1), loose = fill.length - joined * den, full = den > 1 && fill.length - out >= (joined + 1) * den
   const tight = den > 8 || (wholes > 1 && den > 5), width = (size?: number) => ({width: `calc(var(--fb-w) * ${(size ?? 100) / 100})`})
-  const recut = (d: number) => { if (!onChange || d === den) return; if (fill.length && d % den === 0) { go('cut', d); return } onChange({tool: 'FB', den: d, wholes, fill: [], ...(scene.size ? {size: scene.size} : {}), ...(scene.ref ? {ref: scene.ref} : {}), ...(scene.can ? {can: scene.can} : {})}) }
+  const recut = (d: number) => { if (!onChange || d === den) return; if (fill.length && d % den === 0) { go('cut', d); return } onChange({tool: 'FB', den: d, wholes, fill: [], ...(scene.size ? {size: scene.size} : {}), ...(scene.ref ? {ref: scene.ref} : {}), ...(scene.can ? {can: scene.can} : {}), ...(scene.plain ? {plain: true} : {})}) }
   // Fractions on bars of their own (unlike denominators): each can be cut into smaller pieces, and once the pieces match they go together.
   const rows = scene.rows ?? [], canRecut = can.has('recut') && !!onChange, together = rows.length > 0 && !scene.bare && !scene.base && fill.length > 0
   const [note, setNote] = useState(''), cutsFor = (d: number) => FB_DENS.filter(x => x > 1 && x % d === 0)
@@ -757,7 +757,7 @@ function FractionBars({scene, onChange}: Props<'FB'>) {
         {scene.base !== undefined && <span className={styles.fbCap}>Take away</span>}
         <div className={styles.fbRowBars}>
           {Array.from({length: whole}, (_, k) => <div key={k} className={styles.fbBar} style={width(scene.size)} data-whole="true" data-color={color}><span>1</span></div>)}
-          {(rest > 0 || whole === 0) && <div className={styles.fbBar} style={width(scene.size)}>{Array.from({length: c}, (_, k) => <span key={k} className={styles.fbPiece} data-color={k < rest ? color : undefined}>{k < rest && !thin && <UnitLabel den={c} />}</span>)}</div>}
+          {(rest > 0 || whole === 0) && <div className={styles.fbBar} style={width(scene.size)}>{Array.from({length: c}, (_, k) => <span key={k} className={styles.fbPiece} data-color={k < rest ? color : undefined}>{k < rest && !thin && !scene.plain && <UnitLabel den={c} />}</span>)}</div>}
         </div>
         {canRecut && !together && (
           <div className={styles.fbCut} role="group" aria-label={`Cut fraction bar ${i + 1} into smaller pieces`}>
@@ -804,7 +804,7 @@ function FractionBars({scene, onChange}: Props<'FB'>) {
       )}
       {scene.ref && (
         <div className={styles.fbBar} style={width(scene.ref.size)}>
-          {Array.from({length: scene.ref.den}, (_, i) => <span key={i} className={styles.fbPiece} data-color={i < scene.ref!.n ? 3 : undefined}>{i < scene.ref!.n && (scene.ref!.den <= 8) && <UnitLabel den={scene.ref!.den} />}</span>)}
+          {Array.from({length: scene.ref.den}, (_, i) => <span key={i} className={styles.fbPiece} data-color={i < scene.ref!.n ? 3 : undefined}>{i < scene.ref!.n && (scene.ref!.den <= 8) && !scene.plain && <UnitLabel den={scene.ref!.den} />}</span>)}
         </div>
       )}
       {rows.length > 0 && scene.base !== undefined && <span className={styles.fbCap}>Start with</span>}
@@ -815,7 +815,7 @@ function FractionBars({scene, onChange}: Props<'FB'>) {
             <div key={b} className={styles.fbBar} style={width(scene.size)}>
               {Array.from({length: den}, (_, i) => {
                 const s = b * den + i, on = s < fill.length, crossed = on && s >= fill.length - out
-                const inner = on && !tight ? <UnitLabel den={den} /> : null
+                const inner = on && !tight && !scene.plain ? <UnitLabel den={den} /> : null
                 return onChange
                   ? <button key={s} type="button" className={styles.fbPiece} data-color={on ? fill[s] : undefined} data-out={crossed || undefined} onClick={() => tap(s)}
                       aria-label={`${wholes > 1 ? `Bar ${b + 1}, ` : ''}piece ${i + 1} of ${den}: ${on ? `${crossed ? 'crossed out' : fill[s] === 2 ? 'second color' : 'shaded'}` : 'empty'}`}>{inner}</button>
@@ -872,11 +872,11 @@ function FractionBars({scene, onChange}: Props<'FB'>) {
 }
 
 /** One square of a fraction square: its equal parts as shapes, shaded or not, with an optional grid of small squares laid over it. */
-function Square({den, way, fill, dots, first, onTap, label}: {den: number; way: FSWay; fill: number[]; dots?: number; first?: boolean; onTap?: (i: number) => void; label: string}) {
+function Square({den, way, fill, dots, first, uneven, onTap, label}: {den: number; way: FSWay; fill: number[]; dots?: number; first?: boolean; uneven?: boolean; onTap?: (i: number) => void; label: string}) {
   const pts = (p: Array<[number, number]>) => p.map(([x, y]) => `${x * 100},${y * 100}`).join(' ')
   return (
     <svg className={styles.fsSquare} viewBox="-2 -2 104 104" role={onTap ? 'group' : undefined} aria-label={onTap ? label : undefined} aria-hidden={onTap ? undefined : true}>
-      {fsParts(den, way).map((p, i) => {
+      {fsParts(den, way, uneven).map((p, i) => {
         const on = fill.includes(i)
         return onTap
           ? <polygon key={i} points={pts(p)} className={styles.fsPart} data-on={on || undefined} data-tap="true" role="button" tabIndex={0} aria-label={`Part ${i + 1} of ${den}: ${on ? 'shaded' : 'empty'}`}
@@ -924,8 +924,8 @@ function FractionSquares({scene, onChange}: Props<'FS'>) {
   return (
     <div className={styles.fs}>
       <div className={styles.fsRow}>
-        {scene.ref && <figure className={styles.fsFig}><Square den={scene.ref.den} way={scene.ref.way} fill={scene.ref.fill} dots={scene.dots} first label="The first square" /><figcaption>First square</figcaption></figure>}
-        <figure className={styles.fsFig}><Square den={scene.den} way={scene.way} fill={scene.fill} dots={scene.dots} onTap={live ? i => go('toggle', i) : undefined} label={scene.ref ? 'The second square' : 'The square'} />{scene.ref && <figcaption>Second square</figcaption>}</figure>
+        {scene.ref && <figure className={styles.fsFig}><Square den={scene.ref.den} way={scene.ref.way} fill={scene.ref.fill} dots={scene.dots} uneven={scene.ref.uneven} first label="The first square" /><figcaption>First square</figcaption></figure>}
+        <figure className={styles.fsFig}><Square den={scene.den} way={scene.way} fill={scene.fill} dots={scene.dots} uneven={scene.uneven} onTap={live ? i => go('toggle', i) : undefined} label={scene.ref ? 'The second square' : 'The square'} />{scene.ref && <figcaption>Second square</figcaption>}</figure>
       </div>
       {onChange && can.has('split') && (
         <div className={styles.fbControls}>
@@ -946,9 +946,11 @@ function FractionSquares({scene, onChange}: Props<'FS'>) {
 }
 
 /** One fraction circle: a whole cut into equal pieces from the top, clockwise. `fill` is the color of each piece (0 is empty). */
-function Circle({den, fill, first, big, onTap, label}: {den: number; fill: number[]; first?: boolean; big: boolean; onTap?: (i: number) => void; label: string}) {
-  const R = 46, at = (k: number): [number, number] => { const a = (k / den) * Math.PI * 2 - Math.PI / 2; return [50 + R * Math.cos(a), 50 + R * Math.sin(a)] }
-  const wedge = (i: number) => { const [x0, y0] = at(i), [x1, y1] = at(i + 1); return `M50,50 L${x0},${y0} A${R},${R} 0 ${den === 2 ? 1 : 0} 1 ${x1},${y1} Z` }
+function Circle({den, fill, first, big, uneven, onTap, label}: {den: number; fill: number[]; first?: boolean; big: boolean; uneven?: boolean; onTap?: (i: number) => void; label: string}) {
+  // Pieces that are not equal (a non-example) are cut at uneven angles; such a circle never carries labels.
+  const cuts = uneven && den > 1 ? unevenCuts(den) : null
+  const R = 46, at = (k: number): [number, number] => { const a = (cuts ? cuts[k] : k / den) * Math.PI * 2 - Math.PI / 2; return [50 + R * Math.cos(a), 50 + R * Math.sin(a)] }
+  const wedge = (i: number) => { const [x0, y0] = at(i), [x1, y1] = at(i + 1); return `M50,50 L${x0},${y0} A${R},${R} 0 ${(cuts ? cuts[i + 1] - cuts[i] : 1 / den) > 0.5 ? 1 : 0} 1 ${x1},${y1} Z` }
   const mid = (i: number): [number, number] => { const a = ((i + 0.5) / den) * Math.PI * 2 - Math.PI / 2, r = den === 2 ? R * 0.5 : R * 0.64; return [50 + r * Math.cos(a), 50 + r * Math.sin(a)] }
   const tap = (i: number) => (onTap ? {role: 'button', tabIndex: 0, 'data-tap': 'true', 'aria-label': `Piece ${i + 1} of ${den}: ${fill[i] === 2 ? 'second color' : fill[i] ? 'shaded' : 'empty'}`, onClick: () => onTap(i),
     onKeyDown: (e: KeyboardEvent<SVGElement>) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(i) } }} : {})
@@ -957,7 +959,7 @@ function Circle({den, fill, first, big, onTap, label}: {den: number; fill: numbe
       {den === 1
         ? <circle cx={50} cy={50} r={R} className={styles.fcPiece} data-color={fill[0] ? (first ? 3 : fill[0]) : undefined} {...tap(0)} />
         : Array.from({length: den}, (_, i) => <path key={i} d={wedge(i)} className={styles.fcPiece} data-color={fill[i] ? (first ? 3 : fill[i]) : undefined} {...tap(i)} />)}
-      {big && den > 1 && den <= 8 && Array.from({length: den}, (_, i) => { const [x, y] = mid(i); return fill[i] ? <g key={i} className={styles.fcUnit} aria-hidden="true"><text x={x} y={y - 1.2} textAnchor="middle">1</text><line x1={x - 3} x2={x + 3} y1={y + 0.2} y2={y + 0.2} /><text x={x} y={y + 6.6} textAnchor="middle">{den}</text></g> : null })}
+      {big && !cuts && den > 1 && den <= 8 && Array.from({length: den}, (_, i) => { const [x, y] = mid(i); return fill[i] ? <g key={i} className={styles.fcUnit} aria-hidden="true"><text x={x} y={y - 1.2} textAnchor="middle">1</text><line x1={x - 3} x2={x + 3} y1={y + 0.2} y2={y + 0.2} /><text x={x} y={y + 6.6} textAnchor="middle">{den}</text></g> : null })}
       <circle cx={50} cy={50} r={R} className={styles.fcEdge} />
     </svg>
   )
@@ -976,10 +978,10 @@ function FractionCircles({scene, onChange}: Props<'FC'>) {
   return (
     <div className={styles.fc}>
       <div className={styles.fsRow}>
-        {scene.ref && <figure className={styles.fsFig}><Circle den={scene.ref.den} fill={Array.from({length: scene.ref.den}, (_, i) => (i < scene.ref!.n ? 1 : 0))} first big label="The first circle" /><figcaption>First circle</figcaption></figure>}
+        {scene.ref && <figure className={styles.fsFig}><Circle den={scene.ref.den} fill={Array.from({length: scene.ref.den}, (_, i) => (i < scene.ref!.n ? 1 : 0))} first big={!scene.plain} uneven={scene.ref.uneven} label="The first circle" /><figcaption>First circle</figcaption></figure>}
         {Array.from({length: wholes}, (_, w) => (
           <figure key={w} className={styles.fsFig}>
-            <Circle den={den} fill={scene.fill.slice(w * den, (w + 1) * den)} big onTap={live ? i => onChange!(fcMove(scene, 'toggle', w * den + i, color)) : undefined} label={wholes > 1 ? `Circle ${w + 1}` : scene.ref ? 'The second circle' : 'The circle'} />
+            <Circle den={den} fill={scene.fill.slice(w * den, (w + 1) * den)} big={!scene.plain} uneven={scene.uneven} onTap={live ? i => onChange!(fcMove(scene, 'toggle', w * den + i, color)) : undefined} label={wholes > 1 ? `Circle ${w + 1}` : scene.ref ? 'The second circle' : 'The circle'} />
             {scene.ref && wholes === 1 && <figcaption>Second circle</figcaption>}
           </figure>
         ))}

@@ -36,9 +36,9 @@ export type Scene =
   | { tool: 'PVC'; top: number; low: number; digits: number[]; disks?: boolean }
   | { tool: 'US'; wholes: number; parts: 10 | 100; shaded: number[] }
   | { tool: 'UT'; cols: number; rows: number; tiles: number[]; tint?: Record<string, 2 | 3 | 4>; cover?: [number, number] }
-  | { tool: 'FB'; den: number; wholes: number; fill: number[]; out?: number; joined?: number; outW?: number; size?: number; ref?: FBRef; can?: FBCan[]; rows?: FBRow[]; base?: number; bare?: boolean; cover?: boolean; wall?: FBWallRow[] }
-  | { tool: 'FS'; den: number; way: FSWay; fill: number[]; ref?: FSRef; dots?: number; can?: FSCan[]; cross?: { den: number; n: number } }
-  | { tool: 'FC'; den: number; wholes: number; fill: number[]; ref?: FCRef; can?: FCCan[] }
+  | { tool: 'FB'; den: number; wholes: number; fill: number[]; out?: number; joined?: number; outW?: number; size?: number; ref?: FBRef; can?: FBCan[]; rows?: FBRow[]; base?: number; bare?: boolean; cover?: boolean; wall?: FBWallRow[]; plain?: boolean }
+  | { tool: 'FS'; den: number; way: FSWay; fill: number[]; ref?: FSRef; dots?: number; can?: FSCan[]; cross?: { den: number; n: number }; uneven?: boolean }
+  | { tool: 'FC'; den: number; wholes: number; fill: number[]; ref?: FCRef; can?: FCCan[]; uneven?: boolean; plain?: boolean }
 /**
  * Fraction bars (tool FB; plan agreed with Kennady, November 30, 2026). Each bar is one whole, cut into `den` equal pieces (den 1 is a bar
  * that is not cut yet). `fill` lists the pieces on the bars from the left, each in the first or second color (1 or 2), so two addends or
@@ -79,6 +79,9 @@ export const rowPieces = (r: FBRow): number => r.n * rowCut(r) / r.den
  * cross (December 1, 2026, the area model for multiplying and dividing fractions): a square split side by side is cut the other way too,
  * into cross.den equal rows, and the top cross.n rows of the shaded columns are shaded twice. With 3 of 4 columns shaded, a cross of 3
  * rows with 2 taken shows 2/3 of 3/4: 6 of the 12 parts. can cross = the student chooses how many rows to cut.
+ * uneven (Levels 1 and 2, December 1, 2026): the parts are drawn in different sizes, for "are these equal parts?" and non-examples of
+ * halves, fourths and eighths. An uneven square or circle is a picture to judge, never a model to count on. plain (bars and circles): the
+ * pieces carry no number labels, for the grades that name fractions in words only.
  * Counters (CTR) can sit in `groups` equal groups, for a fraction of a group: 8 counters in 4 groups, 3 groups red, is 3/4 of 8.
  */
 export const FS_WAYS = ['cols', 'rows', 'grid', 'diag'] as const
@@ -86,12 +89,28 @@ export type FSWay = typeof FS_WAYS[number]
 export const FS_WAY_NAMES: Record<FSWay, string> = { cols: 'Side by side', rows: 'Top to bottom', grid: 'Two rows', diag: 'Corner to corner' }
 export const FS_CAN = ['split', 'given', 'cross'] as const
 export type FSCan = typeof FS_CAN[number]
-export type FSRef = { den: number; way: FSWay; fill: number[] }
+export type FSRef = { den: number; way: FSWay; fill: number[]; uneven?: boolean }
 /** The ways a square can be split into `den` equal parts: two rows need an even number, corner to corner works for 2, 4 and 8. */
 export const fsWays = (den: number): FSWay[] => (den < 2 ? ['cols'] : FS_WAYS.filter(w => w === 'cols' || w === 'rows' || (w === 'grid' ? den >= 4 && den % 2 === 0 : den === 2 || den === 4 || den === 8)))
 /** The outline of each part of a square split into `den` parts, as corners on a square that runs from 0 to 1 across and down. */
-export function fsParts(den: number, way: FSWay): Array<Array<[number, number]>> {
+/** Where `n` parts that are NOT equal are cut, from 0 to 1: every part clearly a different size from its neighbour. */
+export function unevenCuts(n: number): number[] {
+  const w = Array.from({ length: Math.max(1, n) }, (_, i) => [0.6, 1.45, 0.85, 1.1][i % 4]), total = w.reduce((a, b) => a + b, 0); let at = 0
+  return [0, ...w.map(x => (at += x / total))].map(x => Math.round(x * 1000) / 1000)
+}
+export function fsParts(den: number, way: FSWay, uneven = false): Array<Array<[number, number]>> {
   const d = Math.max(1, Math.round(den)), w = fsWays(d).includes(way) ? way : 'cols', box = (x0: number, y0: number, x1: number, y1: number): Array<[number, number]> => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+  if (uneven && d > 1) {
+    const c = unevenCuts(w === 'grid' ? d / 2 : d)
+    if (w === 'rows') return Array.from({ length: d }, (_, i) => box(0, c[i], 1, c[i + 1]))
+    if (w === 'grid') return Array.from({ length: d }, (_, i) => { const k = i % (d / 2), top = i < d / 2; return box(c[k], top ? 0 : 0.38, c[k + 1], top ? 0.38 : 1) })
+    if (w === 'diag') {
+      if (d === 2) return [[[0, 0], [1, 0], [1, 0.62]], [[0, 0], [1, 0.62], [1, 1], [0, 1]]]
+      const rim: Array<[number, number]> = d === 4 ? [[0, 0], [1, 0], [1, 1], [0, 1]] : [[0, 0], [0.5, 0], [1, 0], [1, 0.5], [1, 1], [0.5, 1], [0, 1], [0, 0.5]]
+      return rim.map((p, i) => [[0.36, 0.62], p, rim[(i + 1) % rim.length]])
+    }
+    return Array.from({ length: d }, (_, i) => box(c[i], 0, c[i + 1], 1))
+  }
   if (w === 'rows') return Array.from({ length: d }, (_, i) => box(0, i / d, 1, (i + 1) / d))
   if (w === 'grid') { const c = d / 2; return Array.from({ length: d }, (_, i) => box((i % c) / c, Math.floor(i / c) / 2, (i % c + 1) / c, Math.floor(i / c) / 2 + 0.5)) }
   if (w === 'diag') {
@@ -167,7 +186,7 @@ export type FSScene = Extract<Scene, { tool: 'FS' }>
 export const FC_MAX = { wholes: 2 } as const
 export const FC_CAN = ['cut', 'color', 'given'] as const
 export type FCCan = typeof FC_CAN[number]
-export type FCRef = { den: number; n: number }
+export type FCRef = { den: number; n: number; uneven?: boolean }
 export type FCScene = Extract<Scene, { tool: 'FC' }>
 /** How many pieces are shaded on the circles. */
 export const fcPieces = (s: Pick<FCScene, 'fill'>): number => s.fill.filter(c => c > 0).length
@@ -384,6 +403,8 @@ export const PROBLEM_KINDS: Array<[ProblemKind, string, string]> = [['build', 'B
 export type PracticeRules = { addPerMiss: number; finishStreak: number; missRow: number; missTotal: number; maxExtra: number }
 export type LessonSteps = {
   v: 1
+  /** Every question gets a Hear it button that reads it aloud (Levels 1 and 2 of Fractions, for students still learning to read). */
+  hear?: boolean
   warmup: { items: Item[] }
   showMe: { tool: ToolCode; start: Scene; moves: Move[]; readAloud: boolean }
   together: { tool: ToolCode; prompts: 'guided' | 'none'; problems: Problem[] }
@@ -845,7 +866,8 @@ export function checkRename(p: Problem, typed: [FracTyped | null, FracTyped | nu
 export function fractionSides(p: Problem, tool?: ToolCode): { left: Scene; right: Scene; answer: 0 | 1 | 2; texts: [string, string] } {
   const den = p.den ?? 4, d2 = p.den2 ?? den, b = p.other ?? p.target, sz = p.sizes ?? [100, 100]
   const x = p.target * d2 * sz[0], y = b * den * sz[1], circles = tool === 'FC' && sz[0] === sz[1]   // wholes of two sizes are drawn as bars
-  return { left: circles ? fcScene(p.target, den) : fbScene(p.target, den, sz[0] !== 100 ? { size: sz[0] } : {}), right: circles ? fcScene(b, d2) : fbScene(b, d2, sz[1] !== 100 ? { size: sz[1] } : {}), answer: x === y ? 2 : (p.ask === 'less' ? x < y : x > y) ? 0 : 1, texts: p.words ? [fracWords(p.target, den), fracWords(b, d2)] : [fracText(p.target, den), fracText(b, d2)] }
+  const pl = <T extends Scene>(sc: T): T => (p.words ? { ...sc, plain: true } : sc)   // in words-only lessons the pieces carry no number labels
+  return { left: pl(circles ? fcScene(p.target, den) : fbScene(p.target, den, sz[0] !== 100 ? { size: sz[0] } : {})), right: pl(circles ? fcScene(b, d2) : fbScene(b, d2, sz[1] !== 100 ? { size: sz[1] } : {})), answer: x === y ? 2 : (p.ask === 'less' ? x < y : x > y) ? 0 : 1, texts: p.words ? [fracWords(p.target, den), fracWords(b, d2)] : [fracText(p.target, den), fracText(b, d2)] }
 }
 const barsFor = (pieces: number, den: number) => Math.max(1, Math.min(FB_MAX.wholes, Math.ceil(pieces / den)))
 /** Does a Break apart problem leave both of its two parts to the student? */
@@ -902,6 +924,10 @@ function likeMult(p: Problem, k: number): Problem {
 }
 /** The picture a fraction problem starts on (null when it has none of its own). `guided`: the first number is already on the bars. */
 export function fractionScene(p: Problem, tool: ToolCode, guided: boolean): Scene | null {
+  const sc = sceneOf(p, tool, guided)
+  return sc && p.words && (sc.tool === 'FB' || sc.tool === 'FC') ? { ...sc, plain: true } : sc
+}
+function sceneOf(p: Problem, tool: ToolCode, guided: boolean): Scene | null {
   const den = p.den ?? 4
   if (p.kind === 'why') return p.pic ?? null
   if (p.kind === 'mult') return multScene(p, tool, guided)
@@ -943,6 +969,7 @@ const sumText = (nums: number[], den: number) => nums.map(n => fracText(n, den))
 export function fractionPrompt(p: Problem, tool: ToolCode): string {
   const den = p.den ?? 4, f = p.words ? fracWords(p.target, den, !!p.mixed) : fracText(p.target, den, !!p.mixed), names = pieceName(den)
   if (p.kind === 'why') return p.stem ?? ''
+  const lead = p.stem && (p.kind === 'build' || p.kind === 'read') ? `${p.stem} ` : ''   // a story before a Build it or Read it (3 brownies shared by 4 friends)
   if (p.kind === 'mult') { const u = fracText(1, p.den2 ?? 1); return p.count ? `${fracText(multAnswer(p).n, p.den2 ?? 1)} is how many pieces of size ${u}? Fill in the blank.` : `${multText(p)} = ?${p.unit ? ` First write it as a number of ${u} pieces.` : ''}` }
   if (p.kind === 'compare' && p.words) return `Which part is ${p.ask === 'less' ? 'smaller' : 'bigger'}: ${fracWords(p.target, den)} or ${fracWords(p.other ?? p.target, p.den2 ?? den)}?`
   if ((p.kind === 'build' || p.kind === 'read') && tool === 'CTR') return p.kind === 'read' ? 'What fraction of the group is red?' : `Make ${f} of the group red. Tap a counter to flip it.`
@@ -956,7 +983,7 @@ export function fractionPrompt(p: Problem, tool: ToolCode): string {
   if (p.kind === 'compare') return p.sizes && p.sizes[0] !== p.sizes[1] ? `Look at the two wholes. Which shaded part is ${p.ask === 'less' ? 'less' : 'more'}?` : `Which is ${p.ask === 'less' ? 'less' : 'more'}? Or are they equal?`
   if (p.kind === 'parts') return p.way ? `${fracText(p.target, den)} = ${sumText(p.way, den)}. Show another way to break apart ${fracText(p.target, den)}. Tap a piece to split the bar.` : partsOpen(p) ? `Break apart ${fracText(p.target, den)} into two parts. Tap a piece to split the bar.` : p.mixed ? `Fill in the missing part. Then write ${fracText(p.target, den)} as a mixed number.` : (p.gaps ?? []).length > 1 ? 'Fill in the missing parts.' : 'Fill in the missing part.'
   if (p.kind === 'fact') return `${fracText(p.start ?? 0, den, !!p.mixed)} ${p.op === '-' ? '−' : '+'} ${fracText(p.other ?? 0, p.den2 ?? den, !!p.mixed)} = ?`
-  if (p.kind === 'read') return tool === 'NL' ? 'What fraction is the marker on?' : p.mixed ? 'What mixed number do the bars show?' : 'What fraction of the bar is shaded?'
+  if (p.kind === 'read') return lead + (tool === 'NL' ? 'What fraction is the marker on?' : p.mixed ? 'What mixed number do the bars show?' : 'What fraction of the bar is shaded?')
   const same = p.other !== undefined ? fracText(p.other, p.den2 ?? den) : ''
   if (tool === 'NL') return same ? `This number line is cut into ${names}. Put the marker on ${same}.` : `Put the marker on ${f}.`
   return same ? `The top bar shows ${same}. Shade the same amount on the bar of ${names}.` : p.pick ? `Show ${f}. Cut the bar into equal ${p.words ? 'parts' : 'pieces'} first.` : `Show ${f} with fraction pieces.`
@@ -976,6 +1003,7 @@ export function fractionCoach(p: Problem, tool: ToolCode): string | null {
     return `The square shows ${parts.left}. It is cut the other way to share it between ${b}. Tap a row to take one share. What part of the whole square is it?`
   }
   if (p.kind === 'compare' && p.words) return 'Both bars are the same whole. Which bar is cut into more equal parts?'
+  if (p.kind === 'build' && p.words) return p.target >= den ? `Count the parts as you shade them. ${fracWords(den, den).replace(/^./, c => c.toUpperCase())} make one whole.${p.target > den ? ' Then keep counting on the next one.' : ''}` : `Make ${den} equal parts. Then shade ${fracWords(p.target, 1)} of them.`
   if ((p.kind === 'build' || p.kind === 'read') && tool === 'CTR') return 'The bottom number is how many counters are in the whole group. The top number is how many are red.'
   if ((p.kind === 'build' || p.kind === 'read') && tool === 'FS') return p.kind === 'build' && p.shape ? 'Use the same number of equal parts. Only the way they are cut changes.' : 'The bottom number is how many equal parts make the whole square. The top number is how many are shaded.'
   if (tool === 'FC' && p.kind === 'build') return p.other !== undefined ? 'Shade pieces until the same part of the circle is covered.' : p.pick ? 'The bottom number tells how many equal pieces to cut. The top number tells how many to shade.' : `Each piece is 1/${den}. Count as you shade: 1/${den}, 2/${den}…`
@@ -1065,10 +1093,10 @@ export function fractionWin(p: Problem, tool: ToolCode, parts?: number[]): strin
     return `Yes! ${fracText(p.start ?? 0, den, !!p.mixed)} ${sgn} ${fracText(p.other ?? 0, p.den2!, !!p.mixed)} = ${fracText(A, c, !!p.mixed)} ${sgn} ${fracText(B, c, !!p.mixed)} = ${fracText(p.target, c, !!p.mixed)}.` }
   if (p.kind === 'fact') return `Yes! ${fracText(p.start ?? 0, den, !!p.mixed)} ${p.op === '-' ? '−' : '+'} ${fracText(p.other ?? 0, den, !!p.mixed)} = ${fracText(p.target, den, !!p.mixed)}.`
   if (p.other !== undefined && p.kind === 'build') return `Yes! ${fracText(p.other, p.den2 ?? den)} and ${f} are the same ${tool === 'NL' ? 'point on the number line' : 'amount'}. They are equivalent.`
+  if (p.words) { const w = fracWords(p.target, den), W = w.charAt(0).toUpperCase() + w.slice(1); return p.target > den ? `Yes! ${W} is ${fracWords(Math.floor(p.target / den), 1)} whole${p.target >= 2 * den ? 's' : ''}${p.target % den ? ` and ${fracWords(p.target % den, den)}` : ''}.` : p.target === den ? `Yes! ${W} make one whole.` : `Yes! ${p.target} of ${den} equal parts is ${w}.` }
   if (tool === 'CTR') return `Yes! ${p.target} of the ${den} counters ${p.target === 1 ? 'is' : 'are'} red: ${f} of the group.`
   if (tool === 'FS') return `Yes! ${p.target} of ${den} equal parts: ${f}.${p.kind === 'build' && p.shape ? ' The parts look different, but each is the same amount of the same-sized whole.' : ''}`
   if (p.improper) return `Yes! ${m} = ${fracText(Math.floor(p.target / den) * den, den)} + ${fracText(p.target % den, den)} = ${f}.`
-  if (p.words) return `Yes! ${p.target} of ${den} equal parts is ${fracWords(p.target, den)}.`
   if (p.target > den && p.target % den) return `Yes! ${f} is ${Math.floor(p.target / den) === 1 ? '1 whole' : `${Math.floor(p.target / den)} wholes`} and ${fracText(p.target % den, den)}: ${m}.`
   return p.target === den ? `Yes! ${f} is 1 whole.` : `Yes! ${p.target} of ${den} equal pieces: ${f}.`
 }
@@ -1523,6 +1551,11 @@ export function skillRecipe(s: Pick<DraftSkill, 'name' | 'categoryCode'>): Recip
       : /^a fraction of a group$/.test(n) ? 'xGroup' : /^divide a whole number by a unit fraction$/.test(n) ? 'dHowMany' : /^divide a unit fraction by a whole number$/.test(n) ? 'dShare' : /^which division is it/.test(n) ? 'dWhich' : /^divide with unit fractions without models/.test(n) ? 'nDiv'
       : /^multiplying as scaling/.test(n) ? 'xScale' : /^a unit fraction of a unit fraction/.test(n) ? 'xUnitUnit' : /^multiply a fraction by a fraction$/.test(n) ? 'xFrac' : /^multiply fractions without models/.test(n) ? 'nFrac' : null
     if (md) return md
+    // Levels 1 and 2 (in words), and the three Grade 3 lessons that complete the climb.
+    const early: FractionRecipe | null = /^equal parts or not/.test(n) ? 'e1Equal' : /^halves: two fair shares/.test(n) ? 'e1Halves' : /^fourths: four fair shares/.test(n) ? 'e1Fourths' : /^halves and fourths: examples/.test(n) ? 'e1NonEx'
+      : /^equal parts: halves, fourths and eighths/.test(n) ? 'e2Parts' : /^examples and non-examples: halves, fourths and eighths/.test(n) ? 'e2NonEx' : /^how many parts make one whole/.test(n) ? 'e2Whole' : /^count fractional parts past one whole/.test(n) ? 'e2Past'
+      : /^show fractions with objects and strip/.test(n) ? 'g3Strip' : /^share objects among people/.test(n) ? 'g3Share' : /^fractions on a number line/.test(n) ? 'g3Line' : null
+    if (early) return early
     return /^unit fractions/.test(n) ? 'fUnit' : /build a fraction from unit fractions/.test(n) ? 'fSum' : /same-sized wholes/.test(n) ? 'fWholes' : /^equivalent fractions (with models|on fraction strips)/.test(n) ? 'fEquiv' : /^equivalent fractions on fraction circles/.test(n) ? 'fEquivC' : /^equivalent fractions on a double number line/.test(n) ? 'fEquivN'
       : /^fractions past one whole|^change a fraction past one whole/.test(n) ? 'fPast' : /^break apart a fraction/.test(n) ? 'fBreak' : /^decide if two fractions are equivalent/.test(n) ? 'fDecide'
       : /^add fractions with same-sized pieces/.test(n) ? 'fAdd' : /^add fractions past one whole/.test(n) ? 'fAddPast' : /^subtract fractions with same-sized pieces/.test(n) ? 'fSub' : /^subtract a fraction from a whole/.test(n) ? 'fSubWhole' : /benchmarks/.test(n) ? 'fBench'
@@ -1650,7 +1683,14 @@ export const FRACTION_RECIPES = ['fUnit', 'fSum', 'fWholes', 'fEquiv', 'fPast', 
   // xGroup = a fraction of a group · dHowMany, dShare, dWhich = dividing with unit fractions · nMult, nDiv = without models.
   // Level 6 ("It's okay to build up to 6th grade"): xScale = multiplying as scaling · xUnitUnit, xFrac = a fraction times a fraction on
   // the area model · nFrac = without models.
-  'xUnit', 'xUnitStep', 'xWhole', 'xGroup', 'dHowMany', 'dShare', 'dWhich', 'nMult', 'nDiv', 'xScale', 'xUnitUnit', 'xFrac', 'nFrac'] as const
+  'xUnit', 'xUnitStep', 'xWhole', 'xGroup', 'dHowMany', 'dShare', 'dWhich', 'nMult', 'nDiv', 'xScale', 'xUnitUnit', 'xFrac', 'nFrac',
+  // Levels 1 and 2 (plan agreed with Kennady, December 1, 2026), all in words: e1Equal = equal parts or not · e1Halves, e1Fourths = fair
+  // shares · e1NonEx, e2NonEx = examples and non-examples · e2Parts = halves, fourths and eighths · e2Whole = how many parts make one
+  // whole · e2Past = counting parts past one whole. And the last three Grade 3 lessons: g3Strip, g3Share, g3Line.
+  'e1Equal', 'e1Halves', 'e1Fourths', 'e1NonEx', 'e2Parts', 'e2NonEx', 'e2Whole', 'e2Past', 'g3Strip', 'g3Share', 'g3Line'] as const
+/** The lessons that name fractions in words only (Texas grades 1 and 2: "using words"). Their pieces carry no number labels, and every question can be heard. */
+export const WORDS_RECIPES: readonly FractionRecipe[] = ['gParts', 'e1Equal', 'e1Halves', 'e1Fourths', 'e1NonEx', 'e2Parts', 'e2NonEx', 'e2Whole', 'e2Past']
+const plainScene = <T extends Scene | null | undefined>(sc: T): T => (sc && (sc.tool === 'FB' || sc.tool === 'FC') ? { ...sc, plain: true } : sc)
 export type FractionRecipe = typeof FRACTION_RECIPES[number]
 const isFractionRecipe = (r: Recipe): r is FractionRecipe => (FRACTION_RECIPES as readonly string[]).includes(r)
 /** The two sentences she asked for, and the endings students choose between. */
@@ -1662,6 +1702,12 @@ function fq(pos: number, prompt: string, right: string, wrongA: string, wrongB: 
   const choices = [wrongA, wrongB]; choices.splice(pos % 3, 0, right)
   return { id: nid('q'), prompt, scene, choices: choices as [string, string, string], answer: (pos % 3) as 0 | 1 | 2, whyWrong, source: 'draft' }
 }
+/** Squares and circles for the early lessons: n parts shaded; U = cut into parts that are NOT equal; `first` = a first shape beside it. */
+const sqE = (n: number, den: number, way: FSWay = 'cols', first?: FSRef): Scene => fsScene(n, den, way, first ? { ref: first } : {})
+const sqU = (n: number, den: number, way: FSWay = 'cols', first?: FSRef): Scene => ({ ...fsScene(n, den, way, first ? { ref: first } : {}), uneven: true })
+const sqFirst = (den: number, way: FSWay, uneven: boolean, n = 0): FSRef => ({ ...fsRef(n, den, way), ...(uneven ? { uneven: true } : {}) })
+const ciE = (n: number, den: number, first?: FCRef): Scene => fcScene(n, den, first ? { ref: first } : {})
+const ciU = (n: number, den: number, first?: FCRef): Scene => ({ ...fcScene(n, den, first ? { ref: first } : {}), uneven: true })
 /** A number line from 0 to 1 cut into `den` pieces, with the marker on `at` pieces and only the ends labelled. */
 const fLine = (den: number, at: number | null): Scene => ({ tool: 'NL', min: 0, max: den, step: 1, at, orient: 'h', den, labels: 'ends' })
 /** A double number line for equivalent fractions: the top line is cut into `den` pieces, the bottom into `d2` with a dot on n/d2. */
@@ -1672,6 +1718,10 @@ const twoBars = (n: number, den: number, ref: FBRef, size?: number) => fbScene(n
 const twoRows = (rows: FBRow[], more: FBMore = {}) => fbScene(0, 1, { bare: true, rows, ...more })
 /** Six questions on each fraction skill: its own mastery check takes the first four, and the next lesson's warm-up draws from all six. */
 function fractionBank(recipe: FractionRecipe): Item[] {
+  const bank = bankOf(recipe)
+  return WORDS_RECIPES.includes(recipe) ? bank.map(it => ({ ...it, scene: plainScene(it.scene) })) : bank
+}
+function bankOf(recipe: FractionRecipe): Item[] {
   const count = 'Count the equal pieces in one whole for the bottom number. Count the shaded pieces for the top number.'
   const same = 'Fractions are only the same amount when the wholes are the same size.', keep = 'The pieces stay the same size, so the bottom number does not change. Count the pieces.'
   const whole = 'A full bar of pieces is 1 whole. Trade it, then name what is left.', wp = 'Work with the wholes first. Then work with the pieces.'
@@ -1681,6 +1731,10 @@ function fractionBank(recipe: FractionRecipe): Item[] {
   const shape = 'Each square is the same-sized whole, cut into the same number of equal parts. So each part is the same amount.'
   const sameDen = 'The pieces are the same size, so count the pieces. More pieces is more.', sameNum = 'The top numbers are the same, so look at the size of the pieces. A smaller bottom number means bigger pieces.'
   const samePoint = 'Fractions at the same point on the number line are the same amount.'
+  const eqParts = 'Equal parts are the same size. Fair shares are equal parts.', halfIs = 'Halves are 2 equal parts of one whole. One of them is one half.', fourthIs = 'Fourths are 4 equal parts of one whole. One of them is one fourth.'
+  const mustEq = 'Count the parts, and check that they are the same size.', names3 = '2 equal parts are halves. 4 equal parts are fourths. 8 equal parts are eighths.'
+  const makeWhole = 'It takes 2 halves, 4 fourths or 8 eighths to make one whole.', pastWhole = 'Count every part. When a whole is full, keep counting on the next one.'
+  const shareOut = 'Cut each one into a piece for every person. Each person gets one piece from each.', onLine = 'Count the equal pieces from 0 to 1 for the bottom number. Count the jumps from 0 for the top number.'
   const mulKeep = 'Multiply the whole number by the top number. The pieces stay the same size.', ofG = 'The bottom number tells how many equal groups. The top number tells how many groups to take.'
   const howMany = 'Each whole has that many pieces. Count the pieces in all the wholes.', share = 'Sharing a piece cuts it into smaller pieces. Count how many of the new pieces fill the whole.'
   const scale = 'Less than 1 makes it smaller. Exactly 1 keeps it the same. More than 1 makes it bigger.', area = 'Cut the square one way for one fraction and the other way for the other. Count the parts shaded twice, and all the parts.'
@@ -1855,6 +1909,83 @@ function fractionBank(recipe: FractionRecipe): Item[] {
       fq(1, '3 1/3 − 1 1/6 = ?', '2 1/6', '2 1/3', '1 1/6', '3 1/3 is 3 2/6. Then take wholes from wholes and pieces from pieces.'),
       fq(2, '2 1/6 − 1/2 = ?', '1 4/6', '2 1/4', '1 2/6', '1/2 is 3/6. There is only 1/6, so cut 1 whole into 6/6 first.'),
       fq(0, '2 1/4 − 2/4: there are not enough fourths. So I…', 'cut 1 whole into 4/4', 'take away only 1/4', 'add 2/4 instead', 'Cutting a whole gives more pieces of the same size.')]
+    case 'e1Equal': return [
+      fq(0, 'Are these equal parts?', 'No. The parts are not the same size.', 'Yes. The parts are equal.', 'There is only one part.', eqParts, sqU(0, 2, 'cols')),
+      fq(1, 'Are these equal parts?', 'Yes. The parts are the same size.', 'No. One part is bigger.', 'There is only one part.', eqParts, sqE(0, 4, 'grid')),
+      fq(2, 'Fair shares are parts that are…', 'the same size', 'the same color', 'small', eqParts),
+      fq(0, 'Which square is cut into equal parts?', 'The second square', 'The first square', 'Both squares', eqParts, sqE(0, 2, 'cols', sqFirst(2, 'cols', true))),
+      fq(1, 'Are these equal parts?', 'No. The parts are not the same size.', 'Yes. The parts are equal.', 'There are no parts.', eqParts, ciU(0, 4)),
+      fq(2, '2 friends share a cookie fairly. The 2 parts must be…', 'the same size', 'different sizes', 'round', eqParts)]
+    case 'e1Halves': return [
+      fq(0, 'What is the shaded part called?', 'one half', 'one fourth', 'one whole', halfIs, sqE(1, 2, 'cols')),
+      fq(1, 'How many halves make one whole?', '2', '1', '4', halfIs),
+      fq(2, 'Halves are…', '2 equal parts of one whole', '2 parts of any size', '4 equal parts', halfIs),
+      fq(0, 'What is the shaded part called?', 'one half', 'one fourth', 'two halves', halfIs, ciE(1, 2)),
+      fq(1, 'A sandwich is cut into 2 equal parts. Each part is…', 'one half', 'one fourth', 'one whole', halfIs),
+      fq(2, 'How many equal parts are in a whole cut into halves?', '2', '3', '4', halfIs)]
+    case 'e1Fourths': return [
+      fq(0, 'What is the shaded part called?', 'one fourth', 'one half', 'one whole', fourthIs, ciE(1, 4)),
+      fq(1, 'How many fourths make one whole?', '4', '2', '1', fourthIs),
+      fq(2, 'Fourths are…', '4 equal parts of one whole', '4 parts of any size', '2 equal parts', fourthIs),
+      fq(0, 'What is the shaded part called?', 'one fourth', 'one half', 'four fourths', fourthIs, sqE(1, 4, 'grid')),
+      fq(1, 'A pizza is cut into 4 equal parts. Each part is…', 'one fourth', 'one half', 'one whole', fourthIs),
+      fq(2, 'How many parts are shaded?', 'two fourths', 'two halves', 'one fourth', fourthIs, sqE(2, 4, 'cols'))]
+    case 'e1NonEx': return [
+      fq(0, 'Does this show fourths?', 'No. The 4 parts are not equal.', 'Yes. There are 4 parts.', 'No. There are 2 parts.', mustEq, sqU(0, 4, 'cols')),
+      fq(1, 'Does this show halves?', 'Yes. The 2 parts are equal.', 'No. They are triangles.', 'No. There are 4 parts.', mustEq, sqE(0, 2, 'diag')),
+      fq(2, 'To be halves, the 2 parts must be…', 'equal', 'colored', 'squares', mustEq),
+      fq(0, 'Does this show halves?', 'No. The 2 parts are not equal.', 'Yes. There are 2 parts.', 'No. There are 4 parts.', mustEq, ciU(0, 2)),
+      fq(1, 'Does this show fourths?', 'Yes. The 4 parts are equal.', 'No. They are not squares.', 'No. There are 2 parts.', mustEq, ciE(0, 4)),
+      fq(2, 'Which square shows fourths?', 'The second square', 'The first square', 'Neither square', mustEq, sqE(0, 4, 'grid', sqFirst(4, 'cols', true)))]
+    case 'e2Parts': return [
+      fq(0, 'What are 8 equal parts called?', 'eighths', 'fourths', 'halves', names3, sqE(0, 8, 'grid')),
+      fq(1, 'What is the shaded part called?', 'one eighth', 'one fourth', 'one half', names3, ciE(1, 8)),
+      fq(2, 'What are 4 equal parts called?', 'fourths', 'eighths', 'halves', names3),
+      fq(0, 'How many parts are shaded?', 'three fourths', 'three eighths', 'one fourth', names3, sqE(3, 4, 'cols')),
+      fq(1, 'What is the shaded part called?', 'one half', 'one fourth', 'one eighth', names3, fbScene(1, 2)),
+      fq(2, 'A pie is cut into 8 equal parts. Each part is…', 'one eighth', 'one fourth', 'one half', names3)]
+    case 'e2NonEx': return [
+      fq(0, 'Does this show eighths?', 'No. The 8 parts are not equal.', 'Yes. There are 8 parts.', 'No. There are 4 parts.', mustEq, ciU(0, 8)),
+      fq(1, 'Does this show eighths?', 'Yes. The 8 parts are equal.', 'No. They are too small.', 'No. There are 4 parts.', mustEq, sqE(0, 8, 'grid')),
+      fq(2, 'To be eighths, the 8 parts must be…', 'equal', 'colored', 'triangles', mustEq),
+      fq(0, 'Does this show fourths?', 'No. The 4 parts are not equal.', 'Yes. There are 4 parts.', 'No. There are 8 parts.', mustEq, sqU(0, 4, 'rows')),
+      fq(1, 'Does this show halves?', 'Yes. The 2 parts are equal.', 'No. They are not circles.', 'No. There are 8 parts.', mustEq, sqE(0, 2, 'rows')),
+      fq(2, 'Which circle shows eighths?', 'The second circle', 'The first circle', 'Neither circle', mustEq, ciE(0, 8, { den: 8, n: 0, uneven: true }))]
+    case 'e2Whole': return [
+      fq(0, 'How many fourths make one whole?', '4', '2', '8', makeWhole, fbScene(4, 4)),
+      fq(1, 'How many eighths make one whole?', '8', '4', '2', makeWhole),
+      fq(2, 'Two halves is the same as…', 'one whole', 'one half', 'two wholes', makeWhole, ciE(2, 2)),
+      fq(0, '3 fourths are shaded. How many more fourths make one whole?', '1', '3', '4', makeWhole, ciE(3, 4)),
+      fq(1, 'How many halves make one whole?', '2', '4', '8', makeWhole),
+      fq(2, 'Eight eighths is the same as…', 'one whole', 'one eighth', 'eight wholes', makeWhole)]
+    case 'e2Past': return [
+      fq(0, 'How many fourths are shaded?', 'five fourths', 'four fourths', 'one fourth', pastWhole, fbScene(5, 4)),
+      fq(1, 'Five fourths is…', 'one whole and one fourth', 'five wholes', 'less than one whole', pastWhole),
+      fq(2, 'How many halves are shaded?', 'three halves', 'two halves', 'one half', pastWhole, ciE(3, 2)),
+      fq(0, 'Four fourths and one more fourth is…', 'five fourths', 'four fourths', 'one fourth', pastWhole),
+      fq(1, 'Three halves is one whole and…', 'one half', 'three halves', 'two halves', pastWhole),
+      fq(2, 'How many fourths are shaded?', 'six fourths', 'four fourths', 'two fourths', pastWhole, ciE(6, 4))]
+    case 'g3Strip': return [
+      fq(0, 'What fraction of the strip is shaded?', '4/6', '2/6', '6/4', count, fbScene(4, 6)),
+      fq(1, 'What fraction of the group is red?', '3/4', '1/4', '4/3', group, grp(4, 3)),
+      fq(2, 'A strip is cut into 8 equal parts. 5 are shaded. What fraction is shaded?', '5/8', '3/8', '8/5', count),
+      fq(0, 'What fraction of the strip is shaded?', '2/3', '1/3', '3/2', count, fbScene(2, 3)),
+      fq(1, 'What fraction of the group is red?', '2/6', '4/6', '6/2', group, grp(6, 2)),
+      fq(2, 'In 3/4, what does the 4 tell you?', 'The whole has 4 equal parts', '4 parts are shaded', 'There are 4 wholes', count)]
+    case 'g3Share': return [
+      fq(0, '3 brownies are shared equally by 4 friends. How much does each friend get?', '3/4 of a brownie', '4/3 of a brownie', '3 brownies', shareOut),
+      fq(1, '2 pizzas are shared equally by 4 friends. How much does each friend get?', '2/4 of a pizza', '4/2 of a pizza', '2 pizzas', shareOut),
+      fq(2, '1 apple is shared equally by 2 friends. How much does each friend get?', '1/2 of an apple', '2 apples', '1/4 of an apple', shareOut),
+      fq(0, '2 sandwiches are shared equally by 3 friends. How much does each friend get?', '2/3 of a sandwich', '3/2 of a sandwich', '2 sandwiches', shareOut),
+      fq(1, '4 friends share 1 pizza equally. Each friend gets…', '1/4 of the pizza', '4 pizzas', '1/2 of the pizza', shareOut),
+      fq(2, '5 pies are shared equally by 8 people. How much does each person get?', '5/8 of a pie', '8/5 of a pie', '5 pies', shareOut)]
+    case 'g3Line': return [
+      fq(0, 'What fraction is the marker on?', '3/4', '1/4', '4/3', onLine, fLine(4, 3)),
+      fq(1, 'What fraction is the marker on?', '1/2', '2/2', '1/4', onLine, fLine(2, 1)),
+      fq(2, 'A number line from 0 to 1 is cut into 8 equal pieces. How big is each jump?', '1/8', '1/2', '8', onLine),
+      fq(0, 'What fraction is the marker on?', '5/8', '3/8', '8/5', onLine, fLine(8, 5)),
+      fq(1, 'What fraction is the marker on?', '2/6', '4/6', '6/2', onLine, fLine(6, 2)),
+      fq(2, 'On a number line, the top number tells…', 'how many jumps from 0', 'how many pieces in all', 'where the line ends', onLine)]
     case 'xUnit': return [
       fq(0, '3/4 = __ × 1/4', '3', '4', '1', 'The top number tells how many pieces of size 1/4.', fbScene(3, 4)),
       fq(1, '5 × 1/8 = ?', '5/8', '5/40', '1/8', '5 pieces of size 1/8 are 5/8.'),
@@ -2046,6 +2177,12 @@ function fractionBank(recipe: FractionRecipe): Item[] {
       fq(2, '1 1/3 + 1 1/2 = ?', '2 5/6', '2 2/5', '2 1/6', '1 2/6 + 1 3/6 is 2 wholes and 5/6.')]
   }
 }
+/** The warm-up before the first fraction lesson: counting the parts a shape is cut into (no fractions yet). */
+function countPartsItems(): Item[] {
+  const why = 'Count each part once.'
+  return [fq(0, 'How many parts is this square cut into?', '2', '1', '4', why, fsScene(0, 2, 'cols')), fq(1, 'How many parts is this circle cut into?', '4', '2', '3', why, { ...fcScene(0, 4), plain: true }),
+    fq(2, 'How many parts is this square cut into?', '4', '2', '8', why, fsScene(0, 4, 'grid'))].map(it => ({ ...it, source: 'draft' as const }))
+}
 /** Questions on equal parts, the idea every fraction lesson starts from. */
 function equalPartsItems(): Item[] {
   const why = 'Count the equal pieces in the whole bar.'
@@ -2054,9 +2191,17 @@ function equalPartsItems(): Item[] {
 }
 /** Show Me, the two practice steps and the mastery check for a fraction skill. */
 function fractionLesson(recipe: FractionRecipe): Pick<LessonSteps, 'showMe' | 'together' | 'yourself' | 'mastery'> {
+  const l = lessonOf(recipe)
+  if (!WORDS_RECIPES.includes(recipe)) return l
+  const pics = (list: Problem[]) => list.map(p => (p.pic ? { ...p, pic: plainScene(p.pic) } : p))
+  return { ...l, showMe: { ...l.showMe, start: plainScene(l.showMe.start) }, together: { ...l.together, problems: pics(l.together.problems) }, yourself: { ...l.yourself, problems: pics(l.yourself.problems) } }
+}
+function lessonOf(recipe: FractionRecipe): Pick<LessonSteps, 'showMe' | 'together' | 'yourself' | 'mastery'> {
   const m = (act: MoveAct, value: number, caption: string): Move => ({ id: nid('m'), act, value, caption }), say = (caption: string) => m('say', 0, caption)
   const P = (x: Omit<Problem, 'id'>): Problem => ({ id: nid('p'), ...x })
-  const build = (target: number, den: number, more: Partial<Problem> = {}) => P({ kind: 'build', target, den, ...more }), read = (target: number, den: number, mixed = false) => P({ kind: 'read', target, den, ...(mixed ? { mixed: true } : {}) })
+  const build = (target: number, den: number, more: Partial<Problem> = {}) => P({ kind: 'build', target, den, ...more }), read = (target: number, den: number, mixed = false, stem?: string) => P({ kind: 'read', target, den, ...(mixed ? { mixed: true } : {}), ...(stem ? { stem } : {}) })
+  // A build in words (Levels 1 and 2). `cut`: the student cuts the circle or bar first; on a fraction square the student always splits it.
+  const bw = (target: number, den: number, cut = false, bar = false) => build(target, den, { words: true, ...(cut || bar ? { pick: true } : {}) })
   const same = (other: number, den2: number, target: number, den: number) => build(target, den, { other, den2 })
   const fact = (start: number, op: '+' | '-', other: number, den: number, mixed = false) => P({ kind: 'fact', start, other, op, den, target: op === '-' ? start - other : start + other, ...(mixed ? { mixed: true } : {}) })
   const parts = (den: number, nums: number[], gaps: number[], more: Partial<Problem> = {}) => P({ kind: 'parts', target: nums.reduce((a, b) => a + b, 0), den, nums, gaps, ...more })
@@ -2184,6 +2329,59 @@ function fractionLesson(recipe: FractionRecipe): Pick<LessonSteps, 'showMe' | 't
       m('cut', 0, 'Cut 1 whole into fourths. Now there are 1 whole and 5/4.'), m('remove', 2, 'Take away 2/4.'), say('1 whole and 3/4 are left. 2 1/4 − 1/2 = 2 1/4 − 2/4 = 1 3/4.')],
       [u(5, 2, '-', 5, 4, MR), u(10, 3, '-', 7, 6, MR), why('Finish the sentence. To subtract 2 1/4 − 1/2, first I…', 'cut the half into fourths so the pieces are the same size', 'take 1 away from 2', 'cut every whole into halves', 0, fbScene(9, 4, { joined: 2, base: 4, rows: [{ n: 1, den: 2 }] })), u(13, 6, '-', 1, 2, MR)],
       [u(11, 4, '-', 3, 2, MR), u(9, 4, '-', 3, 2, MR), u(7, 2, '-', 5, 3, M), u(7, 3, '-', 1, 2, M)])
+    // ---- Levels 1 and 2 (plan agreed with Kennady, December 1, 2026). Words only: one half, one fourth, one eighth. No fraction is
+    // written with numbers, the pieces carry no labels, and every question has a Hear it button. Circles, squares and bars all appear.
+    case 'e1Equal': return out('FS', sqE(0, 2, 'cols', sqFirst(2, 'cols', true)), [say('Two friends share a sandwich. Each square is one sandwich, cut into 2 parts.'), say('In the first square, one part is big and one part is small. That is not fair.'), m('add', 1, 'In the second square, the two parts are the same size.'),
+      say('Parts that are the same size are equal parts. Equal parts are fair shares.'), m('mark', 4, 'Check with the small squares. Each part of the second square covers the same number.'), say('When the parts are not the same size, they are not equal parts.')],
+      [ask('Which square is cut into equal parts?', 'The second square', 'The first square', 'Both squares', 0, sqE(0, 4, 'grid', sqFirst(4, 'cols', true))), ask('Are these fair shares?', 'No. The parts are not the same size.', 'Yes. The parts are equal.', 'There is only one part.', 1, sqU(0, 4, 'cols')),
+        ask('Are these fair shares?', 'Yes. The parts are the same size.', 'No. One part is bigger.', 'There is only one part.', 2, ciE(0, 2)), ask('Finish the sentence. Equal parts are…', 'parts that are the same size', 'parts that are the same color', 'parts that are small', 0)],
+      [ask('Which circle is cut into equal parts?', 'The first circle', 'The second circle', 'Neither circle', 1, ciU(0, 2, { den: 2, n: 0 })), ask('Are these fair shares?', 'Yes. The parts are the same size.', 'No. One part is bigger.', 'There is only one part.', 0, sqE(0, 4, 'grid')),
+        ask('Are these fair shares?', 'No. The parts are not the same size.', 'Yes. The parts are equal.', 'There is only one part.', 2, ciU(0, 4)), ask('4 friends share a pizza fairly. The parts must be…', 'the same size', 'different sizes', 'very small', 1)], 'FS', 'FS')
+    case 'e1Halves': return out('FS', fsScene(0, 1), [say('This square is one whole.'), m('cut', 2, 'Cut it into 2 equal parts.'), say('2 equal parts are called halves.'), m('add', 1, 'One part is one half of the square.'), m('add', 1, 'Two halves make the whole square.'),
+      m('cut', 102, 'A square can be cut into halves another way. Each part is still one half.')],
+      [bw(1, 2), ask('How many halves make one whole?', '2', '1', '4', 1, sqE(2, 2, 'rows')), ask('What is the shaded part called?', 'one half', 'one fourth', 'one whole', 0, sqE(1, 2, 'diag')), ask('Finish the sentence. Halves are…', '2 equal parts of one whole', '2 parts of any size', '4 equal parts', 2, sqE(1, 2, 'cols'))],
+      [bw(1, 2, true), ask('What is the shaded part called?', 'one half', 'one fourth', 'two halves', 1, ciE(1, 2)), bw(2, 2, true), ask('A cookie is cut into 2 equal parts. Each part is…', 'one half of the cookie', 'one fourth of the cookie', 'a whole cookie', 0)], 'FC', 'FS')
+    case 'e1Fourths': return out('FC', fcScene(0, 1), [say('This circle is one whole.'), m('cut', 2, 'Cut it into 2 equal parts: halves.'), m('cut', 4, 'Cut each half in two. Now there are 4 equal parts.'), say('4 equal parts are called fourths.'), m('add', 1, 'One part is one fourth of the circle.'),
+      m('add', 3, 'Four fourths make the whole circle.')],
+      [bw(1, 4, true), ask('How many fourths make one whole?', '4', '2', '1', 0, ciE(4, 4)), ask('What is the shaded part called?', 'one fourth', 'one half', 'four fourths', 2, ciE(1, 4)), ask('Finish the sentence. Fourths are…', '4 equal parts of one whole', '4 parts of any size', '2 equal parts', 1, ciE(1, 4))],
+      [bw(1, 4), ask('What is the shaded part called?', 'one fourth', 'one half', 'one whole', 0, sqE(1, 4, 'grid')), bw(2, 4), ask('A pizza is cut into 4 equal parts. Each part is…', 'one fourth of the pizza', 'one half of the pizza', 'four pizzas', 1)], 'FS', 'FC')
+    case 'e1NonEx': return out('FS', sqE(1, 4, 'cols', sqFirst(4, 'cols', true, 1)), [say('Both squares are cut into 4 parts, and 1 part is shaded.'), say('In the first square the parts are not the same size. These are not fourths.'), say('In the second square the 4 parts are equal. These are fourths, and one fourth is shaded.'),
+      m('jump', 0, 'Fourths can look different. These are fourths too, because the 4 parts are equal.'), say('To be halves or fourths, the parts must be equal.')],
+      [ask('Does this show fourths?', 'No. The 4 parts are not equal.', 'Yes. There are 4 parts.', 'No. There are only 2 parts.', 0, sqU(0, 4, 'cols')), ask('Does this show halves?', 'Yes. The 2 parts are equal.', 'No. The parts are triangles.', 'No. There are 4 parts.', 1, sqE(0, 2, 'diag')),
+        ask('Which square shows fourths?', 'The second square', 'The first square', 'Neither square', 2, sqE(0, 4, 'grid', sqFirst(4, 'rows', true))), ask('Finish the sentence. This is not one half because…', 'the 2 parts are not the same size', 'it is not a circle', 'it is shaded', 0, sqU(1, 2, 'cols'))],
+      [ask('Does this show halves?', 'No. The 2 parts are not equal.', 'Yes. There are 2 parts.', 'No. There are 4 parts.', 1, ciU(0, 2)), ask('Does this show fourths?', 'Yes. The 4 parts are equal.', 'No. They are not squares.', 'No. There are 2 parts.', 0, ciE(0, 4)),
+        ask('Which circle shows halves?', 'The first circle', 'The second circle', 'Both circles', 2, ciU(0, 2, { den: 2, n: 0 })), bw(1, 4, true)], 'FC', 'FS')
+    case 'e2Parts': return out('FB', fbScene(0, 1), [say('This bar is one whole.'), m('cut', 2, '2 equal parts: halves.'), m('cut', 4, '4 equal parts: fourths.'), m('cut', 8, '8 equal parts: eighths.'), m('add', 1, 'One part is one eighth of the bar.'), say('Halves, fourths and eighths are names for equal parts of one whole.')],
+      [bw(1, 8), ask('What are 8 equal parts called?', 'eighths', 'fourths', 'halves', 1, sqE(0, 8, 'grid')), bw(3, 4), ask('What is the shaded part called?', 'one eighth', 'one fourth', 'one half', 0, sqE(1, 8, 'cols'))],
+      [bw(1, 8, true), ask('How many parts are shaded?', 'three eighths', 'three fourths', 'one eighth', 2, ciE(3, 8)), bw(1, 2, true), ask('A cake is cut into 8 equal parts. Each part is…', 'one eighth of the cake', 'one fourth of the cake', 'eight cakes', 0)], 'FC', 'FS')
+    case 'e2NonEx': return out('FC', ciE(1, 8, { den: 8, n: 1, uneven: true }), [say('Both circles are cut into 8 parts.'), say('In the first circle the parts are not the same size. These are not eighths.'), say('In the second circle the 8 parts are equal. These are eighths.'), m('add', 1, 'Two eighths are shaded now.'),
+      say('Count the parts, and check that they are equal. Both must be true.')],
+      [ask('Does this show eighths?', 'No. The 8 parts are not equal.', 'Yes. There are 8 parts.', 'No. There are 4 parts.', 0, ciU(0, 8)), ask('Does this show fourths?', 'Yes. The 4 parts are equal.', 'No. They are not squares.', 'No. There are 8 parts.', 1, ciE(0, 4)),
+        ask('Which circle shows eighths?', 'The second circle', 'The first circle', 'Neither circle', 2, ciE(0, 8, { den: 8, n: 0, uneven: true })), ask('Finish the sentence. To be eighths, the 8 parts must be…', 'the same size', 'the same color', 'very small', 0)],
+      [ask('Does this show halves?', 'No. The 2 parts are not equal.', 'Yes. There are 2 parts.', 'No. There are 8 parts.', 1, sqU(0, 2, 'rows')), ask('Does this show eighths?', 'Yes. The 8 parts are equal.', 'No. They are too small.', 'No. There are 4 parts.', 0, sqE(0, 8, 'grid')),
+        ask('Which square shows fourths?', 'The first square', 'The second square', 'Both squares', 2, sqU(0, 4, 'cols', sqFirst(4, 'grid', false))), bw(1, 8)], 'FS', 'FC')
+    case 'e2Whole': return out('FB', fbScene(0, 4), [m('add', 1, 'One fourth.'), m('add', 1, 'Two fourths.'), m('add', 1, 'Three fourths.'), m('add', 1, 'Four fourths. The bar is full.'), say('Four fourths make one whole.'), say('It takes 2 halves, 4 fourths or 8 eighths to make one whole.')],
+      [bw(4, 4, false, true), ask('How many eighths make one whole?', '8', '4', '2', 0, fbScene(8, 8)), bw(2, 2, false, true), ask('Finish the sentence. Four fourths is the same as…', 'one whole', 'one fourth', 'four wholes', 1, fbScene(4, 4))],
+      [bw(8, 8, true), ask('How many halves make one whole?', '2', '4', '8', 2, ciE(2, 2)), ask('3 fourths are shaded. How many more fourths make one whole?', '1', '3', '4', 0, ciE(3, 4)), bw(4, 4, true)], 'FC')
+    case 'e2Past': return out('FB', fbScene(0, 4, { wholes: 2 }), [say('Let’s count fourths.'), m('add', 4, 'One fourth, two fourths, three fourths, four fourths. That is one whole.'), m('add', 1, 'Five fourths.'), say('Five fourths is one whole and one fourth more.'), m('add', 1, 'Six fourths.'),
+      say('We can keep counting parts past one whole.')],
+      [bw(5, 4, false, true), ask('How many fourths are shaded?', 'five fourths', 'four fourths', 'one fourth', 0, fbScene(5, 4)), bw(3, 2, false, true), ask('Finish the sentence. Five fourths is…', 'one whole and one fourth', 'five wholes', 'less than one whole', 2, fbScene(5, 4))],
+      [bw(5, 4, true), ask('How many halves are shaded?', 'three halves', 'two halves', 'one half', 1, ciE(3, 2)), bw(9, 8, true), ask('Six fourths is one whole and…', 'two fourths', 'six fourths', 'one fourth', 0, ciE(6, 4))], 'FC')
+    // ---- The last three Grade 3 lessons, so the whole Fractions climb is planned.
+    case 'g3Strip': return out('FB', fbScene(0, 6), [say('A strip diagram is a bar cut into equal parts. This strip is cut into 6 equal parts.'), m('add', 4, '4 of the 6 parts are shaded.'), say('The strip shows 4/6: 4 parts out of 6 equal parts.'), say('The bottom number, 6, is how many equal parts make the whole. The top number, 4, is how many are shaded.'),
+      say('Objects can show a fraction too. If 4 of 6 counters are red, 4/6 of the group is red.')],
+      [build(3, 4), read(5, 8), ask('A strip is cut into 8 equal parts. 3 are shaded. What fraction is shaded?', '3/8', '8/3', '3/5', 1, fbScene(3, 8)), read(2, 6)],
+      [read(3, 4), build(2, 3), ask('5 of the 8 counters are red. Which fraction shows the red counters?', '5/8', '3/8', '8/5', 0, grp(8, 5)), build(4, 6)], 'CTR')
+    case 'g3Share': return out('FB', fbScene(12, 4, { joined: 3 }), [say('3 brownies are shared equally by 4 friends.'), m('cut', 0, 'Cut a brownie into 4 equal pieces, one for each friend.'), m('cut', 0, 'Cut the next brownie the same way.'), m('cut', 0, 'And the last one. Now there are 12 pieces, and each is 1/4 of a brownie.'),
+      say('Each friend gets 1 piece from each brownie: 3 pieces. That is 3/4 of a brownie.'), say('3 shared by 4 is 3/4 each.')],
+      [ask('2 pizzas are shared equally by 4 friends. How much pizza does each friend get?', '2/4 of a pizza', '4/2 of a pizza', '2 pizzas', 0, fbScene(8, 4, { joined: 2 })), read(3, 4, false, '3 brownies are shared equally by 4 friends. One friend’s share is shaded.'),
+        ask('Finish the sentence. When 3 brownies are shared by 4 friends, each friend gets 3/4 because…', 'each friend gets 1/4 of each of the 3 brownies', 'there are 4 brownies', '3 is less than 4', 1), read(2, 3, false, '2 sandwiches are shared equally by 3 friends. One friend’s share is shaded.')],
+      [read(1, 2, false, '1 apple is shared equally by 2 friends. One friend’s share is shaded.'), ask('3 cookies are shared equally by 6 friends. How much does each friend get?', '3/6 of a cookie', '6/3 of a cookie', '3 cookies', 2), read(5, 8, false, '5 pies are shared equally by 8 people. One share is shaded.'),
+        ask('4 friends share 1 pizza equally. Each friend gets…', '1/4 of the pizza', '4 pizzas', '1/2 of the pizza', 0)])
+    case 'g3Line': return out('NL', { tool: 'NL', min: 0, max: 4, step: 1, at: 0, orient: 'h', den: 4, labels: 'ends', trail: [0] }, [say('This number line goes from 0 to 1. It is cut into 4 equal pieces, so each jump is 1/4.'), m('jump', 1, '1 jump from 0: 1/4.'), m('jump', 2, '2 jumps: 2/4.'), m('jump', 3, '3 jumps: 3/4.'),
+      say('The bottom number tells how many equal pieces are between 0 and 1. The top number tells how many jumps from 0.'), m('jump', 4, '4 jumps: 4/4, which is 1.')],
+      [build(3, 4), read(2, 4), ask('Finish the sentence. On this number line each jump is 1/6 because…', 'the space from 0 to 1 is cut into 6 equal pieces', 'there are 6 numbers', 'the line is long', 2, fLine(6, null)), build(5, 8)],
+      [read(1, 2), build(2, 6), read(5, 8), build(3, 8)], 'NL')
     // ---- Multiplying and dividing (plan agreed with Kennady, December 1, 2026, from her list). Language: "3 groups of 2/5", "3/4 of 8",
     // "How many thirds are in 2?". Students never read "invert and multiply". Products stay within twelfths.
     case 'xUnit': return out('FB', fbScene(0, 4), [say('Each piece of this bar is 1/4.'), m('add', 1, '1 piece: 1 × 1/4 = 1/4.'), m('add', 1, '2 pieces: 2 × 1/4 = 2/4.'), m('add', 1, '3 pieces: 3 × 1/4 = 3/4.'), say('3/4 is 3 pieces of size 1/4. So 3/4 = 3 × 1/4.'),
@@ -2520,7 +2718,11 @@ export function draftLesson(skill: DraftSkill, prereq: DraftSkill | null): Lesso
   const warm = skillItems(pr, 3, seed + 1).map((it, i) => ({ ...it, source: (i < 2 ? 'bank' : 'draft') as Item['source'] }))
   const base = { v: 1 as const, warmup: { items: warm }, rules: { ...DEFAULT_RULES }, hints: { ...DEFAULT_HINTS } }
   const recipe = skillRecipe(skill)
-  if (recipe) return { ...base, ...recipeLesson(skill, recipe, recipe === 'sequence' && r.hi > 100 ? 'HB' : tool, seed) }
+  if (recipe) {
+    // The very first fraction lesson warms up by counting parts; the words-only lessons give every question a Hear it button.
+    const first = recipe === 'e1Equal' ? { warmup: { items: countPartsItems() } } : {}, hear = isFractionRecipe(recipe) && WORDS_RECIPES.includes(recipe) ? { hear: true as const } : {}
+    return { ...base, ...first, ...hear, ...recipeLesson(skill, recipe, recipe === 'sequence' && r.hi > 100 ? 'HB' : tool, seed) }
+  }
   if (act && act.kind !== 'show') {
     const set = activitySet(skill, act, 9, seed), [show, ...rest] = set.problems
     return { ...base, showMe: { tool, ...activityShowMe(tool, show), readAloud: true },
@@ -2679,6 +2881,7 @@ export function validateScene(v: unknown): Scene {
       if (v.base !== undefined) { const b = cut(v.base); if (den % b !== 0) bad('The bars are cut into pieces of their first cut.'); o.base = b }
       if (v.bare === true) o.bare = true
       if (v.cover === true) o.cover = true
+      if (v.plain === true) o.plain = true
       if (v.wall !== undefined) { const wall = list(v.wall, FB_DENS.length, 'Strips of the fraction wall', (x): FBWallRow => { const r = obj(x) ? x : bad('A strip of the wall is missing.'), rd = cut(r.den); return { den: rd, n: int(r.n, 0, rd, 'Pieces shaded on a strip'), ...(r.lock === true ? { lock: true } : {}) } }, 1)
         if (new Set(wall.map(r => r.den)).size !== wall.length) bad('A fraction wall has one strip for each cut.'); o.wall = wall }
       return o }
@@ -2686,14 +2889,17 @@ export function validateScene(v: unknown): Scene {
       const cut = (x: unknown) => FB_DENS.find(d => d === x) ?? bad('A fraction circle is cut into 1, 2, 3, 4, 5, 6, 8, 10 or 12 equal pieces.'), den = cut(v.den), wholes = int(v.wholes, 1, FC_MAX.wholes, 'Fraction circles')
       const fill = list(v.fill, wholes * den, 'Fraction pieces', x => (x === 0 || x === 1 || x === 2 ? x : bad('A piece is empty, or in the first or the second color.')), wholes * den)
       const o: FCScene = { tool: 'FC', den, wholes, fill }
-      if (v.ref !== undefined) { const r = obj(v.ref) ? v.ref : bad('The first circle is missing.'), rd = cut(r.den); o.ref = { den: rd, n: int(r.n, 0, rd, 'Pieces shaded on the first circle') } }
+      if (v.ref !== undefined) { const r = obj(v.ref) ? v.ref : bad('The first circle is missing.'), rd = cut(r.den); o.ref = { den: rd, n: int(r.n, 0, rd, 'Pieces shaded on the first circle'), ...(r.uneven === true ? { uneven: true } : {}) } }
+      if (v.uneven === true) o.uneven = true
+      if (v.plain === true) o.plain = true
       if (v.can !== undefined) { const can = list(v.can, FC_CAN.length, 'What the student may do', x => FC_CAN.find(c => c === x) ?? bad('The fraction circles cannot do that.')); if (can.length) o.can = can }
       return o }
     case 'FS': {
       const den = FB_DENS.find(d => d === v.den) ?? bad('A fraction square is split into 1, 2, 3, 4, 5, 6, 8, 10 or 12 equal parts.'), way = (x: unknown, d: number): FSWay => fsWays(d).find(w => w === x) ?? bad('A square with that many parts cannot be split that way.')
       const shaded = (x: unknown, d: number) => { const f = list(x, d, 'Shaded parts', y => int(y, 0, d - 1, 'A shaded part')); if (new Set(f).size !== f.length) bad('A part is shaded twice.'); return f }
       const o: FSScene = { tool: 'FS', den, way: way(v.way, den), fill: shaded(v.fill, den) }
-      if (v.ref !== undefined) { const r = obj(v.ref) ? v.ref : bad('The first square is missing.'), rd = FB_DENS.find(d => d > 1 && d === r.den) ?? bad('The first square is split into equal parts.'); o.ref = { den: rd, way: way(r.way, rd), fill: shaded(r.fill, rd) } }
+      if (v.ref !== undefined) { const r = obj(v.ref) ? v.ref : bad('The first square is missing.'), rd = FB_DENS.find(d => d > 1 && d === r.den) ?? bad('The first square is split into equal parts.'); o.ref = { den: rd, way: way(r.way, rd), fill: shaded(r.fill, rd), ...(r.uneven === true ? { uneven: true } : {}) } }
+      if (v.uneven === true) o.uneven = true
       if (v.dots !== undefined) o.dots = int(v.dots, 2, 12, 'Small squares across')
       if (v.can !== undefined) { const can = list(v.can, FS_CAN.length, 'What the student may do', x => FS_CAN.find(c => c === x) ?? bad('The fraction squares cannot do that.')); if (can.length) o.can = can }
       if (v.cross !== undefined) { const c = obj(v.cross) ? v.cross : bad('The second cut is missing.'), cd = int(c.den, 2, 6, 'Rows the square is cut into'); if (o.way !== 'cols') bad('Only a square split side by side can be cut the other way.'); o.cross = { den: cd, n: int(c.n, 0, cd, 'Rows taken') } }
@@ -2723,6 +2929,7 @@ function validateFraction(v: Record<string, unknown>, id: string, kind: ProblemK
   if (kind === 'build' || kind === 'read') {
     const out: Problem = { id, kind, target: pieces(v.target, 'The top number'), den, ...mixed }
     if (v.words === true) out.words = true
+    if (v.stem !== undefined) out.stem = text(v.stem, 200, 'The story before the problem')
     if (v.shape !== undefined) out.shape = FS_WAYS.find(w => w === v.shape) ?? bad('Choose how the square is split.')
     if (kind === 'read' && v.improper === true) { if (out.target <= den) bad('Only a mixed number can be changed to a fraction.'); out.improper = true }
     if (kind === 'build' && v.pick === true) out.pick = true
@@ -2820,6 +3027,7 @@ export function validateLesson(v: unknown): LessonSteps {
   const hints = Object.fromEntries(HINT_KEYS.map(k => [k, text(h[k] ?? DEFAULT_HINTS[k], 200, `The "${HINT_LABELS[k]}" hint`)])) as Record<HintKey, string>
   return {
     v: 1,
+    ...(v.hear === true ? { hear: true as const } : {}),
     warmup: { items: list(w.items, 8, 'Warm-up questions', validateItem, 1) },
     showMe: { tool: showTool, start, moves, readAloud: s.readAloud === true },
     together: { tool: toolOf(t.tool), prompts: t.prompts === 'none' ? 'none' : 'guided', problems: list(t.problems, 12, 'Build it together problems', validateProblem, 1) },
