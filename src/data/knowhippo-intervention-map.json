@@ -1,5 +1,5 @@
 {
- "about": "KnowHippo intervention skill map, Texas K-5 math. Drafted 2026-11-22 from the 246 active Texas K-5 math standards; one level per grade since 11-27 (Counting & Cardinality's two Kinder levels and Lines, Angles & Coordinates' two grade 4 levels merged); toolkit from Kennady 11-26. Personal Financial Literacy is off the map. Review copy: Claude outputs/hippo-trail-k5-math-skill-map-2026-11-22.xlsx. Counting collections and Sticks and bundles joined the toolkit 11-29 (ways of using counters and base-ten materials that Kennady asked to list on their own). Unit squares was split 11-29 (Kennady): the decimal model is Decimal grids in Place value, and Unit squares for area and perimeter is a Geometry tool, a way of using unit tiles that the five area skills list.",
+ "about": "KnowHippo intervention skill map, Texas K-5 math. Drafted 2026-11-22 from the 246 active Texas K-5 math standards; one level per grade since 11-27 (Counting & Cardinality's two Kinder levels and Lines, Angles & Coordinates' two grade 4 levels merged); toolkit from Kennady 11-26. Personal Financial Literacy is off the map. Review copy: Claude outputs/hippo-trail-k5-math-skill-map-2026-11-22.xlsx. Counting collections and Sticks and bundles joined the toolkit 11-29 (ways of using counters and base-ten materials that Kennady asked to list on their own). Unit squares was split 11-29 (Kennady): the decimal model is Decimal grids in Place value, and Unit squares for area and perimeter is a Geometry tool, a way of using unit tiles that the five area skills list. Fraction Operations was split 11-30 (Kennady): adding and subtracting stay in FO, renamed Fraction Addition & Subtraction, and multiplying and dividing are their own category, Fraction Multiplication & Division (FM, grade 5, five skills that replace FO2.2 and FO2.3).",
  "zones": [
   "Whole Numbers",
   "Operations",
@@ -105,7 +105,7 @@
   {
    "code": "FO",
    "zone": "Fractions & Decimals",
-   "name": "Fraction Operations",
+   "name": "Fraction Addition & Subtraction",
    "order": 8,
    "texasGrades": {
     "1": "4",
@@ -113,10 +113,19 @@
    }
   },
   {
+   "code": "FM",
+   "zone": "Fractions & Decimals",
+   "name": "Fraction Multiplication & Division",
+   "order": 9,
+   "texasGrades": {
+    "1": "5"
+   }
+  },
+  {
    "code": "FD",
    "zone": "Fractions & Decimals",
    "name": "Fractions & Decimals",
-   "order": 9,
+   "order": 10,
    "texasGrades": {
     "1": "4",
     "2": "5"
@@ -126,7 +135,7 @@
    "code": "EE",
    "zone": "Algebraic Thinking",
    "name": "Expressions & Equations",
-   "order": 10,
+   "order": 11,
    "texasGrades": {
     "1": "1",
     "2": "2",
@@ -139,7 +148,7 @@
    "code": "PR",
    "zone": "Algebraic Thinking",
    "name": "Patterns & Relationships",
-   "order": 11,
+   "order": 12,
    "texasGrades": {
     "1": "1",
     "2": "3",
@@ -151,7 +160,7 @@
    "code": "SA",
    "zone": "Geometry",
    "name": "Shapes & Attributes",
-   "order": 12,
+   "order": 13,
    "texasGrades": {
     "1": "K",
     "2": "1",
@@ -164,7 +173,7 @@
    "code": "LA",
    "zone": "Geometry",
    "name": "Lines, Angles & Coordinates",
-   "order": 13,
+   "order": 14,
    "texasGrades": {
     "1": "4",
     "2": "5"
@@ -174,7 +183,7 @@
    "code": "LW",
    "zone": "Measurement",
    "name": "Length, Weight & Capacity",
-   "order": 14,
+   "order": 15,
    "texasGrades": {
     "1": "K",
     "2": "1",
@@ -188,7 +197,7 @@
    "code": "TM",
    "zone": "Measurement",
    "name": "Time & Money",
-   "order": 15,
+   "order": 16,
    "texasGrades": {
     "1": "K",
     "2": "1",
@@ -200,7 +209,7 @@
    "code": "AP",
    "zone": "Measurement",
    "name": "Area, Perimeter & Volume",
-   "order": 16,
+   "order": 17,
    "texasGrades": {
     "1": "2",
     "2": "3",
@@ -212,7 +221,7 @@
    "code": "DG",
    "zone": "Data",
    "name": "Data & Graphs",
-   "order": 17,
+   "order": 18,
    "texasGrades": {
     "1": "K",
     "2": "1",
@@ -2697,11 +2706,11 @@
    ]
   },
   {
-   "code": "FO2.2",
-   "category": "FO",
-   "level": 2,
-   "order": 2,
-   "name": "Multiply a whole number and a fraction",
+   "code": "FM1.1",
+   "category": "FM",
+   "level": 1,
+   "order": 1,
+   "name": "Multiply a whole number by a unit fraction",
    "texasMain": [
     "5.3I"
    ],
@@ -2711,24 +2720,84 @@
     "MD2.2"
    ],
    "tools": [
+    "FB",
+    "NL",
+    "AR"
+   ]
+  },
+  {
+   "code": "FM1.2",
+   "category": "FM",
+   "level": 1,
+   "order": 2,
+   "name": "Multiply a whole number by any fraction",
+   "texasMain": [
+    "5.3I"
+   ],
+   "texasAlso": [],
+   "prereqs": [
+    "FM1.1"
+   ],
+   "tools": [
+    "FB",
+    "NL",
+    "AR"
+   ]
+  },
+  {
+   "code": "FM1.3",
+   "category": "FM",
+   "level": 1,
+   "order": 3,
+   "name": "Find a fraction of a whole number",
+   "texasMain": [
+    "5.3I"
+   ],
+   "texasAlso": [],
+   "prereqs": [
+    "FM1.2"
+   ],
+   "tools": [
     "AR",
     "CTR"
    ]
   },
   {
-   "code": "FO2.3",
-   "category": "FO",
-   "level": 2,
-   "order": 3,
-   "name": "Divide unit fractions and whole numbers",
+   "code": "FM1.4",
+   "category": "FM",
+   "level": 1,
+   "order": 4,
+   "name": "Divide a unit fraction by a whole number",
    "texasMain": [
     "5.3J",
     "5.3L"
    ],
    "texasAlso": [],
    "prereqs": [
-    "FO2.2",
+    "FM1.1",
     "MD2.4"
+   ],
+   "tools": [
+    "FB",
+    "FC",
+    "FS",
+    "FT",
+    "CR"
+   ]
+  },
+  {
+   "code": "FM1.5",
+   "category": "FM",
+   "level": 1,
+   "order": 5,
+   "name": "Divide a whole number by a unit fraction",
+   "texasMain": [
+    "5.3J",
+    "5.3L"
+   ],
+   "texasAlso": [],
+   "prereqs": [
+    "FM1.4"
    ],
    "tools": [
     "FB",
