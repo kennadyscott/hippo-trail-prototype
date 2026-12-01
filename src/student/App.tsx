@@ -4,7 +4,7 @@
 // quick review, Math tools, and the Know & Grow adventures. Progress is kept in this browser only.
 import {useEffect, useMemo, useRef, useState} from 'react'
 import {ToolView} from '@/components/khi-tools'
-import {blankScene, fbScene, fcScene, fsScene, isBuiltTool, shownScene, type Item, type Scene, type ToolCode} from '@/lib/khi-steps'
+import {blankScene, fbScene, fbWall, fcScene, fsScene, isBuiltTool, shownScene, type Item, type Scene, type ToolCode} from '@/lib/khi-steps'
 import {Rich} from '@/components/khi-player'
 import type {KhiSkill} from '@/lib/khi-contract'
 import {FIRST_CAMP, TRAIL_GRADE, TRAILS, byCode, climbLevels, levelsOf, playable, sectionsOf, setStudentGrade, skillsOf, stepsFor, studentGrade, summitLevel, waitingOn, type TrailCode} from '../shared/trail'
@@ -711,13 +711,15 @@ const TOOLS: {code: ToolCode; name: string; about: string; start: Scene}[] = [
   {code: 'US', name: 'Decimal grids', about: 'Shade tenths and hundredths', start: blankScene('US', 1.25)},
   {code: 'UT', name: 'Unit tiles', about: 'Build rows and rectangles', start: blankScene('UT', 24)},
   {code: 'FB', name: 'Fraction bars', about: 'Cut wholes into pieces, add them and take them away', start: fbScene(0, 4, {wholes: 2, can: ['cut', 'color', 'take', 'trade']})},
+  {code: 'FB', name: 'Fraction wall', about: 'Every strip at once: find the ones that reach the same point', start: fbWall()},
   {code: 'FC', name: 'Fraction circles', about: 'Tap pieces to shade, compare and find equal amounts', start: fcScene(0, 4, {can: ['cut', 'color']})},
   {code: 'FS', name: 'Fraction squares', about: 'Split one whole in different ways', start: fsScene(0, 4, 'cols', {can: ['split']})},
 ]
 const SOON = ['Geoboard', 'Clocks', 'Coins']
 function Tools({onBack}: {onBack: () => void}) {
-  const [pick, setPick] = useState<ToolCode>('TF'), [scenes, setScenes] = useState<Record<string, Scene>>(() => Object.fromEntries(TOOLS.map(t => [t.code, t.start])))
-  const t = TOOLS.find(x => x.code === pick)!
+  // Tools are picked by name: the fraction wall and the fraction bars are two ways of using one tool.
+  const [pick, setPick] = useState('Ten frames'), [scenes, setScenes] = useState<Record<string, Scene>>(() => Object.fromEntries(TOOLS.map(t => [t.name, t.start])))
+  const t = TOOLS.find(x => x.name === pick) ?? TOOLS[0]
   return <main className="gw-world gw-detail">
     <div className="gw-detail-heading"><div>
       <button type="button" className="gw-back" onClick={onBack}>‹ My Learning</button>
@@ -726,7 +728,7 @@ function Tools({onBack}: {onBack: () => void}) {
       <Subjects/>
     </div></div>
     <div className="ht-tools">
-      {TOOLS.map(x => <button key={x.code} type="button" className="ht-tool" aria-pressed={pick === x.code} onClick={() => setPick(x.code)}><b>{x.name}</b><span>{x.about}</span></button>)}
+      {TOOLS.map(x => <button key={x.name} type="button" className="ht-tool" aria-pressed={pick === x.name} onClick={() => setPick(x.name)}><b>{x.name}</b><span>{x.about}</span></button>)}
       {SOON.map(n => <div key={n} className="ht-tool ht-soon"><b>{n}</b><span>Coming soon</span></div>)}
     </div>
     <section className="ht-card"><h2>{t.name}</h2><p className="ht-prompt">{t.about}. Use it for any math work.</p>

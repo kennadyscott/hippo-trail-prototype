@@ -402,3 +402,13 @@ g.nlLabelMark line { stroke: var(--kt-purple); }
 .sm .fcUnit { display: none; }
 /* The fixed dot on the second line of a double number line (the fraction to match). */
 .nlFixed { fill: #8b5cf6; stroke: #fff; stroke-width: 3; }
+
+/* A fraction wall: every strip is the same whole, one under the other, so equal amounts line up. */
+.fbWall { display: grid; gap: 0; width: 520px; max-width: 100%; }
+.fbWall .fbBar { width: 100%; height: 50px; border-radius: 0; }
+.fbWall .fbBar + .fbBar { border-top: 0; }
+.fbWall .fbBar:first-child { border-radius: 9px 9px 0 0; } .fbWall .fbBar:last-child { border-radius: 0 0 9px 9px; }
+.tool .fbWall .fbPiece[data-one] { font-size: 24px; font-weight: 900; background: #ede9fe; border-left: 0; }
+.tool .fbWall .fbPiece[data-faint] .fbUnit { opacity: .38; }
+.sm .fbWall { width: 180px; } .sm .fbWall .fbBar { height: 15px; } .sm .fbWall .fbBar:first-child { border-radius: 3px 3px 0 0; } .sm .fbWall .fbBar:last-child { border-radius: 0 0 3px 3px; }
+.sm .fbWall .fbPiece[data-one] { font-size: 9px; }

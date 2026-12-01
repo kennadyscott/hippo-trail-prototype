@@ -70,6 +70,7 @@ function describe(scene: Scene, full: boolean): string {
     }
     case 'FB': {
       if (scene.cover) return 'The fraction bars are covered'
+      if (scene.wall) return full ? `A fraction wall. ${scene.wall.map(r => (r.den === 1 ? 'The whole' : `${pieceName(r.den)}: ${r.n} of ${r.den} shaded${r.lock ? ' (given)' : ''}`)).join('. ')}` : scene.wall.filter(r => r.den > 1 && !r.lock).map(r => `${r.n} ${pieceName(r.den, r.n)}`).join(', ')
       // Says the pieces, never the fraction they make: naming the fraction is the skill.
       const joined = scene.joined ?? 0, loose = scene.fill.length - joined * scene.den - (scene.out ?? 0), cut = scene.den === 1 ? 'not cut' : `cut into ${scene.den} equal pieces`
       const now = [joined ? plural(joined - (scene.outW ?? 0), 'whole') : '', `${plural(Math.max(0, loose), 'piece')} shaded`, scene.out || scene.outW ? `${[scene.outW ? plural(scene.outW, 'whole') : '', scene.out ? plural(scene.out, 'piece') : ''].filter(Boolean).join(' and ')} crossed out` : ''].filter(Boolean).join(', ')
@@ -757,6 +758,23 @@ function FractionBars({scene, onChange}: Props<'FB'>) {
     else if (s === fill.length - 1 && !out && s >= joined * den) go('take')
   }
   if (scene.cover) return <div className={styles.fbCover}>The bars are covered. Picture them in your head.</div>
+  // A fraction wall: the same whole on every row, cut its own way. Tap a piece to shade up to it; tap the last shaded piece to step back.
+  if (scene.wall) return (
+    <div className={styles.fbWall}>
+      {scene.wall.map(r => (
+        <div key={r.den} className={styles.fbBar} data-wall="true" data-lock={r.lock || undefined}>
+          {r.den === 1
+            ? <span className={styles.fbPiece} data-one="true">1</span>
+            : Array.from({length: r.den}, (_, i) => {
+                const on = i < r.n, inner = r.den <= 8 ? <UnitLabel den={r.den} /> : null
+                return onChange && !r.lock
+                  ? <button key={i} type="button" className={styles.fbPiece} data-color={on ? 1 : undefined} data-faint={!on || undefined} onClick={() => go('wall', r.den * 100 + i + 1)} aria-label={`${pieceName(r.den)} strip, piece ${i + 1} of ${r.den}: ${on ? 'shaded' : 'empty'}`}>{inner}</button>
+                  : <span key={i} className={styles.fbPiece} data-color={on ? (r.lock ? 3 : 1) : undefined} data-faint={!on || undefined}>{inner}</span>
+              })}
+        </div>
+      ))}
+    </div>
+  )
   return (
     <div className={styles.fb} data-many={many || undefined} data-tight={tight || undefined}>
       {rows.map(rowBar)}

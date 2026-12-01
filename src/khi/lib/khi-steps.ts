@@ -36,7 +36,7 @@ export type Scene =
   | { tool: 'PVC'; top: number; low: number; digits: number[]; disks?: boolean }
   | { tool: 'US'; wholes: number; parts: 10 | 100; shaded: number[] }
   | { tool: 'UT'; cols: number; rows: number; tiles: number[]; tint?: Record<string, 2 | 3 | 4>; cover?: [number, number] }
-  | { tool: 'FB'; den: number; wholes: number; fill: number[]; out?: number; joined?: number; outW?: number; size?: number; ref?: FBRef; can?: FBCan[]; rows?: FBRow[]; base?: number; bare?: boolean; cover?: boolean }
+  | { tool: 'FB'; den: number; wholes: number; fill: number[]; out?: number; joined?: number; outW?: number; size?: number; ref?: FBRef; can?: FBCan[]; rows?: FBRow[]; base?: number; bare?: boolean; cover?: boolean; wall?: FBWallRow[] }
   | { tool: 'FS'; den: number; way: FSWay; fill: number[]; ref?: FSRef; dots?: number; can?: FSCan[] }
   | { tool: 'FC'; den: number; wholes: number; fill: number[]; ref?: FCRef; can?: FCCan[] }
 /**
@@ -54,6 +54,9 @@ export type Scene =
  * has the same cut their pieces can be put together on the main bars. base: the cut the main bars' pieces were given in, so they can be
  * recut to any multiple of it. bare: there are no main bars, only the rows (two fractions to compare).
  * cover (December 1, 2026): the bars are covered, for the part of a Show Me that is worked with numbers only.
+ * wall (Kennady, December 1, 2026: asked whether fraction strips should be two stacked bars or a full fraction wall, "I want both
+ * options"): a fraction wall. Every row is the same whole cut its own way (1 whole, halves, thirds, fourths, sixths, eighths), one under
+ * the other, with n pieces shaded from the left. A student taps a piece to shade up to it. A locked row is given and cannot be changed.
  */
 export const FB_DENS = [1, 2, 3, 4, 5, 6, 8, 10, 12] as const
 export const FB_MAX = { wholes: 4 } as const
@@ -61,6 +64,9 @@ export const FB_CAN = ['cut', 'color', 'split', 'take', 'trade', 'given', 'recut
 export type FBCan = typeof FB_CAN[number]
 export type FBRef = { den: number; n: number; size?: number }
 export type FBRow = { n: number; den: number; cut?: number }
+export type FBWallRow = { den: number; n: number; lock?: boolean }
+/** The strips of a Grade 3 fraction wall, under the whole. */
+export const WALL_DENS = [2, 3, 4, 6, 8] as const
 /** How a row is cut now, and how many pieces of that size it has. */
 export const rowCut = (r: FBRow): number => r.cut ?? r.den
 export const rowPieces = (r: FBRow): number => r.n * rowCut(r) / r.den
@@ -256,11 +262,13 @@ export type LookShown = 'dice' | 'scatter' | 'frame' | 'domino'
  * - noModel: a fact worked with numbers only. The bars are not shown until the student misses ("models show back up if they miss").
  * - On fraction circles (tool FC) a build, read, compare, a break-apart with its parts given, and an add within the circles are shown
  *   on circles; anything the circles cannot do (taking away, trading, cutting two bars to match) falls back to fraction bars.
+ * - wall: an equivalent-fraction build on fraction bars uses the fraction wall: the given fraction is shaded on its own strip, and the
+ *   student shades the same amount on the strip cut into `den`.
  * - double: an equivalent-fraction build on a number line shows a second line below, cut into the other fraction's pieces, with a dot
  *   on that fraction (a double number line).
  */
 export type Problem = { id: string; kind: ProblemKind; target: number; start?: number; other?: number; op?: '+' | '-'; ask?: 'more' | 'less'; set?: ProblemSet; gaps?: number[]; nums?: number[]; shown?: LookShown; parts?: [number, number]; sticks?: boolean; words?: boolean; disks?: boolean
-  den?: number; den2?: number; mixed?: boolean; pick?: boolean; sizes?: [number, number]; way?: number[]; stem?: string; choices?: [string, string, string]; answer?: 0 | 1 | 2; pic?: Scene; rename?: boolean; sign?: boolean; shape?: FSWay; improper?: boolean; noModel?: boolean; double?: boolean }
+  den?: number; den2?: number; mixed?: boolean; pick?: boolean; sizes?: [number, number]; way?: number[]; stem?: string; choices?: [string, string, string]; answer?: 0 | 1 | 2; pic?: Scene; rename?: boolean; sign?: boolean; shape?: FSWay; improper?: boolean; noModel?: boolean; double?: boolean; wall?: boolean }
 /** What a collection's objects are called, one and many. */
 export const lookWord = (look: PileLook | undefined, n = 2) => GROUP_WORDS[look ?? 'counter']?.unit ?? `${look ?? 'counter'}${n === 1 ? '' : 's'}`
 // Voices that sound like a machine or a joke (old Apple voices, eSpeak, compact voices). Never chosen while another English voice exists.
@@ -662,6 +670,16 @@ export function fbScene(a: number, den: number, more: FBMore = {}): FBScene {
   return { tool: 'FB', den: d, wholes, fill, ...(more.out ? { out: more.out } : {}), ...(joined ? { joined } : {}), ...(more.outW ? { outW: Math.min(joined, more.outW) } : {}), ...(more.size ? { size: more.size } : {}), ...(more.ref ? { ref: more.ref } : {}), ...(more.can?.length ? { can: more.can } : {}), ...(more.rows?.length ? { rows: more.rows } : {}), ...(more.base ? { base: more.base } : {}), ...(more.bare ? { bare: true } : {}) }
 }
 /**
+ * A fraction wall: the whole, then a strip for each cut, smallest number of pieces first. `given` puts n/den on its own strip, locked.
+ * The strips are the Grade 3 ones (halves, thirds, fourths, sixths, eighths) plus any cut named in `also`.
+ */
+export function fbWall(given?: { n: number; den: number }, also: number[] = []): FBScene {
+  const dens = [...new Set([...WALL_DENS, ...also, ...(given ? [given.den] : [])])].filter(d => FB_DENS.some(x => x === d) && d > 1).sort((a, b) => a - b)
+  return { tool: 'FB', den: 1, wholes: 1, fill: [], bare: true, wall: [{ den: 1, n: 0, lock: true }, ...dens.map((d): FBWallRow => (given && given.den === d ? { den: d, n: Math.max(0, Math.min(d, given.n)), lock: true } : { den: d, n: 0 }))] }
+}
+/** The strip of a wall that is cut into `den` and can be shaded (not the given one). */
+export const wallRow = (s: Pick<FBScene, 'wall'>, den: number): FBWallRow | undefined => s.wall?.find(r => r.den === den && !r.lock)
+/**
  * Two mixed numbers on the bars the way they are added (Kennady: "adding and subtracting mixed numbers"): wholes with wholes, pieces with
  * pieces. The wholes of both numbers come first, each shown as a whole, then the pieces of both, so the pieces can be counted together.
  */
@@ -724,7 +742,13 @@ function fbRecut(s: FBScene, to: number): FBScene | null {
   if (!runs.every(r => fit(r[1])) || !fit(s.out ?? 0)) return null
   return { ...s, den: to, fill: runs.flatMap(([c, n]) => Array(n * to / s.den).fill(c) as number[]), ...(s.out ? { out: s.out * to / s.den } : {}) }
 }
-export function fbMove(s: FBScene, act: MoveAct | 'unremove' | 'undrop' | 'take' | 'apart', value: number): FBScene {
+export function fbMove(s: FBScene, act: MoveAct | 'unremove' | 'undrop' | 'take' | 'apart' | 'wall', value: number): FBScene {
+  if (s.wall) {
+    // On a wall the value names a strip and a piece: 403 is the third piece of the fourths strip. A tap shades up to that piece, or back
+    // to just before it when it is the last one shaded; a Show Me "add" shades up to it. Locked strips never change.
+    const den = Math.floor(value / 100), k = value % 100, shade = (n: (r: FBWallRow) => number) => ({ ...s, wall: s.wall!.map(r => (r.den === den && !r.lock && k >= 1 && k <= r.den ? { ...r, n: n(r) } : r)) })
+    return act === 'wall' ? shade(r => (r.n === k ? k - 1 : k)) : act === 'add' ? shade(() => k) : act === 'remove' ? shade(() => 0) : s
+  }
   const room = s.wholes * s.den, joined = s.joined ?? 0, out = s.out ?? 0, outW = s.outW ?? 0, loose = s.fill.length - joined * s.den, v = Math.max(1, Math.round(value))
   const set = (x: Partial<FBScene>): FBScene => { const n = { ...s, ...x }; if (!n.out) delete n.out; if (!n.joined) delete n.joined; if (!n.outW) delete n.outW; return n }
   switch (act) {
@@ -813,6 +837,7 @@ export function fractionScene(p: Problem, tool: ToolCode, guided: boolean): Scen
   // A fraction of a group: `den` counters, and the red ones are the fraction. A fraction square: read it, or split a square of your own.
   if (tool === 'CTR' && (p.kind === 'build' || p.kind === 'read')) return { tool: 'CTR', count: den, red: p.kind === 'read' ? Math.min(den, p.target) : 0 }
   if (tool === 'FS' && (p.kind === 'build' || p.kind === 'read')) return p.kind === 'read' ? fsScene(p.target, den, p.shape) : fsScene(0, 1, 'cols', { can: ['split'], ...(p.shape ? { ref: fsRef(p.target, den, p.shape) } : {}) })
+  if (tool === 'FB' && p.kind === 'build' && p.wall && p.other !== undefined) return fbWall({ n: p.other, den: p.den2 ?? den }, [den])
   if (tool === 'NL' && (p.kind === 'build' || p.kind === 'read')) { const w = barsFor(p.target, den), d2 = p.den2 ?? den; return { tool: 'NL', min: 0, max: w * den, step: 1, at: p.kind === 'read' ? p.target : null, orient: 'h', den, labels: 'ends', ...(p.kind === 'build' && p.double && p.other !== undefined ? { second: { min: 0, max: w * d2, den: d2, own: true, at: p.other } } : {}) } }
   if (p.kind === 'read') return fbScene(p.target, den, p.mixed || p.improper ? { joined: Math.floor(p.target / den), ...(p.improper ? { can: ['trade', 'given'] as FBCan[] } : {}) } : {})
   if (p.kind === 'build') {
@@ -846,6 +871,7 @@ export function fractionPrompt(p: Problem, tool: ToolCode): string {
   if ((p.kind === 'build' || p.kind === 'read') && tool === 'FS') return p.kind === 'read' ? 'What fraction of the square is shaded?' : p.shape ? `The first square shows ${f}. Split the second square into ${names} a different way. Then shade ${f}.` : `Split the square into ${names}. Then shade ${f}.`
   if (tool === 'FC' && p.kind === 'read' && !p.improper) return p.mixed ? 'What mixed number do the circles show?' : 'What fraction of the circle is shaded?'
   if (tool === 'FC' && p.kind === 'build') return p.other !== undefined ? `The first circle shows ${fracText(p.other, p.den2 ?? den)}. Shade the same amount on the circle cut into ${names}.` : p.pick ? `Show ${f}. Cut the circle into equal ${p.words ? 'parts' : 'pieces'} first.` : `Show ${f}. Tap pieces of the circle to shade them.`
+  if (tool === 'FB' && p.kind === 'build' && p.wall && p.other !== undefined) return `The ${pieceName(p.den2 ?? den)} strip shows ${fracText(p.other, p.den2 ?? den)}. Shade the same amount on the ${names} strip of the fraction wall.`
   if (tool === 'NL' && p.kind === 'build' && p.double && p.other !== undefined) return `The dot on the bottom number line is on ${fracText(p.other, p.den2 ?? den)}. Put the marker on the same point on the line cut into ${names}.`
   if (p.kind === 'read' && p.improper) return `Write ${fracText(p.target, den, true)} as a fraction. Cut each whole into ${names} and count every piece.`
   if (p.kind === 'compare' && p.sign) return `Which symbol makes this true?${p.pick ? ' Cut the bars into same-sized pieces to check.' : ''}`
@@ -867,6 +893,7 @@ export function fractionCoach(p: Problem, tool: ToolCode): string | null {
   if (tool === 'FC' && p.kind === 'build') return p.other !== undefined ? 'Shade pieces until the same part of the circle is covered.' : p.pick ? 'The bottom number tells how many equal pieces to cut. The top number tells how many to shade.' : `Each piece is 1/${den}. Count as you shade: 1/${den}, 2/${den}…`
   if (tool === 'FC' && p.kind === 'compare') return 'Both circles are the same whole. Look at how much of each circle is shaded.'
   if (tool === 'FC' && p.kind === 'fact' && p.op !== '-' && !p.mixed && !p.noModel && !isUnlike(p)) return `${fracText(a, den)} is on the circle. Shade ${fracText(b, den)} in the other color. The pieces are all ${names}, so count them together.`
+  if (tool === 'FB' && p.kind === 'build' && p.wall) return `Every strip is the same whole. Find the strip cut into ${names} and shade pieces until its end lines up with the shaded strip.`
   if (tool === 'NL' && p.kind === 'build' && p.double) return 'The two lines are the same length. Find the mark right above the dot.'
   if (p.kind === 'read' && p.improper) return `1 whole is the same as ${den}/${den}. Cut each whole, then count all the ${names}.`
   if (p.kind === 'fact' && p.noModel) return isUnlike(p) ? `Picture the bars. The pieces are not the same size yet, so first write both fractions with same-sized pieces.${p.mixed ? ' Then work with the wholes and the pieces.' : ''}`
@@ -891,6 +918,7 @@ export function checkFractionBuild(scene: Scene, p: Problem): { right: boolean; 
   // A fraction square: the right number of equal parts, the right number shaded, and not split the way the first square is.
   if (scene.tool === 'FS') return scene.den !== den ? { right: false, hint: 'fracCut' } : scene.fill.length !== p.target ? { right: false, hint: 'fracCount' } : { right: !(scene.ref && scene.ref.den === scene.den && scene.ref.way === scene.way), hint: 'fracShape' }
   if (scene.tool !== 'FB') return { right: false, hint: 'recount' }
+  if (scene.wall) return { right: wallRow(scene, den)?.n === p.target, hint: 'fracSame' }   // only the strip that was asked for is checked
   if (scene.den !== den) return { right: false, hint: same ? 'fracSame' : 'fracCut' }
   return { right: fbPieces(scene) === p.target, hint: same ? 'fracSame' : 'fracCount' }
 }
@@ -1089,7 +1117,7 @@ export const MOVE_OPTIONS: Record<ToolCode, Array<[MoveAct, string]>> = {
   PVC: [['say', 'Just the caption'], ['add', 'Add a number (100 adds one to the hundreds)'], ['remove', 'Take a number away'], ['trade', 'Trade ten for one of the next place']],
   US: [['say', 'Just the caption'], ['add', 'Shade parts'], ['remove', 'Unshade parts']],
   FB: [['say', 'Just the caption'], ['add', 'Add pieces'], ['flip', 'Add pieces in the second color'], ['remove', 'Cross out pieces (take away)'], ['drop', 'Cross out wholes (take away)'], ['trade', 'Trade a full bar of pieces for 1 whole'],
-    ['cut', 'Cut: 0 cuts one whole back into pieces; 4 cuts every bar into 4 pieces; 104 only the first fraction’s bar, 204 only the second'], ['join', 'Put the two fractions’ pieces together on one bar'], ['mark', 'Split into two parts after this many pieces'], ['jump', 'Cover the bars (1), for working with numbers only; 0 shows them again']],
+    ['cut', 'Cut: 0 cuts one whole back into pieces; 4 cuts every bar into 4 pieces; 104 only the first fraction’s bar, 204 only the second'], ['join', 'Put the two fractions’ pieces together on one bar'], ['mark', 'Split into two parts after this many pieces'], ['jump', 'Cover the bars (1), for working with numbers only; 0 shows them again']],   // on a fraction wall, Add 403 shades 3 pieces of the fourths strip
   FC: [['say', 'Just the caption'], ['add', 'Shade pieces'], ['flip', 'Shade pieces in the second color'], ['remove', 'Clear pieces'], ['cut', 'Cut every circle into this many pieces (2/4 cut into 8 stays the same amount: 4/8)']],
   FS: [['say', 'Just the caption'], ['cut', 'Split the square: 4 is four parts side by side, 104 top to bottom, 204 in two rows, 304 corner to corner'], ['jump', 'Split the same parts the next way'], ['add', 'Shade parts'], ['remove', 'Unshade parts'], ['mark', 'Lay a grid of small squares over the square (4 is 4 by 4; 0 takes it off)']],
 }
@@ -1845,6 +1873,7 @@ function fractionLesson(recipe: FractionRecipe): Pick<LessonSteps, 'showMe' | 't
   const imp = (target: number, den: number) => P({ kind: 'read', target, den, improper: true }), grp = (count: number, red: number): Scene => ({ tool: 'CTR', count, red })
   const sq = (kind: 'build' | 'read', target: number, den: number, shape: FSWay) => P({ kind, target, den, shape })
   const dn = (other: number, den2: number, target: number, den: number) => build(target, den, { other, den2, double: true })
+  const wl = (other: number, den2: number, target: number, den: number) => build(target, den, { other, den2, wall: true })
   const out = (tool: ToolCode, start: Scene, moves: Move[], together: Problem[], yourself: Problem[], second: ToolCode = 'FB', first?: ToolCode) => ({ showMe: { tool, start, moves, readAloud: true }, together: { tool: first ?? (second === 'NL' && tool === 'NL' ? 'NL' as ToolCode : 'FB' as ToolCode), prompts: 'guided' as const, problems: together },
     yourself: { tool: second, problems: yourself }, mastery: { items: fractionBank(recipe).slice(0, 4), passMark: DEFAULT_PASS_MARK } })
   switch (recipe) {
@@ -1864,7 +1893,8 @@ function fractionLesson(recipe: FractionRecipe): Pick<LessonSteps, 'showMe' | 't
     case 'fEquiv': return out('FB', twoBars(0, 4, { den: 2, n: 1 }), [say('The top bar shows 1/2. The bottom bar is the same whole, cut into fourths.'), m('add', 1, '1/4 is not as long as 1/2.'), m('add', 1, '2/4 lines up with 1/2.'),
       say('1/2 and 2/4 are the same amount of the same-sized whole. They are equivalent fractions: 1/2 = 2/4.'), m('cut', 8, 'Cut each fourth in two. Now 4/8 are shaded, and it still lines up.'), say('1/2 = 2/4 = 4/8. The pieces got smaller, so it takes more of them to make the same amount.')],
       [same(1, 2, 3, 6), same(1, 3, 2, 6), cmp(2, 4, 4, 8), why('Finish the sentence. 1/2 and 2/4 are equivalent because…', 'they are the same amount of the same-sized whole', 'they have the same bottom number', '2 and 4 are both even numbers', 2, twoBars(2, 4, { den: 2, n: 1 }))],
-      [same(1, 2, 2, 4), same(3, 4, 6, 8), same(1, 3, 2, 6), cmp(2, 3, 3, 6)])
+      // Build it together is on two stacked bars; Build it yourself is on the fraction wall (her "I want both options").
+      [wl(1, 2, 2, 4), wl(3, 4, 6, 8), wl(1, 3, 2, 6), cmp(2, 3, 3, 6)])
     case 'fPast': return out('FB', fbScene(0, 4, { wholes: 2 }), [say('Let’s count fourths past one whole.'), m('add', 1, '1/4'), m('add', 1, '2/4'), m('add', 1, '3/4'), m('add', 1, '4/4. The bar is full. 4/4 is 1 whole.'), m('add', 1, 'One more piece: 5/4.'),
       m('trade', 0, 'Trade the 4/4 for 1 whole.'), say('5/4 is the same as 4/4 + 1/4, which is 1 1/4.')],
       [build(5, 3), parts(4, [4, 3], [1], { mixed: true }), read(8, 6, true), why('Finish the sentence. 5/4 is more than 1 whole because…', '4/4 make 1 whole, and there is 1/4 more', '5 is more than 4, so it is 5 wholes', 'fourths are bigger than wholes', 0, fbScene(5, 4))],
@@ -2385,6 +2415,8 @@ export function validateScene(v: unknown): Scene {
       if (v.base !== undefined) { const b = cut(v.base); if (den % b !== 0) bad('The bars are cut into pieces of their first cut.'); o.base = b }
       if (v.bare === true) o.bare = true
       if (v.cover === true) o.cover = true
+      if (v.wall !== undefined) { const wall = list(v.wall, FB_DENS.length, 'Strips of the fraction wall', (x): FBWallRow => { const r = obj(x) ? x : bad('A strip of the wall is missing.'), rd = cut(r.den); return { den: rd, n: int(r.n, 0, rd, 'Pieces shaded on a strip'), ...(r.lock === true ? { lock: true } : {}) } }, 1)
+        if (new Set(wall.map(r => r.den)).size !== wall.length) bad('A fraction wall has one strip for each cut.'); o.wall = wall }
       return o }
     case 'FC': {
       const cut = (x: unknown) => FB_DENS.find(d => d === x) ?? bad('A fraction circle is cut into 1, 2, 3, 4, 5, 6, 8, 10 or 12 equal pieces.'), den = cut(v.den), wholes = int(v.wholes, 1, FC_MAX.wholes, 'Fraction circles')
@@ -2414,7 +2446,7 @@ function validateFraction(v: Record<string, unknown>, id: string, kind: ProblemK
     if (v.shape !== undefined) out.shape = FS_WAYS.find(w => w === v.shape) ?? bad('Choose how the square is split.')
     if (kind === 'read' && v.improper === true) { if (out.target <= den) bad('Only a mixed number can be changed to a fraction.'); out.improper = true }
     if (kind === 'build' && v.pick === true) out.pick = true
-    if (kind === 'build' && v.other !== undefined) { const d2 = cut(v.den2), o = int(v.other, 1, d2, 'The fraction to match'); if (o * den !== out.target * d2) bad('The two fractions must be the same amount.'); out.other = o; out.den2 = d2; if (v.double === true) out.double = true }
+    if (kind === 'build' && v.other !== undefined) { const d2 = cut(v.den2), o = int(v.other, 1, d2, 'The fraction to match'); if (o * den !== out.target * d2) bad('The two fractions must be the same amount.'); out.other = o; out.den2 = d2; if (v.double === true) out.double = true; if (v.wall === true) out.wall = true }
     return out
   }
   if (kind === 'fact') {
