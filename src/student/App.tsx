@@ -8,7 +8,9 @@ import {blankScene, fbScene, isBuiltTool, shownScene, type Item, type Scene, typ
 import {Rich} from '@/components/khi-player'
 import type {KhiSkill} from '@/lib/khi-contract'
 import {FIRST_CAMP, TRAIL_GRADE, TRAILS, byCode, climbLevels, levelsOf, playable, setStudentGrade, skillsOf, stepsFor, studentGrade, summitLevel, waitingOn, type TrailCode} from '../shared/trail'
-import {Header, Subjects} from './Chrome'
+import {Header, SubjectContext, Subjects, type Subject} from './Chrome'
+import {ElaDone, ElaHome, ElaLessonPage, ElaScreenBar, type ElaView} from '../ela/Ela'
+import type {Engine} from '../ela/engine'
 import {Lesson, STEPS, type Outcome} from './Lesson'
 import classcade from './art/classcade-logo-transparent.png'
 import {NAMES, loadName, saveName, type TrailName} from '../shared/name'
@@ -65,7 +67,17 @@ export function App() {
   const [rewards, setRewards] = useState<Rewards>(init.rewards)
   const [trail, setTrail] = useState<TrailCode>(init.trail), [prog, setProg] = useState(init.prog), [view, setView] = useState<View>(() => location.hash === '#rules' ? {name: 'rules'} : location.hash === '#built' ? {name: 'built'} : {name: 'home'})
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify({trail, prog, rewards})) } catch { /* ignore */ } }, [trail, prog, rewards])
-  useEffect(() => { window.scrollTo(0, 0) }, [view.name, (view as {code?: string}).code])
+  // ELA (December 1, 2026): a second subject with four sample lessons. It keeps its own small view state; coins are shared.
+  const [subject, setSubjectState] = useState<Subject>(() => { try { return localStorage.getItem('hippo-trail-subject') === 'ela' ? 'ela' : 'math' } catch { return 'math' } })
+  const [elaView, setElaView] = useState<ElaView>({name: 'home'}), [elaPassed, setElaPassed] = useState<string[]>([]), elaEngine = useRef<Engine | null>(null)
+  const setSubject = (s: Subject) => { setSubjectState(s); setElaView({name: 'home'}); if (s === 'math') setView({name: 'home'}); try { localStorage.setItem('hippo-trail-subject', s) } catch { /* ignore */ } }
+  const toMath = (v: View) => { if (subject !== 'math') { setSubjectState('math'); try { localStorage.setItem('hippo-trail-subject', 'math') } catch { /* ignore */ } } setView(v) }
+  const passEla = (code: string, pct: number) => {
+    const earned = elaPassed.includes(code) ? 0 : COINS.skill   // coins are for the first time a skill is passed
+    if (earned) { setElaPassed([...elaPassed, code]); setRewards(r => ({...r, coins: r.coins + earned})) }
+    setElaView({name: 'done', code, pct, coins: earned})
+  }
+  useEffect(() => { window.scrollTo(0, 0) }, [subject, view.name, (view as {code?: string}).code, elaView.name, (elaView as {code?: string}).code])
   const P = prog[trail], T = TRAILS[trail]
   const levelSkills = skillsOf(trail).filter(s => s.level === P.level)
   // The next skill is the first one not yet passed that has a lesson to play; a camp whose other lessons are not planned yet (the
@@ -111,7 +123,7 @@ export function App() {
 
   let page: React.ReactNode
   switch (view.name) {
-    case 'home': page = <Home name={name} trail={trail} P={P} current={current} levelSkills={levelSkills} onGo={jump}/>; break
+    case 'home': page = <Home onSubject={setSubject} name={name} trail={trail} P={P} current={current} levelSkills={levelSkills} onGo={jump}/>; break
     case 'check': page = <HippoCheck name={name} trail={trail} onDone={() => setView({name: 'climb'})} onBack={() => setView({name: 'home'})}/>; break
     case 'review': page = <QuickReview trail={trail} P={P} onBack={() => setView({name: 'home'})}/>; break
     case 'tools': page = <Tools onBack={() => setView({name: 'home'})}/>; break
@@ -130,13 +142,18 @@ export function App() {
     default: page = <Climb layout={layout} name={name} trail={trail} P={P} current={current} levelSkills={levelSkills} onBack={() => setView({name: 'home'})} onPlay={play} onLevelUp={() => setView({name: 'levelup', level: P.level})}/>
   }
 
-  return <>
-    <nav className="pt-switch" aria-label="Prototype view"><b>Prototype</b><span>View as</span><a href="./" aria-current="page">Student</a><a href="./teacher.html">Teacher</a><a href="./cms.html">CMS</a><button type="button" className="pt-rules" aria-pressed={view.name === 'rules'} onClick={() => setView({name: 'rules'})}>Entry rules</button><button type="button" className="pt-rules" aria-pressed={view.name === 'built'} onClick={() => setView({name: 'built'})}>Why it’s quick to build</button><span className="pt-sep">Climb layout</span>{([["A", "Mountain map"], ["C", "Ridge"], ["D", "Drawn"]] as [Layout, string][]).map(([l, label]) => <button key={l} type="button" className="pt-abc" aria-pressed={layout === l} onClick={() => { setLayout(l); setView({name: 'climb'}) }}>{l} · {label}</button>)}<small>Not part of KnowHippo</small></nav>
+  const elaPage = elaView.name === 'lesson'
+    ? <ElaLessonPage key={elaView.code} name={name} code={elaView.code} step={elaView.step} engine={elaEngine} onStep={n => setElaView(v => v.name === 'lesson' ? {...v, step: n} : v)} onBack={() => setElaView({name: 'home'})} onPass={pct => passEla(elaView.code, pct)}/>
+    : elaView.name === 'done' ? <ElaDone name={name} code={elaView.code} pct={elaView.pct} earned={elaView.coins} coins={rewards.coins} coin={<Coin/>} onHome={() => setElaView({name: 'home'})}/>
+    : <ElaHome name={name} onSubject={setSubject} onPlay={code => setElaView({name: 'lesson', code, step: 0})}/>
+
+  return <SubjectContext.Provider value={{subject, setSubject}}>
+    <nav className="pt-switch" aria-label="Prototype view"><b>Prototype</b><span>View as</span><a href="./" aria-current="page">Student</a><a href="./teacher.html">Teacher</a><a href="./cms.html">CMS</a><button type="button" className="pt-rules" aria-pressed={subject === 'math' && view.name === 'rules'} onClick={() => toMath({name: 'rules'})}>Entry rules</button><button type="button" className="pt-rules" aria-pressed={subject === 'math' && view.name === 'built'} onClick={() => toMath({name: 'built'})}>Why it’s quick to build</button><span className="pt-sep">Climb layout</span>{([["A", "Mountain map"], ["C", "Ridge"], ["D", "Drawn"]] as [Layout, string][]).map(([l, label]) => <button key={l} type="button" className="pt-abc" aria-pressed={layout === l} onClick={() => { setLayout(l); toMath({name: 'climb'}) }}>{l} · {label}</button>)}<small>Not part of KnowHippo</small></nav>
     <div className="student-world ht-has-bar">
-      <Header grade={grade} coins={rewards.coins} onHome={() => setView({name: 'home'})}/>
-      {page}
+      <Header grade={grade} coins={rewards.coins} onHome={() => { if (subject === 'ela') setElaView({name: 'home'}); else setView({name: 'home'}) }}/>
+      {subject === 'ela' ? elaPage : page}
     </div>
-    <ScreenBar active={view.name} onJump={jump} lessons={levelSkills.filter(playable)} lesson={view.name === 'lesson' ? view.code : ''} onLesson={code => play(code)} name={name} onName={n => { setName(n); saveName(n) }} trail={trail} level={P.level}
+    {subject === 'ela' ? <ElaScreenBar view={elaView} onHome={() => setElaView({name: 'home'})} onPlay={code => setElaView({name: 'lesson', code, step: 0})} onStep={n => elaEngine.current?.goStep(n)} onSubject={setSubject}/> : <ScreenBar onSubject={setSubject} active={view.name} onJump={jump} lessons={levelSkills.filter(playable)} lesson={view.name === 'lesson' ? view.code : ''} onLesson={code => play(code)} name={name} onName={n => { setName(n); saveName(n) }} trail={trail} level={P.level}
       onTrail={t => {
         const need = TRAIL_GRADE[t]
         if (need !== undefined) {
@@ -147,8 +164,8 @@ export function App() {
         setTrail(t); setView({name: 'climb'})
       }} onLevel={l => { update(p => ({...p, level: l, review: null})); setView({name: 'climb'}) }}
       onReset={() => { setProg(structuredClone(START)); setRewards({...START_REWARDS}); setTrail('CC'); setView({name: 'home'}) }}
-      grade={grade} onGrade={g => { setGrade(g); try { localStorage.setItem('hippo-trail-grade', String(g)) } catch { /* ignore */ } setStudentGrade(g); setProg(all => Object.fromEntries(Object.entries(all).map(([k, v]) => [k, {...v, finished: false, level: Math.min(v.level, summitLevel(k as TrailCode))}])) as Record<TrailCode, Progress>); setView({name: 'climb'}) }}/>
-  </>
+      grade={grade} onGrade={g => { setGrade(g); try { localStorage.setItem('hippo-trail-grade', String(g)) } catch { /* ignore */ } setStudentGrade(g); setProg(all => Object.fromEntries(Object.entries(all).map(([k, v]) => [k, {...v, finished: false, level: Math.min(v.level, summitLevel(k as TrailCode))}])) as Record<TrailCode, Progress>); setView({name: 'climb'}) }}/>}
+  </SubjectContext.Provider>
 }
 
 /* ---------- small shared pieces ---------- */
@@ -165,11 +182,11 @@ const skillsMastered = (trail: TrailCode, P: Progress) => skillsOf(trail).filter
 const shortName = (n: string) => n.split(/[;:]/)[0].replace(/^(Count|Read|Say|Write)( and \w+)? /, (m) => m)
 
 /* ---------- Home (My Learning) ---------- */
-function Home({name, trail, P, current, levelSkills, onGo}: {name: string; trail: TrailCode; P: Progress; current: KhiSkill | null; levelSkills: KhiSkill[]; onGo: (to: string) => void}) {
+function Home({name, trail, P, current, levelSkills, onGo, onSubject}: {onSubject: (s: Subject) => void; name: string; trail: TrailCode; P: Progress; current: KhiSkill | null; levelSkills: KhiSkill[]; onGo: (to: string) => void}) {
   const T = TRAILS[trail], done = levelSkills.filter(s => P.done[s.code] != null).length, left = levelSkills.length - done
   const passed = skillsMastered(trail, P).length
   return <main className="gw-world ht-home">
-    <div className="ht-home-head"><h1>My Learning</h1><Subjects/></div>
+    <div className="ht-home-head"><h1>My Learning</h1><Subjects subject="math" onSubject={onSubject}/></div>
     <div className="gw-guide ht-guide"><div className="gw-hippo-sprite gw-pose-point"/>
       <p>{left > 0 ? <>Ready to climb? <strong>You’re {left} skill{left > 1 ? 's' : ''} from Level {P.level + 1}!</strong></> : <>You reached the top of Level {P.level}. <strong>Time to level up!</strong></>}</p></div>
     <div className="ht-cards">
@@ -693,11 +710,12 @@ function Tools({onBack}: {onBack: () => void}) {
 
 /* ---------- prototype screen bar (not part of KnowHippo) ---------- */
 const SCREENS: [string, string][] = [['home', 'Home'], ['check', 'Hippo Check'], ['climb', 'Climb map'], ['lesson', 'Lesson'], ['earned', 'ClassCade game'], ['levelup', 'Level up'], ['stepback', 'Step back'], ['review', 'Quick review'], ['tools', 'Math tools']]
-function ScreenBar({active, onJump, lessons, lesson, onLesson, name, onName, trail, level, onTrail, onLevel, onReset, grade, onGrade}: {active: string; onJump: (to: string) => void; lessons: KhiSkill[]; lesson: string; onLesson: (code: string) => void; name: TrailName; onName: (n: TrailName) => void; trail: TrailCode; level: number; onTrail: (t: TrailCode) => void; onLevel: (l: number) => void; onReset: () => void; grade: number; onGrade: (g: number) => void}) {
+function ScreenBar({onSubject, active, onJump, lessons, lesson, onLesson, name, onName, trail, level, onTrail, onLevel, onReset, grade, onGrade}: {onSubject: (s: Subject) => void; active: string; onJump: (to: string) => void; lessons: KhiSkill[]; lesson: string; onLesson: (code: string) => void; name: TrailName; onName: (n: TrailName) => void; trail: TrailCode; level: number; onTrail: (t: TrailCode) => void; onLevel: (l: number) => void; onReset: () => void; grade: number; onGrade: (g: number) => void}) {
   return <nav className="ht-screenbar" aria-label="Prototype screens">
     <b>Prototype screens</b>
     <div className="ht-sb-screens">{SCREENS.map(([k, l]) => <button key={k} type="button" aria-current={active === k || (k === 'climb' && active === 'adventures') ? 'true' : undefined} onClick={() => onJump(k)}>{l}</button>)}</div>
     <div className="ht-sb-opts">
+      <label>Subject <select value="math" onChange={e => onSubject(e.target.value as Subject)}><option value="math">Math</option><option value="ela">ELA</option></select></label>
       <label>Name <select value={name} onChange={e => onName(e.target.value as TrailName)}>{NAMES.map(n => <option key={n}>{n}</option>)}</select></label>
       <label>Grade <select value={grade} onChange={e => onGrade(Number(e.target.value))}>{[0, 1, 2, 3, 4, 5, 6].map(g => <option key={g} value={g}>{g === 0 ? 'K' : g}</option>)}</select></label>
       <label>Climb <select value={trail} onChange={e => onTrail(e.target.value as TrailCode)}>{(Object.keys(TRAILS) as TrailCode[]).map(t => <option key={t} value={t}>{TRAILS[t].name}</option>)}</select></label>

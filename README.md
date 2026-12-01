@@ -7,6 +7,8 @@ KnowHippo's math intervention ("Hippo Trail", working name), as a clickable prot
   - **Teacher** (`public/teacher.html`): the teacher view, with class overview, growth, students, small groups and accelerated instruction (example class).
   - **CMS** (`public/cms.html`): the publishing CMS with the skill map, paths, lesson builder and review (mockup).
 
+**ELA (December 1, 2026):** the Math / ELA chips on My Learning switch subjects. ELA is a plan on paper (10 climbs, 191 skills); four sample lessons are built here to show the lesson shape at a low level and at upper levels: Short a words (Level 1), Join two sentences (Level 4), Latin roots (Level 5) and Inference with evidence (Level 4, grade 5 text). They are not CMS lessons. Their words, passages and questions are drafts.
+
 The lessons, manipulatives, checking, hints and practice rules are the CMS code from `ck12-CMS-V2` (branch `knowhippo-intervention`, PR #778, on hold), copied into `src/khi`. Nothing here talks to the CMS or the database. Progress and saved lessons stay in the viewer's browser.
 
 ## Run it
@@ -24,6 +26,7 @@ npm run dev
 | `src/student/kh-live.css`, `src/student/art/` | Copied from the live site; re-copy rather than edit |
 | `public/teacher.html`, `public/cms.html` | The teacher and CMS views (static pages) |
 | `src/khi/` | Copied CMS lesson code (tools, rules, builder) |
+| `src/ela/` | The ELA option: four sample lessons (`lessons.ts`), their player (`engine.ts`), the pages (`Ela.tsx`), recorded letter sounds (`sounds/`) |
 | `src/data/knowhippo-intervention-map.json` | The skill map: 17 categories, 219 K–5 skills |
 
 Pushing to `main` deploys to GitHub Pages (`.github/workflows/pages.yml`).

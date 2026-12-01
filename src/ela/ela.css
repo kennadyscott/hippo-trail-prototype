@@ -1,0 +1,126 @@
+/* ELA sample lessons: the ELA tools, in the same look as the math lesson card (Nunito, purple ink, teal for right, gold for a miss). */
+.ela-lesson [hidden] { display: none !important; }
+.ela-stage { display: grid; gap: 12px; }
+.ela-q { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.ela-mat { border: 2px dashed #ddd2f7; border-radius: 18px; padding: 18px; background: #fbf9ff; display: grid; gap: 14px; justify-items: center; }
+.ela-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; }
+.ela-end { justify-content: flex-end; }
+.ela-col { display: grid; gap: 8px; justify-items: stretch; }
+.gw-world .ela-go { font-size: 18px; font-weight: 900; }
+.gw-world .ela-soft { font-size: 16px; font-weight: 900; }
+.gw-world .ela-ch { font-size: 26px; font-weight: 900; }
+.gw-world [data-long] > .ela-ch { font-size: 19px; font-weight: 800; }
+.ela-listen::before { content: "▶"; font-size: 12px; margin-right: 8px; }
+.gw-world .ela-choice[data-state="picked"] { border-color: #8761e6; box-shadow: 0 0 0 3px #e5daf8; background: #f6f1ff; }
+.gw-world .ela-joiner { min-width: 96px; font-size: 22px; padding: 10px 14px; }
+
+/* sound boxes, letter tiles and the blending slider */
+.ela-boxes { display: flex; gap: 8px; justify-content: center; }
+.gw-world .ela-box { position: relative; width: 68px; height: 78px; border-radius: 14px; border: 3px dashed #ddd2f7; background: #fff; display: grid; place-items: center; font-size: 40px; font-weight: 900; color: #291454; padding: 0; }
+.gw-world .ela-box[data-filled="true"] { border-style: solid; border-color: #e7c08a; background: #fff8e6; }
+.gw-world .ela-box[data-vowel="true"] { border-color: #f39ab0; background: #ffe1e8; }
+.gw-world .ela-box[data-on="true"] { box-shadow: 0 0 0 4px #6d28d9; }
+.ela-slot { position: relative; display: inline-block; }
+.gw-world .ela-take { position: absolute; top: -9px; right: -7px; z-index: 1; width: 24px; height: 24px; border-radius: 50%; border: 0; background: #291454; color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 16px; line-height: 1; box-shadow: 0 0 0 2px #fff; padding: 0; }
+.ela-blendouter { display: grid; gap: 10px; justify-items: center; }
+.ela-blendwrap { display: inline-grid; gap: 14px; justify-items: stretch; }
+.ela-blendwrap .ela-box[data-tapped="true"]::after { content: ""; position: absolute; left: 50%; bottom: 5px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #00aa98; }
+.ela-blend { -webkit-appearance: none; appearance: none; width: 100%; height: 14px; margin: 8px 0; border-radius: 8px; cursor: pointer; background: linear-gradient(to right, #6d28d9 var(--p, 0%), #ddd2f7 var(--p, 0%)); }
+.ela-blend::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 36px; height: 36px; border-radius: 50%; background: #6d28d9; border: 4px solid #fff; box-shadow: 0 2px 8px #4c1d9573; }
+.ela-blend::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; background: #6d28d9; border: 4px solid #fff; box-shadow: 0 2px 8px #4c1d9573; }
+.ela-blend:disabled { opacity: .4; cursor: not-allowed; }
+.ela-pool { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 480px; }
+.gw-world .ela-tile { width: 54px; height: 60px; border-radius: 12px; border: 3px solid #e7c08a; background: #fff8e6; display: grid; place-items: center; font-size: 30px; font-weight: 900; color: #291454; box-shadow: 0 4px 0 #e7c08a; padding: 0; }
+.gw-world .ela-tile[data-vowel="true"] { border-color: #f39ab0; background: #ffe1e8; box-shadow: 0 4px 0 #f39ab0; }
+.gw-world .ela-tile:active { transform: translateY(3px); box-shadow: none; }
+.ela-bigword { font-size: 64px; font-weight: 900; letter-spacing: 6px; line-height: 1; color: #291454; }
+.ela-hearted { padding-bottom: 28px; }
+.ela-heart { position: relative; color: #e5484d; }
+.ela-heart::after { content: "♥"; position: absolute; left: 50%; bottom: -26px; transform: translateX(-50%); font-size: 22px; letter-spacing: 0; }
+.ela-sentence { margin: 0; font-size: 28px; font-weight: 800; line-height: 1.5; text-align: center; color: #291454; }
+.ela-blank { display: inline-block; min-width: 86px; border-bottom: 4px solid #6d28d9; text-align: center; color: #6d28d9; }
+.ela-say { display: grid; gap: 12px; justify-items: center; width: 100%; }
+.ela-say > div { width: 100%; }
+.ela-heard { margin: 0; font-size: 14px; font-weight: 700; color: #685485; text-align: center; }
+.ela-mat video { width: min(100%, 360px); border-radius: 14px; background: #000; }
+
+/* sentence strips and the joiner */
+.ela-strip { background: #fff; border: 3px solid #ddd2f7; border-radius: 14px; padding: 10px 16px; font-size: 21px; font-weight: 800; box-shadow: 0 4px 0 #ddd2f7; color: #291454; }
+.ela-joined { font-size: 23px; font-weight: 800; line-height: 2.1; text-align: center; color: #291454; }
+.gw-world .ela-gap { display: inline-block; width: 20px; height: 30px; vertical-align: middle; border: 0; border-radius: 8px; margin: 0 1px; padding: 0; position: relative; background: none; color: inherit; }
+.gw-world .ela-gap::after { content: ""; position: absolute; left: 8px; top: 22px; width: 5px; height: 5px; border-radius: 50%; background: #c9b8f2; }
+.gw-world .ela-gap:hover { background: #f1ebff; }
+.gw-world .ela-gap[data-on="true"] { width: auto; height: auto; vertical-align: baseline; line-height: 1.3; padding: 0 4px; margin: 0 8px 0 0; color: #6d28d9; font-weight: 900; background: #f1ebff; }
+.gw-world .ela-gap[data-on="true"]::after { display: none; }
+.ela-joinword { color: #6d28d9; border-bottom: 3px solid #6d28d9; }
+.ela-joinword.empty { display: inline-block; min-width: 54px; border-bottom: 3px dashed #6d28d9; }
+.ela-lower { background: #f1ebff; border-radius: 6px; padding: 0 3px; }
+.ela-numbered { margin: 0; background: #fbf9ff; border: 1px solid #e5daf8; border-radius: 14px; padding: 12px 16px; font-size: 17px; line-height: 1.7; }
+.ela-numbered b { color: #4c1d95; }
+
+/* word-part tiles: prefixes blue, roots gold, endings green */
+.ela-partrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+.ela-plus { font-size: 26px; font-weight: 900; color: #8a7bb0; }
+.gw-world .ela-part { display: inline-grid; justify-items: center; gap: 1px; min-width: 84px; min-height: 60px; align-content: center; border-radius: 14px; border: 3px solid #ddd2f7; background: #fff; padding: 8px 16px; font-size: 26px; font-weight: 900; color: #291454; box-shadow: 0 4px 0 #ddd2f7; }
+.gw-world .ela-part small { font-size: 12.5px; font-weight: 800; color: #5b4f86; letter-spacing: .2px; }
+.gw-world .ela-part[data-kind="prefix"] { border-color: #8fc3f5; background: #e9f4ff; box-shadow: 0 4px 0 #8fc3f5; }
+.gw-world .ela-part[data-kind="root"] { border-color: #f0bf55; background: #fff4d6; box-shadow: 0 4px 0 #f0bf55; }
+.gw-world .ela-part[data-kind="suffix"] { border-color: #86d6a8; background: #e6f8ee; box-shadow: 0 4px 0 #86d6a8; }
+.gw-world .ela-part[data-kind="empty"] { border-style: dashed; box-shadow: none; background: #fff; }
+.gw-world button.ela-part:disabled { opacity: 1; }
+.gw-world .ela-partpool button.ela-part:disabled { opacity: .3; }
+.ela-partpool { max-width: 640px; }
+.ela-made { display: inline-grid; justify-items: center; gap: 1px; padding: 6px 14px; }
+.ela-made b { font-size: 30px; font-weight: 900; color: #291454; }
+.ela-made small { font-size: 14px; font-weight: 800; color: #5b4f86; }
+.ela-chunks { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; }
+.gw-world .ela-chunk { min-width: 0; padding: 10px 14px; font-size: 34px; }
+.gw-world .ela-chunk[data-state="right"] { box-shadow: 0 0 0 4px #00aa98; }
+.gw-world .ela-chunk[data-state="wrong"] { border-color: #f7b733; background: #fff3dc; box-shadow: 0 4px 0 #f6d695; }
+
+/* a passage with a highlighter and cross-out */
+.ela-read { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.ela-read-show { border: 0; padding: 0; background: none; justify-items: stretch; }
+.ela-passage { background: #fffdf6; border: 2px solid #efe3c4; border-radius: 18px; padding: 14px 18px 16px; font-size: 18px; line-height: 1.75; color: #291454; font-weight: 600; }
+.ela-passage h3 { margin: 0 0 6px; font-size: 19px; font-weight: 900; }
+.ela-passage p { margin: 0 0 8px; padding-left: 30px; position: relative; }
+.ela-passage p:last-child { margin-bottom: 0; }
+.ela-pnum { position: absolute; left: 0; top: 5px; width: 22px; height: 22px; border-radius: 50%; background: #efe7ff; color: #4c1d95; font-size: 12.5px; font-weight: 900; display: grid; place-items: center; line-height: 1; }
+.ela-sent { border-radius: 6px; padding: 2px 1px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.ela-sent[data-tap] { cursor: pointer; }
+.ela-sent[data-tap]:hover { background: #f1ebff; }
+.ela-sent[data-state="lit"], .ela-sent[data-state="picked"] { background: #ffe680; }
+.ela-sent[data-state="picked"] { box-shadow: 0 0 0 2px #e0b400; }
+.ela-sent[data-state="right"] { background: #c8f5ea; box-shadow: 0 0 0 2px #00aa98; }
+.ela-shown { cursor: default !important; display: grid; gap: 2px; }
+.ela-shown[data-cross] span { text-decoration: line-through; text-decoration-thickness: 2px; color: #8a7bb0; }
+.ela-shown[data-cross] { background: #f7f5fb; box-shadow: none; }
+.ela-shown em { font-style: normal; font-size: 13px; font-weight: 900; color: #a04a00; text-transform: uppercase; letter-spacing: .5px; }
+
+/* ELA home */
+.ela-art { font-weight: 900; color: #291454; display: flex; gap: 6px; align-items: center; justify-content: center; }
+.ela-art i { font-style: normal; display: grid; place-items: center; min-width: 40px; height: 48px; padding: 0 8px; border-radius: 10px; border: 3px solid #e7c08a; background: #fff8e6; font-size: 24px; }
+.ela-art i.v { border-color: #f39ab0; background: #ffe1e8; }
+.ela-art i.pre { border-color: #8fc3f5; background: #e9f4ff; } .ela-art i.root { border-color: #f0bf55; background: #fff4d6; } .ela-art i.suf { border-color: #86d6a8; background: #e6f8ee; }
+.ela-art span.j { color: #6d28d9; font-size: 22px; border-bottom: 3px solid #6d28d9; }
+.ela-art span.s { font-size: 17px; }
+.ela-art mark { background: #ffe680; border-radius: 5px; padding: 2px 6px; font-size: 16px; color: #291454; }
+.ela-art-lines { display: grid; gap: 6px; justify-items: start; font-size: 15px; }
+.ela-plan { max-width: 1240px; margin: 22px auto 0; background: #ffffffd9; border: 2px solid #fff; border-radius: 22px; padding: 16px 20px 18px; color: #291454; }
+.ela-plan h2 { margin: 0; font-size: 19px; font-weight: 900; }
+.ela-plan > p { margin: 4px 0 12px; color: #5b4f86; font-weight: 700; font-size: 14.5px; }
+.ela-zones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.ela-zones h3 { margin: 0 0 6px; font-size: 12px; font-weight: 900; letter-spacing: .7px; text-transform: uppercase; color: #6d3fd8; }
+.ela-zones ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ela-zones li { display: grid; gap: 1px; background: #fff; border: 1px solid #e5daf8; border-radius: 12px; padding: 7px 12px; font-weight: 800; font-size: 15px; }
+.ela-zones li small { font-weight: 800; color: #685485; font-size: 12.5px; }
+.ela-zones li[data-sample] { border-color: #ffd98a; background: #fffaf0; }
+.ela-note { max-width: 1240px; margin: 14px auto 0; background: #24124f; color: #e6defc; border-radius: 16px; padding: 12px 18px; font-size: 13.5px; font-weight: 600; }
+.ela-note b { color: #fff; }
+.ela-note ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+
+@media (max-width: 900px) { .ela-read { grid-template-columns: 1fr; } .ela-zones { grid-template-columns: 1fr; } }
+@media (max-width: 520px) {
+  .gw-world .ela-box { width: 56px; height: 66px; font-size: 32px; } .ela-bigword { font-size: 48px; } .ela-sentence { font-size: 22px; } .ela-mat { padding: 14px 10px; }
+  .gw-world .ela-part { min-width: 64px; font-size: 21px; padding: 8px 10px; } .gw-world .ela-chunk { font-size: 26px; padding: 8px 9px; } .ela-passage { font-size: 16.5px; padding: 12px 12px 14px; }
+}

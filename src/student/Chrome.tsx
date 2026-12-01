@@ -1,4 +1,5 @@
 // The KnowHippo student chrome, rebuilt from the live site's markup (kh.cleark12.com, November 26, 2026) with its own classes and art.
+import {createContext, useContext} from 'react'
 import logo from './art/know-hippo-logo-transparent.png'
 import navLearning from './art/nav-learning.png'
 import navProgress from './art/nav-progress.png'
@@ -35,11 +36,14 @@ function Avatar() {
   </svg>
 }
 
-/** Subject chips that sit with the page title. */
-export function Subjects() {
+export type Subject = 'math' | 'ela'
+/** Subject chips that sit with the page title. Math and ELA switch the page; Science is not part of this prototype. */
+export const SubjectContext = createContext<{subject: Subject; setSubject: (s: Subject) => void}>({subject: 'math', setSubject: () => {}})
+export function Subjects(props: {subject?: Subject; onSubject?: (s: Subject) => void}) {
+  const ctx = useContext(SubjectContext), subject = props.subject ?? ctx.subject, onSubject = props.onSubject ?? ctx.setSubject
   return <div className="ht-subjects" role="group" aria-label="Subject">
-    <button className="on" type="button" aria-pressed="true"><img src={subjMath} alt=""/>Math</button>
-    <button type="button" disabled title="Not part of this prototype"><img src={subjReading} alt=""/>Reading</button>
+    <button className={subject === 'math' ? 'on' : undefined} type="button" aria-pressed={subject === 'math'} onClick={() => onSubject('math')}><img src={subjMath} alt=""/>Math</button>
+    <button className={subject === 'ela' ? 'on' : undefined} type="button" aria-pressed={subject === 'ela'} onClick={() => onSubject('ela')}><img src={subjReading} alt=""/>ELA</button>
     <button type="button" disabled><img src={subjScience} alt=""/>Science<small>soon</small></button>
   </div>
 }
