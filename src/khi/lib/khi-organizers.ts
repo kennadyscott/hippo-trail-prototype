@@ -13,11 +13,14 @@ export const ORGANIZER_TOOLS = ['GR', 'AR', 'PVT', 'SD', 'PPW', 'CG', 'IO'] as c
 export type OrganizerTool = typeof ORGANIZER_TOOLS[number]
 export const isOrganizerTool = (code: string): code is OrganizerTool => (ORGANIZER_TOOLS as readonly string[]).includes(code)
 
-export const GR_KINDS = ['bar', 'picture', 'dot'] as const
+export const GR_KINDS = ['bar', 'picture', 'dot', 'table'] as const
 export type GRKind = typeof GR_KINDS[number]
 export const GR_EACH = [1, 2, 5, 10] as const
 export const GR_MAX = { cats: 6, marks: 10 } as const
 export const AR_MAX = { rows: 12, cols: 30, dots: 12 } as const
+/** The units a rectangle's sides can be measured in (Hippo Know Hows, December 1, 2026). */
+export const AR_UNITS = ['units', 'cm', 'm', 'in', 'ft', 'yd'] as const
+export type ARUnit = typeof AR_UNITS[number]
 export const PVT_MAX = { top: 6, low: -2, rows: 4 } as const
 export const SD_LOOKS = ['parts', 'compare', 'groups'] as const
 export type SDLook = typeof SD_LOOKS[number]
@@ -30,9 +33,16 @@ export const IO_MAX = { rows: 6, input: 999, by: 100 } as const
 
 /**
  * GR graph builder: one graph of up to six categories. kind: a bar graph, a picture graph or a dot plot. vals: the count for each
- * category. each: what one grid line of a bar graph, or one picture, stands for (1, 2, 5 or 10); a dot is always 1.
+ * category. each: what one grid line of a bar graph, or one picture, stands for (1, 2, 5 or 10); a dot is always 1. kind table
+ * (December 1, 2026, for the Know-Hows on representing data) is a frequency table: each category with its tally marks and its number.
+ * title: what the data is about ("Favorite Fruit"). sel: categories picked out (a bar tapped while solving a problem about the graph).
+ * lesson and pick are set only while a lesson problem is being worked and are never saved: lesson hides the Toolkit's set-up choices
+ * and lets a bar, dot or picture be set by tapping the graph; pick makes a tap choose a category and leaves the counts alone.
  * AR arrays and area models: rows by cols. look dots is an array of counters; look area is a rectangle of unit squares with its side
- * lengths. split: an area model broken after that many columns (4 x 13 as 4 x 10 and 4 x 3).
+ * lengths. split: an area model broken after that many columns (4 x 13 as 4 x 10 and 4 x 3); each part is labelled with its own
+ * multiplication. bare: the rectangle is drawn without its unit squares, only its side lengths (area is not always shown on a grid).
+ * unit: what the sides are measured in. lesson and fixed are set only while a lesson problem is worked and are never saved: lesson
+ * hides the Toolkit's set-up choices, fixed also hides the size steppers (the rectangle is given).
  * PVT place value table: several numbers one under another in place value columns (top and low are the highest and lowest place, as
  * powers of ten), for comparing, ordering and adding by place. rows: each number's digits, highest place first.
  * SD strip diagram (bar model, tape diagram). look parts: one strip cut into parts that make a total. compare: two strips, the longer
@@ -46,8 +56,8 @@ export const IO_MAX = { rows: 6, input: 999, by: 100 } as const
  * is shown; hidden, the student works it out from the rows.
  */
 export type OrganizerScene =
-  | { tool: 'GR'; kind: GRKind; cats: string[]; vals: number[]; each: number }
-  | { tool: 'AR'; rows: number; cols: number; look: 'dots' | 'area'; split?: number }
+  | { tool: 'GR'; kind: GRKind; cats: string[]; vals: number[]; each: number; title?: string; sel?: number[]; lesson?: boolean; pick?: boolean }
+  | { tool: 'AR'; rows: number; cols: number; look: 'dots' | 'area'; split?: number; bare?: boolean; unit?: ARUnit; lesson?: boolean; fixed?: boolean }
   | { tool: 'PVT'; top: number; low: number; rows: number[][] }
   | { tool: 'SD'; look: SDLook; parts: number[]; hide?: number }
   | { tool: 'PPW'; whole: number; a: number; look: 'bond' | 'mat'; hide?: 'whole' | 'a' | 'b'; dots?: boolean }
@@ -116,7 +126,7 @@ export function organizerNumber(s: OrganizerScene): number | null {
 /** What the picture says, in words, for the Toolkit and for screen readers. It names what is there, never an answer that is hidden. */
 export function organizerReads(s: OrganizerScene): string {
   switch (s.tool) {
-    case 'GR': return `${s.kind === 'bar' ? 'Bar graph' : s.kind === 'picture' ? 'Picture graph' : 'Dot plot'}: ${s.cats.map((c, i) => `${c} ${s.vals[i] ?? 0}`).join(', ')}`
+    case 'GR': return `${s.title ? `${s.title}. ` : ''}${s.kind === 'bar' ? 'Bar graph' : s.kind === 'picture' ? 'Picture graph' : s.kind === 'table' ? 'Frequency table' : 'Dot plot'}: ${s.cats.map((c, i) => `${c} ${s.vals[i] ?? 0}`).join(', ')}${s.sel?.length ? `. Chosen: ${s.sel.map(i => s.cats[i]).join(' and ')}` : ''}`
     case 'AR': return s.split && s.look === 'area' ? `${s.rows} × ${s.cols} = (${s.rows} × ${s.split}) + (${s.rows} × ${s.cols - s.split}) = ${s.rows * s.cols}` : `${s.rows} ${s.rows === 1 ? 'row' : 'rows'} of ${s.cols} = ${s.rows * s.cols}`
     case 'PVT': return s.rows.map(r => pvtValue(r, s.top).toLocaleString('en-US')).join(' · ')
     case 'SD': { const v = (i: number) => (s.hide === i ? '?' : String(s.parts[i] ?? 0)), t = s.hide === -1 ? '?' : String(sdTotal(s))
@@ -128,8 +138,8 @@ export function organizerReads(s: OrganizerScene): string {
 }
 /** The moves a Show Me can make on each organizer. */
 export const ORGANIZER_MOVES: Record<OrganizerTool, Array<[string, string]>> = {
-  GR: [['say', 'Just the caption'], ['add', 'Add to a category: 203 adds 3 to the second category'], ['remove', 'Take from a category: 203 takes 3 from the second']],
-  AR: [['say', 'Just the caption'], ['add', 'Add rows'], ['remove', 'Take rows away'], ['jump', 'Set the size: 413 is 4 rows of 13'], ['mark', 'Break the area model after this many columns (0 puts it back together)']],
+  GR: [['say', 'Just the caption'], ['add', 'Add to a category: 203 adds 3 to the second category'], ['remove', 'Take from a category: 203 takes 3 from the second'], ['mark', 'Point to a category: 2 lights up the second (0 lights none)']],
+  AR: [['say', 'Just the caption'], ['add', 'Add rows'], ['remove', 'Take rows away'], ['jump', 'Set the size: 413 is 4 rows of 13'], ['mark', 'Break the area model after this many columns (0 puts it back together)'], ['flip', 'Hide the unit squares of an area model (1) or show them again (0)']],
   PVT: [['say', 'Just the caption'], ['add', 'Write a number on the next row']],
   SD: [['say', 'Just the caption'], ['add', 'Add a part of this size'], ['mark', 'Make one quantity the unknown: 0 the total, 1 the first part, 2 the second (99 shows them all)']],
   PPW: [['say', 'Just the caption'], ['add', 'Move this many into the first part'], ['remove', 'Move this many back to the second part'], ['mark', 'Hide one number: 1 the whole, 2 the first part, 3 the second (0 shows them all)']],
@@ -140,13 +150,15 @@ export const ORGANIZER_MOVES: Record<OrganizerTool, Array<[string, string]>> = {
 export function organizerMove(s: OrganizerScene, act: string, value: number): OrganizerScene {
   const v = Math.max(0, Math.round(value))
   switch (s.tool) {
-    case 'GR': { const i = Math.floor(v / 100) - 1, n = v % 100, max = GR_MAX.marks * s.each; if ((act !== 'add' && act !== 'remove') || i < 0 || i >= s.cats.length) return s
-      return { ...s, vals: s.vals.map((x, k) => (k === i ? clamp(act === 'add' ? x + n : x - n, 0, max) : x)) } }
+    case 'GR': { if (act === 'mark') { const { sel: _x, ...flat } = s; void _x; return v >= 1 && v <= s.cats.length ? { ...flat, sel: s.sel?.includes(v - 1) ? s.sel : [...(s.sel ?? []), v - 1].sort((a, b) => a - b) } : flat }
+      const i = Math.floor(v / 100) - 1, n = v % 100, max = GR_MAX.marks * s.each; if ((act !== 'add' && act !== 'remove') || i < 0 || i >= s.cats.length) return s
+      return { ...s, sel: [i], vals: s.vals.map((x, k) => (k === i ? clamp(act === 'add' ? x + n : x - n, 0, max) : x)) } }   // the category being changed is the one pointed to
     case 'AR': { const most = s.look === 'dots' ? AR_MAX.dots : AR_MAX.cols, { split: _s, ...flat } = s; void _s
       if (act === 'add') return { ...s, rows: clamp(s.rows + Math.max(1, v), 1, AR_MAX.rows) }
       if (act === 'remove') return { ...s, rows: clamp(s.rows - Math.max(1, v), 1, AR_MAX.rows) }
       if (act === 'jump') { const cols = clamp(v % 100 || 1, 1, most); return { ...flat, rows: clamp(Math.floor(v / 100) || 1, 1, AR_MAX.rows), cols, ...(s.split && s.split < cols ? { split: s.split } : {}) } }
       if (act === 'mark') return s.look === 'area' && v >= 1 && v < s.cols ? { ...flat, split: v } : flat
+      if (act === 'flip') { const { bare: _b, ...lined } = s; void _b; return s.look === 'area' && v >= 1 ? { ...lined, bare: true } : lined }
       return s }
     case 'PVT': { if (act !== 'add' || s.rows.length >= PVT_MAX.rows) return s; const cap = 10 ** (s.top + 1) - 1; return { ...s, rows: [...s.rows.filter(r => r.some(d => d > 0)), pvtDigits(Math.min(cap, v), s.top, s.low)].slice(0, PVT_MAX.rows) } }
     case 'SD': { const { hide: _h, ...flat } = s; void _h
@@ -238,17 +250,22 @@ export function validateOrganizer(v: Record<string, unknown>, bad: (message: str
   const arr = (x: unknown, lo: number, hi: number, what: string): unknown[] => (Array.isArray(x) && x.length >= lo && x.length <= hi ? x : bad(`${what}: ${lo} to ${hi}.`))
   switch (v.tool) {
     case 'GR': {
-      const kind = GR_KINDS.find(k => k === v.kind) ?? bad('Choose a bar graph, a picture graph or a dot plot.'), each = GR_EACH.find(e => e === v.each) ?? bad('A graph counts by 1, 2, 5 or 10.')
+      const kind = GR_KINDS.find(k => k === v.kind) ?? bad('Choose a bar graph, a picture graph, a dot plot or a frequency table.'), each = GR_EACH.find(e => e === v.each) ?? bad('A graph counts by 1, 2, 5 or 10.')
       if (kind === 'dot' && each !== 1) bad('Each dot on a dot plot is 1.')
       const cats = arr(v.cats, 2, GR_MAX.cats, 'Categories').map(c => (typeof c === 'string' && c.trim().length >= 1 && c.trim().length <= 12 ? c.trim() : bad('A category name has 1 to 12 characters.')))
       const vals = arr(v.vals, cats.length, cats.length, 'A count for each category').map(x => int(x, 0, GR_MAX.marks * each, 'A count'))
       if (kind === 'picture' && vals.some(x => (x * 2) % each !== 0)) bad('On a picture graph each count is a whole or half number of pictures.')
-      return { tool: 'GR', kind, cats, vals, each }
+      const g: Of<'GR'> = { tool: 'GR', kind, cats, vals, each }
+      if (v.title !== undefined) { const t = typeof v.title === 'string' ? v.title.trim() : ''; if (t.length < 1 || t.length > 30) bad('A graph title has 1 to 30 characters.'); g.title = t }
+      if (v.sel !== undefined) { const sel = [...new Set(arr(v.sel, 0, cats.length, 'Chosen categories').map(x => int(x, 0, cats.length - 1, 'A chosen category')))].sort((a, b) => a - b); if (sel.length) g.sel = sel }
+      return g
     }
     case 'AR': {
       const look = v.look === 'area' ? 'area' as const : v.look === 'dots' ? 'dots' as const : bad('Choose an array or an area model.'), rows = int(v.rows, 1, AR_MAX.rows, 'Rows'), cols = int(v.cols, 1, look === 'dots' ? AR_MAX.dots : AR_MAX.cols, 'Columns')
       const o: Of<'AR'> = { tool: 'AR', rows, cols, look }
       if (v.split !== undefined) { if (look !== 'area' || cols < 2) bad('Only an area model with 2 or more columns can be broken apart.'); o.split = int(v.split, 1, cols - 1, 'Where the area model breaks') }
+      if (v.bare === true) { if (look !== 'area') bad('Only an area model can be drawn without its squares.'); o.bare = true }
+      if (v.unit !== undefined) o.unit = AR_UNITS.find(u => u === v.unit) ?? bad('Choose a unit for the sides.')
       return o
     }
     case 'PVT': {

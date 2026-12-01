@@ -550,7 +550,54 @@ g.nlLabelMark line { stroke: var(--kt-purple); }
 .ioBlank { display: block; width: 60px; height: 30px; border: 2px dashed #a78bfa; border-radius: 8px; }
 .sm .io { min-width: 90px; border-width: 1.5px; border-radius: 5px; } .sm .ioHead span { padding: 2px; font-size: 6px; } .sm .ioRow span { min-height: 16px; font-size: 9px; padding: 1px; border-top-width: 1px; } .sm .ioRule { font-size: 7px; } .sm .ioBlank { width: 20px; height: 9px; border-width: 1px; border-radius: 3px; }
 
-/* ---- The last fourteen tools (December 1, 2026): src/components/khi-kit-measure.tsx and khi-kit-shapes.tsx. Every one is an SVG
+/* Graph builder in a lesson (Hippo Know Hows, December 1, 2026): a frequency table, a title, chosen categories, and marks set by tapping. */
+.grTitle { font-size: 17px; font-weight: 900; color: var(--kt-ink); }
+.grTaps { position: absolute; inset: 0; display: grid; grid-template-rows: repeat(10, 1fr); }
+.grTaps button { border: 0; background: transparent; cursor: pointer; padding: 0; }
+.grTaps button:hover, .grTaps button:focus-visible { background: #6b47c926; outline: none; }
+.grDotStack[data-tap] { position: relative; width: 100%; height: 210px; min-height: 210px; }
+.grDotStack[data-tap] .grDot { height: 18px; flex: none; }
+.grDotStack[data-tap] { gap: 3px; background: repeating-linear-gradient(to top, transparent 0, transparent 20px, #ece5fb 20px, #ece5fb 21px); }
+.grPic[data-off] { background: #fff; border-style: dashed; border-color: #c9bfe6; cursor: pointer; padding: 0; }
+button.grPic { cursor: pointer; padding: 0; }
+button.grLabel { border: 2px solid #c9bfe6; border-radius: 10px; background: #fff; padding: 3px 8px; cursor: pointer; font-family: inherit; }
+button.grLabel[aria-pressed=true], .grLabel[data-on] { background: #fde68a; border-color: #b45309; border-radius: 10px; padding: 3px 8px; }
+.grCol[data-on] .grArea, .grDotCol[data-on] .grDotStack { background-color: #fef3c7; }
+.grCol[data-on] .grBar { box-shadow: 0 0 0 3px #b45309; }
+.grTable { border-collapse: collapse; background: #fff; font-size: 17px; font-weight: 800; color: var(--kt-ink); }
+.grTable th, .grTable td { border: 2px solid var(--kt-ink); padding: 6px 12px; text-align: left; vertical-align: middle; }
+.grTable thead th { background: #ece5fb; font-weight: 900; }
+.grTable td:last-child { text-align: center; min-width: 64px; }
+.grTable td:last-child b { font-size: 20px; font-weight: 900; }
+.grTable tr[data-on] th, .grTable tr[data-on] td { background: #fef3c7; }
+.grTable .nlStep { padding: 2px 6px; box-shadow: none; }
+.grTallies { display: inline-flex; flex-wrap: wrap; gap: 6px; min-width: 96px; min-height: 24px; align-items: center; }
+.grTally line { stroke: var(--kt-ink); stroke-width: 2.5; stroke-linecap: round; }
+/* Area models: each part's own multiplication under it, and a rectangle drawn without its unit squares. */
+.arParts { display: grid; }
+.arParts span { text-align: center; font-size: 16px; font-weight: 900; color: var(--kt-ink); padding-top: 2px; white-space: nowrap; }
+.arParts span[data-part='2'] { color: #92400e; }
+.tool .arGrid[data-look='area'][data-bare] .arCell, .arGrid[data-look='area'][data-bare] .arCell { border-color: transparent; }
+.sm .arParts span { font-size: 7px; padding: 0; }
+.sm .grTable { font-size: 9px; } .sm .grTable th, .sm .grTable td { padding: 1px 4px; border-width: 1px; } .sm .grTable td:last-child b { font-size: 10px; } .sm .grTally { width: 15px; height: 12px; } .sm .grTallies { min-width: 40px; min-height: 12px; gap: 3px; } .sm .grTitle { font-size: 9px; }
+/* Geometric figures (tool SOL): a tray of 2D and 3D figures; a chosen figure has an amber frame and a tick. */
+.sol { display: grid; grid-template-columns: repeat(4, auto); gap: 12px; justify-content: center; }
+.sol[data-n='1'], .sol[data-n='2'], .sol[data-n='3'] { grid-template-columns: repeat(3, auto); } .sol[data-n='5'], .sol[data-n='6'] { grid-template-columns: repeat(3, auto); }
+.tool .solFig, .solFig { position: relative; display: grid; justify-items: center; gap: 4px; min-width: 124px; margin: 0; padding: 10px 10px 8px; border: 3px solid #ddd2f7; border-radius: 18px; background: #fff; box-shadow: 0 3px 0 #ddd2f7; font-family: inherit; color: var(--kt-ink); }
+.tool button.solFig { cursor: pointer; } .tool button.solFig:hover { border-color: #b9a6ee; }
+.tool .solFig[aria-pressed=true], .solFig[data-on] { border-color: #b45309; background: #fef3c7; box-shadow: 0 3px 0 #b45309; }
+.solFig b { font-size: 14px; font-weight: 900; text-align: center; line-height: 1.15; max-width: 110px; }
+.solFig i { position: absolute; top: -9px; right: -9px; width: 26px; height: 26px; border-radius: 50%; background: #b45309; color: #fff; font-style: normal; font-weight: 900; font-size: 15px; display: grid; place-items: center; }
+.solFlat { fill: #c4b5fd; stroke: var(--kt-ink); stroke-width: 3; stroke-linejoin: round; }
+.solFace { fill: #99f6e4; stroke: var(--kt-ink); stroke-width: 3; stroke-linejoin: round; }
+.solTop { fill: #ccfbf1; stroke: var(--kt-ink); stroke-width: 3; stroke-linejoin: round; }
+.solSide { fill: #5eead4; stroke: var(--kt-ink); stroke-width: 3; stroke-linejoin: round; }
+.solEdge { fill: none; stroke: var(--kt-ink); stroke-width: 2.5; }
+.solHid { fill: none; stroke: var(--kt-ink); stroke-width: 2; stroke-dasharray: 5 5; opacity: .7; }
+.sm .sol { gap: 4px; } .sm .solFig { min-width: 0; padding: 3px; border-width: 1.5px; border-radius: 8px; box-shadow: none; } .sm .solFig svg { width: 40px; height: 36px; } .sm .solFig b { font-size: 7px; max-width: 44px; } .sm .solFig i { width: 12px; height: 12px; font-size: 8px; top: -4px; right: -4px; }
+@media (max-width: 760px) { .sol { grid-template-columns: repeat(2, auto); } .tool .solFig, .solFig { min-width: 104px; } }
+
+/* ---- The last thirteen tools (December 1, 2026): src/components/khi-kit-measure.tsx and khi-kit-shapes.tsx. Every one is an SVG
    drawn at --kit-w wide; the small card size is the same drawing, about a third as wide. ---- */
 .kit { display: block; margin-inline: auto; width: var(--kit-w, 520px); max-width: 100%; height: auto; touch-action: manipulation; user-select: none; }
 .sm .kit { width: calc(var(--kit-w, 520px) * .34); }

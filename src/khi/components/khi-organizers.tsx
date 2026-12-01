@@ -49,38 +49,74 @@ export function Chips<T extends string | number>({label, value, options, on}: {l
   )
 }
 
-const GR_NAMES = {bar: 'Bar graph', picture: 'Picture graph', dot: 'Dot plot'} as const
-/** Graph builder: a bar graph, a picture graph or a dot plot of the same counts. */
+const GR_NAMES = {bar: 'Bar graph', picture: 'Picture graph', dot: 'Dot plot', table: 'Frequency table'} as const
+/** Tally marks for a count: bundles of five (four lines and one across) and the lines left over. */
+function Tally({n}: {n: number}) {
+  const fives = Math.floor(n / 5), rest = n % 5, group = (k: number, lines: number, cross: boolean) => (
+    <svg key={k} className={styles.grTally} viewBox="0 0 30 24" width="30" height="24" aria-hidden="true">
+      {Array.from({length: lines}, (_, i) => <line key={i} x1={4 + i * 6} y1="3" x2={4 + i * 6} y2="21" />)}
+      {cross && <line x1="1" y1="19" x2="27" y2="5" />}
+    </svg>)
+  return <span className={styles.grTallies}>{Array.from({length: fives}, (_, k) => group(k, 4, true))}{rest > 0 && group(fives, rest, false)}</span>
+}
+/**
+ * Graph builder: a bar graph, a picture graph, a dot plot or a frequency table of the same counts. In a lesson problem (scene.lesson) a
+ * bar, dot or picture is set by tapping the graph itself, and the set-up choices are hidden; with scene.pick a tap chooses a category.
+ */
 function GraphBuilder({scene, onChange}: Props<'GR'>) {
-  const {kind, cats, vals, each} = scene, top = GR_MAX.marks * each
+  const {kind, cats, vals, each} = scene, top = GR_MAX.marks * each, sel = new Set(scene.sel ?? [])
+  const lesson = !!scene.lesson && !!onChange, pick = !!scene.pick && !!onChange
   const set = (x: Partial<Of<'GR'>>) => onChange?.({...scene, ...x})
   const bump = (i: number, d: number) => set({vals: vals.map((v, k) => (k === i ? clamp(v + d * each, 0, top) : v))})
+  // A tap on the graph: the mark tapped becomes the top one; tapping the top mark takes it off.
+  const tapTo = (i: number, marks: number) => set({vals: vals.map((v, k) => (k === i ? (v === marks * each ? (marks - 1) * each : marks * each) : v))})
+  const choose = (i: number) => { const next = sel.has(i) ? [...sel].filter(k => k !== i) : [...sel, i].sort((a, b) => a - b), {sel: _s, ...flat} = scene; void _s; onChange?.(next.length ? {...flat, sel: next} : flat) }
   // Changing what one mark stands for keeps the picture: the same number of marks, counted the new way.
   const toEach = (e: number) => set({each: e, vals: vals.map(v => clamp(Math.round(v / each) * e, 0, GR_MAX.marks * e))})
   const toKind = (k: typeof GR_KINDS[number]) => (k === 'dot' ? set({kind: k, each: 1, vals: vals.map(v => clamp(Math.round(v / each), 0, GR_MAX.marks))}) : set({kind: k}))
+  // The squares a lesson taps to set a category's marks, top mark first.
+  const slots = (i: number, c: string) => <div className={styles.grTaps}>{Array.from({length: GR_MAX.marks}, (_, k) => { const m = GR_MAX.marks - k; return <button key={m} type="button" aria-label={`${c}: ${m * each}`} aria-pressed={vals[i] >= m * each} onClick={() => tapTo(i, m)} /> })}</div>
+  const label = (i: number, c: string) => (pick
+    ? <button type="button" className={styles.grLabel} data-pick="true" aria-pressed={sel.has(i)} onClick={() => choose(i)}>{c}</button>
+    : <span className={styles.grLabel} data-on={sel.has(i) || undefined}>{c}</span>)
   return (
     <div className={styles.gr}>
+      {scene.title && <b className={styles.grTitle}>{scene.title}</b>}
       {kind === 'bar' && (
         <div className={styles.grBars}>
           <div className={styles.grAxis} aria-hidden="true">{Array.from({length: GR_MAX.marks + 1}, (_, k) => <span key={k}>{(GR_MAX.marks - k) * each}</span>)}</div>
-          {cats.map((c, i) => <div key={i} className={styles.grCol}><div className={styles.grArea}><div className={styles.grBar} data-c={i % 6} style={{height: `${(vals[i] / top) * 100}%`}} /></div><span className={styles.grLabel}>{c}</span></div>)}
+          {cats.map((c, i) => <div key={i} className={styles.grCol} data-on={sel.has(i) || undefined}><div className={styles.grArea} onClick={pick ? () => choose(i) : undefined}><div className={styles.grBar} data-c={i % 6} style={{height: `${(vals[i] / top) * 100}%`}} />{lesson && !pick && slots(i, c)}</div>{label(i, c)}</div>)}
         </div>
       )}
       {kind === 'picture' && (
         <div className={styles.grPics}>
           {cats.map((c, i) => { const n = vals[i] / each, whole = Math.floor(n), half = n - whole >= 0.5
-            return <div key={i} className={styles.grPicRow}><span className={styles.grLabel}>{c}</span><div className={styles.grPicCells}>{Array.from({length: whole}, (_, k) => <i key={k} className={styles.grPic} data-c={i % 6} />)}{half && <i className={styles.grPic} data-c={i % 6} data-half="true" />}</div></div> })}
+            return <div key={i} className={styles.grPicRow} data-on={sel.has(i) || undefined}>{label(i, c)}<div className={styles.grPicCells}>{lesson && !pick
+              ? Array.from({length: GR_MAX.marks}, (_, k) => <button key={k} type="button" className={styles.grPic} data-c={i % 6} data-off={k >= whole || undefined} aria-label={`${c}: ${(k + 1) * each}`} aria-pressed={k < whole} onClick={() => tapTo(i, k + 1)} />)
+              : <>{Array.from({length: whole}, (_, k) => <i key={k} className={styles.grPic} data-c={i % 6} />)}{half && <i className={styles.grPic} data-c={i % 6} data-half="true" />}</>}</div></div> })}
           <p className={styles.grKey}>Key: <i className={styles.grPic} data-c={0} /> = {each}</p>
         </div>
       )}
       {kind === 'dot' && (
         <div className={styles.grDots}>
-          {cats.map((c, i) => <div key={i} className={styles.grDotCol}><div className={styles.grDotStack}>{Array.from({length: vals[i]}, (_, k) => <i key={k} className={styles.grDot} />)}</div><span className={styles.grLabel}>{c}</span></div>)}
+          {cats.map((c, i) => <div key={i} className={styles.grDotCol} data-on={sel.has(i) || undefined}><div className={styles.grDotStack} data-tap={(lesson && !pick) || undefined} onClick={pick ? () => choose(i) : undefined}>{Array.from({length: vals[i]}, (_, k) => <i key={k} className={styles.grDot} />)}{lesson && !pick && slots(i, c)}</div>{label(i, c)}</div>)}
         </div>
       )}
-      {onChange && (
+      {kind === 'table' && (
+        <table className={styles.grTable}>
+          <thead><tr><th scope="col">{scene.title ?? 'Category'}</th><th scope="col">Tally</th><th scope="col">Number</th></tr></thead>
+          <tbody>{cats.map((c, i) => <tr key={i} data-on={sel.has(i) || undefined}>
+            <th scope="row">{pick ? <button type="button" className={styles.grLabel} data-pick="true" aria-pressed={sel.has(i)} onClick={() => choose(i)}>{c}</button> : c}</th>
+            <td>{vals[i] <= 25 ? <Tally n={vals[i]} /> : null}</td>
+            <td>{onChange && !pick
+              ? <span className={styles.nlStep}><button type="button" className={cx(styles.btn, styles.soft)} aria-label={`${c}: fewer`} disabled={vals[i] <= 0} onClick={() => bump(i, -1)}>−</button><output aria-live="polite">{vals[i]}</output><button type="button" className={cx(styles.btn, styles.soft)} aria-label={`${c}: more`} disabled={vals[i] >= top} onClick={() => bump(i, 1)}>+</button></span>
+              : <b>{vals[i]}</b>}</td>
+          </tr>)}</tbody>
+        </table>
+      )}
+      {onChange && !lesson && !pick && (
         <div className={styles.fbControls}>
-          <div className={styles.orgRow}>{cats.map((c, i) => <Stepper key={i} label={c} value={vals[i]} lo={0} hi={top} by={each} on={v => bump(i, v > vals[i] ? 1 : -1)} />)}</div>
+          {kind !== 'table' && <div className={styles.orgRow}>{cats.map((c, i) => <Stepper key={i} label={c} value={vals[i]} lo={0} hi={top} by={each} on={v => bump(i, v > vals[i] ? 1 : -1)} />)}</div>}
           <Chips label="Graph" value={kind} options={GR_KINDS.map(k => [k, GR_NAMES[k]])} on={toKind} />
           {kind !== 'dot' && <Chips label="Counts by" value={each} options={GR_EACH.map(e => [e, String(e)])} on={toEach} />}
         </div>
@@ -89,35 +125,41 @@ function GraphBuilder({scene, onChange}: Props<'GR'>) {
   )
 }
 
-/** Arrays and area models: rows of counters, or a rectangle of unit squares that can be broken into two smaller rectangles. */
+/**
+ * Arrays and area models: rows of counters, or a rectangle of unit squares that can be broken into two smaller rectangles. A broken
+ * area model labels each part with its own multiplication (Bailey's note on the 2-digit by 1-digit Know-How: "The area model should
+ * label all parts and include each place value"). bare draws only the rectangle and its side lengths.
+ */
 function ArrayModel({scene, onChange}: Props<'AR'>) {
   const {rows, cols, look} = scene, split = look === 'area' && scene.split && scene.split < cols ? scene.split : undefined, most = look === 'dots' ? AR_MAX.dots : AR_MAX.cols
+  const bare = look === 'area' && !!scene.bare, unit = scene.unit && scene.unit !== 'units' ? ` ${scene.unit}` : '', lesson = !!scene.lesson, fixed = !!scene.fixed
   const put = (x: Partial<Of<'AR'>>) => { const {split: s, ...n} = {...scene, ...x}; onChange?.(n.look === 'area' && s && s >= 1 && s < n.cols ? {...n, split: s} : n) }
   // The cell size comes from the stylesheet (--ar), so the small card size can shrink it.
-  const fit = cols > 20 ? 's' : cols > 12 ? 'm' : 'l', grid = {gridTemplateColumns: `repeat(${cols}, var(--ar))`}
+  const fit = cols > 20 ? 's' : cols > 12 ? 'm' : 'l', grid = {gridTemplateColumns: `repeat(${cols}, var(--ar))`}, breaks = !!onChange && look === 'area' && !bare
   return (
     <div className={styles.ar}>
       <div className={styles.arFrame} data-fit={fit}>
         <span />
         <div className={styles.arTop} style={grid}>
-          {split ? <><span style={{gridColumn: `span ${split}`}} data-part={1}>{split}</span><span style={{gridColumn: `span ${cols - split}`}} data-part={2}>{cols - split}</span></> : <span style={{gridColumn: `span ${cols}`}}>{cols}</span>}
+          {split ? <><span style={{gridColumn: `span ${split}`}} data-part={1}>{split}{unit}</span><span style={{gridColumn: `span ${cols - split}`}} data-part={2}>{cols - split}{unit}</span></> : <span style={{gridColumn: `span ${cols}`}}>{cols}{unit}</span>}
         </div>
-        <span className={styles.arSide}>{rows}</span>
-        <div className={styles.arGrid} data-look={look} style={{...grid, gridAutoRows: 'var(--ar)'}}>
+        <span className={styles.arSide}>{rows}{unit}</span>
+        <div className={styles.arGrid} data-look={look} data-bare={bare || undefined} style={{...grid, gridAutoRows: 'var(--ar)'}}>
           {Array.from({length: rows * cols}, (_, k) => { const c = k % cols, part = split !== undefined && c >= split ? 2 : 1
-            return onChange && look === 'area'
+            return breaks
               ? <button key={k} type="button" className={styles.arCell} data-part={part} aria-label={`Row ${Math.floor(k / cols) + 1}, column ${c + 1}. Break the rectangle here`} onClick={() => put({split: c === 0 || c === split ? undefined : c})} />
               : <span key={k} className={styles.arCell} data-part={part} /> })}
         </div>
+        {split !== undefined && <><span /><div className={styles.arParts} style={grid}><span style={{gridColumn: `span ${split}`}} data-part={1}>{rows} × {split}</span><span style={{gridColumn: `span ${cols - split}`}} data-part={2}>{rows} × {cols - split}</span></div></>}
       </div>
       {onChange && (
         <div className={styles.fbControls}>
-          <div className={styles.orgRow}>
-            <Stepper label="Rows" value={rows} lo={1} hi={AR_MAX.rows} on={v => put({rows: v})} />
-            <Stepper label="Columns" value={cols} lo={1} hi={most} on={v => put({cols: v})} />
-          </div>
-          <Chips label="Show as" value={look} options={[['dots', 'Array of counters'], ['area', 'Area model']]} on={v => put({look: v, cols: Math.min(cols, v === 'dots' ? AR_MAX.dots : AR_MAX.cols)})} />
-          {look === 'area' && <span className={styles.fbNote}>{split ? 'Tap the first column of the second part to put the rectangle back together.' : 'Tap a column to break the rectangle into two parts there.'}</span>}
+          {!fixed && <div className={styles.orgRow}>
+            <Stepper label={bare ? 'Width' : 'Rows'} value={rows} lo={1} hi={AR_MAX.rows} on={v => put({rows: v})} />
+            <Stepper label={bare ? 'Length' : look === 'dots' ? 'In each row' : 'Columns'} value={cols} lo={1} hi={most} on={v => put({cols: v})} />
+          </div>}
+          {!lesson && <Chips label="Show as" value={look} options={[['dots', 'Array of counters'], ['area', 'Area model']]} on={v => put({look: v, cols: Math.min(cols, v === 'dots' ? AR_MAX.dots : AR_MAX.cols)})} />}
+          {breaks && <span className={styles.fbNote}>{split ? 'Tap the first column of the second part to put the rectangle back together.' : 'Tap a column to break the rectangle into two parts there.'}</span>}
         </div>
       )}
     </div>

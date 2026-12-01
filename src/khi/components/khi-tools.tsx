@@ -9,6 +9,8 @@ import {useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent
 import {type FBRow, type FSWay, fcMove, fcPieces, fsCrossCuts, unevenCuts, FS_WAYS, FS_WAY_NAMES, fsMove, fsParts, fsWays, PLACE_NAMES, PVC_MAX, B10_MAX, UT_MAX, FB_DENS, FB_MAX, GROUP_WORDS, fbMove, pieceName, rowCut, rowPieces, nlBuilt, nlParts, nlSecond, nlString, nlTypedParts, pileEach, pileSpot, type PileLook, type Scene} from '@/lib/khi-steps'
 import styles from './khi-tools.module.css'
 import {OrganizerView, ORGANIZER_NAMES, describeOrganizer} from './khi-organizers'
+import {FiguresView} from './khi-figures'
+import {figReads} from '@/lib/khi-figures'
 import {isOrganizer} from '@/lib/khi-organizers'
 import {KitView, KIT_NAMES, describeKit} from './khi-kit'
 import {isKit} from '@/lib/khi-kit'
@@ -19,7 +21,7 @@ type Props<T extends Scene['tool']> = {scene: Of<T>; onChange?: (s: Scene) => vo
 
 /** validateScene's limits: counters and cubes up to 30, marked squares up to 60. */
 const MAX_COUNT = 30, MAX_MARKED = 60
-const TOOL_NAMES: Record<Scene['tool'], string> = {CTR: 'Counters', LC: 'Linking cubes', TF: 'Ten frames', NL: 'Number line', HB: 'Hundreds board', B10: 'Base-ten blocks', UT: 'Unit tiles', PVC: 'Place value chart', US: 'Decimal grids', FB: 'Fraction bars', FS: 'Fraction squares', FC: 'Fraction circles', ...ORGANIZER_NAMES, ...KIT_NAMES}
+const TOOL_NAMES: Record<Scene['tool'], string> = {SOL: 'Geometric figures', CTR: 'Counters', LC: 'Linking cubes', TF: 'Ten frames', NL: 'Number line', HB: 'Hundreds board', B10: 'Base-ten blocks', UT: 'Unit tiles', PVC: 'Place value chart', US: 'Decimal grids', FB: 'Fraction bars', FS: 'Fraction squares', FC: 'Fraction circles', ...ORGANIZER_NAMES, ...KIT_NAMES}
 const cx = (...c: Array<string | false | undefined>) => c.filter(Boolean).join(' ')
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
@@ -31,6 +33,7 @@ function describe(scene: Scene, full: boolean): string {
   if (isOrganizer(scene)) return describeOrganizer(scene, full)
   if (isKit(scene)) return describeKit(scene, full)
   switch (scene.tool) {
+    case 'SOL': return full ? `Geometric figures. ${figReads(scene)}` : figReads(scene)
     case 'CTR': {
       // A collection being counted never says how many there are: that is the answer. With the tally on, it says how many are counted so far.
       if (scene.groups) { const c = clamp(scene.count, 0, MAX_COUNT), r = clamp(scene.red, 0, c); return `${plural(c, 'counter')} in ${scene.groups} equal groups: ${r} red and ${c - r} yellow` }
@@ -104,7 +107,8 @@ export function ToolView({scene, onChange, size = 'lg', label}: {scene: Scene; o
       case 'FS': return <FractionSquares scene={scene} onChange={onChange} />
       case 'FC': return <FractionCircles scene={scene} onChange={onChange} />
       case 'GR': case 'AR': case 'PVT': case 'SD': case 'PPW': case 'CG': case 'IO': return <OrganizerView scene={scene} onChange={onChange} />
-      case 'RUL': case 'NS': case 'BAL': case 'LV': case 'CLK': case 'CN': case 'GB': case 'PB': case 'TAN': case 'SOL': case 'UC': case 'PRO': case 'FT': case 'CR': return <KitView scene={scene} onChange={onChange} />
+      case 'RUL': case 'NS': case 'BAL': case 'LV': case 'CLK': case 'CN': case 'GB': case 'PB': case 'TAN': case 'UC': case 'PRO': case 'FT': case 'CR': return <KitView scene={scene} onChange={onChange} />
+      case 'SOL': return <FiguresView scene={scene} onChange={onChange} />
     }
   })()
   const className = cx(styles.tool, size === 'sm' ? styles.sm : styles.lg)
@@ -387,8 +391,13 @@ function UnitTiles({scene, onChange}: Props<'UT'>) {
   const tiles = [...new Set(scene.tiles.filter(k => Number.isInteger(k) && k >= 0 && k < cols * rows))], down = new Set(tiles)
   const colorOf = (k: number): 0 | 1 | 2 | 3 | 4 => (down.has(k) ? scene.tint?.[k] ?? 1 : 0), cover = scene.cover
   const out = (list: number[], tint: Record<string, 2 | 3 | 4>) => onChange?.({tool: 'UT', cols, rows, tiles: list, ...(Object.keys(tint).length ? {tint} : {}), ...(cover ? {cover} : {})})
+  const lesson = !!scene.lesson, paint = !!scene.paint
   const toggle = (k: number) => {
     if (!onChange) return
+    // A given shape being split: a tap colors a tile, or clears its color. No tile is added or taken away.
+    if (paint) { if (!down.has(k)) return; const t = {...scene.tint}; if (t[k]) delete t[k]; else t[k] = 2; out(tiles, t); return }
+    // Covering a rectangle in a lesson: a tap fills that whole row of it, or clears the row when it is full.
+    if (lesson && cover) { const r = Math.floor(k / cols); if (r >= cover[0] || k % cols >= cover[1]) return; const row = Array.from({length: cover[1]}, (_, c) => r * cols + c), full = row.every(x => down.has(x)); out(full ? tiles.filter(x => !row.includes(x)) : [...tiles, ...row.filter(x => !down.has(x))], {}); return }
     const tint = {...scene.tint}; delete tint[k]
     if (colorOf(k) === color) { out(tiles.filter(x => x !== k), tint); return }
     if (color !== 1) tint[k] = color
@@ -396,7 +405,7 @@ function UnitTiles({scene, onChange}: Props<'UT'>) {
   }
   return (
     <>
-      {onChange && (
+      {onChange && !lesson && !paint && (
         <div className={styles.hbColors} role="radiogroup" aria-label="Tile color">
           <span>Tile</span>
           {([1, 2, 3, 4] as const).map(c => <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={`${UT_COLORS[c - 1]} tile`} className={styles.utSwatch} data-color={c} onClick={() => setColor(c)} />)}
@@ -415,7 +424,7 @@ function UnitTiles({scene, onChange}: Props<'UT'>) {
           })}
         </div>
       </div>
-      {onChange && (
+      {onChange && !lesson && !paint && (
         <div className={styles.controls}>
           <button type="button" className={cx(styles.btn, styles.soft)} disabled={tiles.length === 0} onClick={() => out([], {})}>Clear</button>
         </div>
@@ -560,13 +569,15 @@ function NumberLine({scene, onChange}: Props<'NL'>) {
   const set = (x: number) => onChange?.({...scene, at: clamp(x, min, max)})
 
   // Labels: every mark when they fit, else every 5th or 10th (every 2nd on lines that do not count by ones), so they never run together.
-  const parts = Array.from({length: n + 1}, (_, k) => nlParts(min + k * step, den, show))
+  // A time number line (scene.clock): the marks are minutes after midnight, written as times of day.
+  const clock = !!scene.clock, time = (x: number) => `${Math.floor(x / 60) % 12 || 12}:${String(x % 60).padStart(2, '0')}`
+  const parts = Array.from({length: n + 1}, (_, k) => (clock ? {whole: time(min + k * step)} : nlParts(min + k * step, den, show)))
   // A second line with its own cut (equivalent fractions) is marked only where its own pieces fall, and labelled in those pieces.
   const own = !!second?.own, ownAt = (k: number) => { const num = k * (second!.max - second!.min); return num % n === 0 ? second!.min + num / n : null }
   const secParts = second ? Array.from({length: n + 1}, (_, k) => { if (own) { const v = ownAt(k); return v === null ? {whole: ''} : nlParts(v, second.den ?? 1, second.show ?? 'fraction') } const v = nlSecond(second, k, n); return nlParts(v.num, v.den, second.show ?? 'fraction', true) }) : []
   const fraction = parts.some(p => p.num), widest = Math.max(...parts.map(partsWidth), ...secParts.map(partsWidth)), gap = usable / n
   const fits = (e: number) => (vertical ? gap * e >= (fraction ? 46 : 20) : gap * e >= widest * 14 * 0.62 + 10)
-  const every = (step === 1 && den === 1 ? [1, 5, 10] : [1, 2, 5, 10]).find(fits) ?? 10
+  const every = (clock ? [1, 3, 6, 12] : step === 1 && den === 1 ? [1, 5, 10] : [1, 2, 5, 10]).find(fits) ?? (clock ? 12 : 10)
   // Labels of six characters or more (10,740) get a little more room each, so neighbours never touch.
   const fontSize = Math.round(clamp(vertical ? (gap * every) / 1.3 : (gap * every) / (widest * (widest >= 6 ? 0.7 : 0.62) + 0.5), 13, 22))
   const labelled = (k: number) => labels === 'all' ? (k % every === 0 || (k === n && fits(n % every || every))) : labels === 'ends' ? k === 0 || k === n : false
@@ -591,7 +602,7 @@ function NumberLine({scene, onChange}: Props<'NL'>) {
 
   const lineAt = vertical ? 64 : second ? 92 : 80, labelDrop = fraction ? 46 : 34, line2 = lineAt + labelDrop + (fraction ? 66 : 58)
   const across = vertical ? NL_ACROSS_V : (second ? line2 : lineAt) + labelDrop + (fraction || secParts.some(p => p.num) ? 28 : labels === 'typed' ? 32 : 16)
-  const name = (x: number) => nlString(x, den, show)
+  const name = (x: number) => (clock ? time(x) : nlString(x, den, show))
   const ticks = Array.from({length: n + 1}, (_, k) => {
     const x = min + k * step, p = place(x), major = labelled(k) || labels !== 'all', len = major ? 16 : 10
     return (
@@ -613,7 +624,7 @@ function NumberLine({scene, onChange}: Props<'NL'>) {
     return (
       <g key={i}>
         <path d={`M${x1},${lineAt - 12} Q${mid},${lineAt - 66} ${x2},${lineAt - 12}`} className={styles.nlHop} />
-        <text x={mid} y={lineAt - 46} textAnchor="middle" fontSize={15} className={styles.nlHopText}>{d > 0 ? '+' : '−'}{den > 1 && show === 'fraction' ? nlString(Math.abs(b - a), den, show) : Math.abs(d).toLocaleString('en-US')}</text>
+        <text x={mid} y={lineAt - 46} textAnchor="middle" fontSize={15} className={styles.nlHopText}>{d > 0 ? '+' : '−'}{den > 1 && show === 'fraction' ? nlString(Math.abs(b - a), den, show) : Math.abs(d).toLocaleString('en-US')}{clock && Math.abs(d) >= 15 ? ' min' : ''}</text>
       </g>
     )
   })

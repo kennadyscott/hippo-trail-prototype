@@ -1,13 +1,14 @@
 /**
- * Hippo Basecamp: the last fourteen tools (Kennady, December 1, 2026: "I want to finish building all of our tools first"). Rulers,
+ * Hippo Basecamp: the last tools (Kennady, December 1, 2026: "I want to finish building all of our tools first"). Rulers,
  * nonstandard measuring tools, balance scales, liquid volume tools, clocks, coins and bills, geoboards, pattern blocks, tangrams,
- * geometric solids, unit cubes, protractors, fraction towers and Cuisenaire rods.
+ * unit cubes, protractors, fraction towers and Cuisenaire rods. The fourteenth, geometric figures, was built the same day for the
+ * Hippo Know Hows and lives in src/lib/khi-figures.ts.
  *
  * Like src/lib/khi-organizers.ts this file imports nothing, so khi-steps.ts can use it without a cycle and the prototype can copy
  * it as it is. A scene is plain data: what the tool shows and what a student has done on it. validateKit keeps every limit, so a
  * saved picture cannot go outside what the drawings can show. No lesson uses these tools yet: each family is planned first.
  */
-export const KIT_TOOLS = ['RUL', 'NS', 'BAL', 'LV', 'CLK', 'CN', 'GB', 'PB', 'TAN', 'SOL', 'UC', 'PRO', 'FT', 'CR'] as const
+export const KIT_TOOLS = ['RUL', 'NS', 'BAL', 'LV', 'CLK', 'CN', 'GB', 'PB', 'TAN', 'UC', 'PRO', 'FT', 'CR'] as const
 export type KitTool = typeof KIT_TOOLS[number]
 export const isKitTool = (code: string): code is KitTool => (KIT_TOOLS as readonly string[]).includes(code)
 
@@ -166,24 +167,6 @@ export function movePiece(tool: 'PB' | 'TAN', pieces: Piece[], i: number, x: num
 export const pieceCounts = (tool: 'PB' | 'TAN', pieces: Piece[]): string => { const shapes = tool === 'PB' ? PB_SHAPES : TAN_SHAPES, names = [...new Set(pieces.map(p => shapes[p.k]?.name))].filter(Boolean) as string[]
   return names.map(n => { const of = pieces.filter(p => shapes[p.k]?.name === n), sh = shapes[of[0].k]; return plural(of.length, sh.name, sh.plural) }).join(', ') }
 
-/* ---------- Geometric solids ---------- */
-export const SOLIDS = {
-  cube: { name: 'cube', faces: 6, edges: 12, vertices: 8, flat: '6 squares', curved: false },
-  'rect-prism': { name: 'rectangular prism', faces: 6, edges: 12, vertices: 8, flat: '6 rectangles', curved: false },
-  'tri-prism': { name: 'triangular prism', faces: 5, edges: 9, vertices: 6, flat: '2 triangles and 3 rectangles', curved: false },
-  pyramid: { name: 'square pyramid', faces: 5, edges: 8, vertices: 5, flat: '1 square and 4 triangles', curved: false },
-  cylinder: { name: 'cylinder', faces: 2, edges: 0, vertices: 0, flat: '2 circles', curved: true },
-  cone: { name: 'cone', faces: 1, edges: 0, vertices: 1, flat: '1 circle', curved: true },
-  sphere: { name: 'sphere', faces: 0, edges: 0, vertices: 0, flat: 'no flat shapes', curved: true },
-} as const
-export type Solid = keyof typeof SOLIDS
-export const SOLID_KINDS = Object.keys(SOLIDS) as Solid[]
-export const SOL_MARKS = ['faces', 'edges', 'vertices'] as const
-export type SolMark = typeof SOL_MARKS[number]
-export const SOL_MAX = 6
-/** What is true of a solid: its flat faces, edges and vertices. A curved solid's flat faces are the ones that are flat shapes. */
-export const solidFacts = (k: Solid): string => { const s = SOLIDS[k]; return `${plural(s.faces, 'flat face')} (${s.flat}), ${plural(s.edges, 'straight edge')}, ${plural(s.vertices, 'vertex', 'vertices')}${s.curved ? ', and a curved surface' : ''}` }
-
 /* ---------- Unit cubes ---------- */
 export const UC_MAX = 6
 
@@ -213,7 +196,6 @@ export type KitScene =
   | { tool: 'GB'; size: number; bands: { pts: Pt[]; closed?: boolean }[] }
   | { tool: 'PB'; pieces: Piece[]; outline?: string }
   | { tool: 'TAN'; pieces: Piece[]; outline?: boolean }
-  | { tool: 'SOL'; solids: Solid[]; pick?: number; mark?: SolMark; names?: boolean }
   | { tool: 'UC'; l: number; w: number; h: number; apart?: boolean }
   | { tool: 'PRO'; deg: number; mid?: number; guide?: boolean; read?: boolean }
   | { tool: 'FT'; towers: { den: number; n: number }[]; labels?: boolean }
@@ -240,7 +222,6 @@ export function kitBlank(tool: KitTool, target = 0): KitScene {
     case 'GB': return { tool, size: 5, bands: [] }
     case 'PB': return { tool, pieces: [] }
     case 'TAN': return { tool, pieces: tanScattered() }
-    case 'SOL': return { tool, solids: ['cube', 'cylinder', 'cone', 'sphere'] }
     case 'UC': return { tool, l: 1, w: 1, h: 1 }
     case 'PRO': return { tool, deg: 0, guide: true }
     case 'FT': return { tool, towers: [{ den: 4, n: 0 }] }
@@ -261,7 +242,6 @@ export function kitShown(tool: KitTool, n: number): KitScene {
       return { tool, size: 7, bands: [{ pts: [[0, 0], [w, 0], [w, h], [0, h]], closed: true }] } }
     case 'PB': return { tool, pieces: Array.from({ length: clamp(k, 0, 12) }, (_, i) => ({ k: 'tri', x: 50 + i * MAT.block, y: MAT.h / 2, r: 0 })) }
     case 'TAN': return { tool, pieces: tanSolved() }
-    case 'SOL': return { tool, solids: SOLID_KINDS.slice(0, clamp(k, 1, SOL_MAX)), names: true }
     case 'UC': return { tool, ...ucFor(k) }
     case 'PRO': return { tool, deg: clamp(k, 0, 180), guide: true, read: true }
     case 'FT': return { tool, towers: [{ den: 4, n: clamp(k, 0, 8) }], labels: true }
@@ -279,7 +259,6 @@ export function kitNumber(s: KitScene): number | null {
     case 'CN': return moneyTotal(s.items)
     case 'GB': return s.bands.length
     case 'PB': case 'TAN': return s.pieces.length
-    case 'SOL': return s.solids.length
     case 'UC': return s.l * s.w * s.h
     case 'PRO': return s.deg
     case 'FT': return s.towers[0]?.n ?? 0
@@ -302,7 +281,6 @@ export function kitReads(s: KitScene): string {
       return `Band ${i + 1}: ${polygonName(c.length)}, ${c.length} sides and ${c.length} vertices, area ${gbArea(c)} square units${per === null ? '' : `, perimeter ${per} units`}` }).join(' · ') : 'No bands yet'
     case 'PB': return (s.pieces.length ? pieceCounts('PB', s.pieces) : 'No blocks yet') + (s.outline ? ` · filling ${PB_OUTLINES[s.outline]?.name}` : '')
     case 'TAN': return `The seven tangram pieces${s.outline ? ', with the square to fill' : ''}`
-    case 'SOL': return s.pick !== undefined && s.solids[s.pick] ? `${SOLIDS[s.solids[s.pick]].name}: ${solidFacts(s.solids[s.pick])}` : s.solids.map(k => SOLIDS[k].name).join(', ')
     case 'UC': return `${plural(s.h, 'layer')} of ${s.l} × ${s.w} = ${s.l * s.w * s.h} cubes`
     case 'PRO': return `${s.deg}°: ${angleKind(s.deg)}${s.mid !== undefined ? ` · split into ${s.mid}° and ${s.deg - s.mid}°` : ''}`
     case 'FT': return s.towers.map(t => partWords(t.n, t.den)).join(' · ')
@@ -325,7 +303,6 @@ export function kitSees(s: KitScene): string {
     case 'CN': return s.items.length ? `${moneyCounts(s.items)}${s.total ? `. Total: ${moneyText(moneyTotal(s.items))}` : ''}` : 'Nothing on the mat yet'
     case 'GB': return s.bands.length ? s.bands.map((b, i) => `Band ${i + 1} ${b.closed ? 'goes around' : 'stretches across'} pegs ${b.pts.map(p => `(${p[0]}, ${p[1]})`).join(', ')}`).join('. ') : 'An empty geoboard'
     case 'PB': case 'TAN': case 'FT': return kitReads(s)
-    case 'SOL': return s.names ? kitReads(s) : `${plural(s.solids.length, 'solid')}${s.pick !== undefined && s.mark ? `. The ${s.mark} of solid ${s.pick + 1} are marked` : ''}`
     case 'UC': return `A prism of unit cubes: ${s.l} long, ${s.w} wide, ${plural(s.h, 'layer')} tall`
     case 'PRO': return s.read ? kitReads(s) : `An angle${s.guide ? ' with a protractor on it' : ''}${s.mid !== undefined ? ', split in two by a ray' : ''}`
     case 'CR': return s.values ? kitReads(s) : s.rows.map((r, i) => `Row ${i + 1}: ${r.length ? r.map(n => `${RODS[n].name} rod`).join(', ') : 'empty'}`).join(' · ')
@@ -343,7 +320,6 @@ export const KIT_MOVES: Record<KitTool, Array<[string, string]>> = {
   GB: [['say', 'Just the caption'], ['mark', 'Stretch the band to a peg: 304 is 3 across, 4 down'], ['join', 'Close the band into a shape']],
   PB: [['say', 'Just the caption'], ['add', 'Add a block: 1 hexagon, 2 trapezoid, 3 blue rhombus, 4 triangle, 5 square, 6 tan rhombus'], ['remove', 'Take the last block away']],
   TAN: [['say', 'Just the caption'], ['join', 'Put the pieces together as the square']],
-  SOL: [['say', 'Just the caption'], ['mark', 'Point to a solid (1 is the first; 0 points to none)'], ['flip', 'Show the names (1) or hide them (0)']],
   UC: [['say', 'Just the caption'], ['add', 'Add layers'], ['remove', 'Take layers away'], ['jump', 'Set the size: 342 is 3 long, 4 wide, 2 layers']],
   PRO: [['say', 'Just the caption'], ['jump', 'Open the angle to this many degrees'], ['flip', 'Put the protractor on (1) or take it off (0)']],
   FT: [['say', 'Just the caption'], ['add', 'Snap on pieces: 102 adds 2 pieces to the first tower'], ['remove', 'Take pieces off: 102 takes 2 from the first tower']],
@@ -378,9 +354,6 @@ export function kitMove(s: KitScene, act: string, value: number): KitScene {
       const k = PB_KINDS[v - 1]; if (act !== 'add' || !k || s.pieces.length >= PB_MAX) return s
       return { ...s, pieces: [...s.pieces, { k, x: 70 + (s.pieces.length % 6) * 92, y: 80 + Math.floor(s.pieces.length / 6) * 80, r: 0 }] } }
     case 'TAN': return act === 'join' ? { ...s, pieces: tanSolved() } : s
-    case 'SOL': { const { pick: _p, ...rest } = s; void _p
-      if (act === 'mark') return v >= 1 && v <= s.solids.length ? { ...rest, pick: v - 1 } : rest
-      return act === 'flip' ? { ...s, names: v >= 1 } : s }
     case 'UC': { if (act === 'add') return { ...s, h: clamp(s.h + Math.max(1, v), 1, UC_MAX) }
       if (act === 'remove') return { ...s, h: clamp(s.h - Math.max(1, v), 1, UC_MAX) }
       return act === 'jump' ? { ...s, l: clamp(Math.floor(v / 100) || 1, 1, UC_MAX), w: clamp(Math.floor(v / 10) % 10 || 1, 1, UC_MAX), h: clamp(v % 10 || 1, 1, UC_MAX) } : s }
@@ -463,14 +436,6 @@ export const KIT_PRESETS: Record<KitTool, Array<{ label: string; scene: () => Ki
     { label: 'Spread out, with the square to fill', scene: () => ({ tool: 'TAN', pieces: tanScattered(), outline: true }) },
     { label: 'Put together as the square', scene: () => ({ tool: 'TAN', pieces: tanSolved() }) },
   ],
-  SOL: [
-    { label: 'Four solids', scene: () => kitBlank('SOL') },
-    { label: 'Six solids with names', scene: () => ({ tool: 'SOL', solids: ['cube', 'rect-prism', 'tri-prism', 'cylinder', 'cone', 'sphere'], names: true }) },
-    { label: 'Faces of a cube', scene: () => ({ tool: 'SOL', solids: ['cube'], pick: 0, mark: 'faces', names: true }) },
-    { label: 'Edges of a triangular prism', scene: () => ({ tool: 'SOL', solids: ['tri-prism'], pick: 0, mark: 'edges', names: true }) },
-    { label: 'Vertices of a pyramid', scene: () => ({ tool: 'SOL', solids: ['pyramid'], pick: 0, mark: 'vertices', names: true }) },
-    { label: 'Prisms and a pyramid', scene: () => ({ tool: 'SOL', solids: ['cube', 'rect-prism', 'tri-prism', 'pyramid'] }) },
-  ],
   UC: [
     { label: 'One cube', scene: () => kitBlank('UC') },
     { label: 'One layer: 4 × 3', scene: () => ({ tool: 'UC', l: 4, w: 3, h: 1 }) },
@@ -513,7 +478,6 @@ export const KIT_HELP: Record<KitTool, string> = {
   GB: '“Show this number” makes a rectangle with that area. Tap pegs in order to stretch a band, and tap the first peg again to close the shape.',
   PB: 'Tap a block to add it, then drag it. Blocks pull together corner to corner. Tap a block to choose it, then turn or remove it.',
   TAN: 'Drag the seven pieces. They pull together corner to corner. Tap a piece to choose it, then turn it (or flip the parallelogram).',
-  SOL: '“Show this number” shows that many solids. Tap a solid to choose it, then mark its faces, edges or vertices.',
   UC: '“Show this number” builds a prism with that many cubes. Change the length, width and layers, and pull the layers apart to see them.',
   PRO: 'The number is degrees. Drag the ray or use the buttons to open and close the angle. Put the protractor on to measure it.',
   FT: 'The number counts pieces in the first tower. Snap pieces on and off, change the size of the pieces, and add towers to compare.',
@@ -575,13 +539,6 @@ export function validateKit(v: Record<string, unknown>, bad: (message: string) =
     case 'TAN': {
       const pieces = arr(v.pieces, 7, 7, 'Tangram pieces').map((p, i) => piece(p, [TAN_KINDS[i]], 8))
       return v.outline === true ? { tool: 'TAN', pieces, outline: true } : { tool: 'TAN', pieces }
-    }
-    case 'SOL': {
-      const solids = arr(v.solids, 1, SOL_MAX, 'Solids').map(k => one(k, SOLID_KINDS, 'That solid is not in the set.')), o: Of<'SOL'> = { tool: 'SOL', solids }
-      if (v.pick !== undefined) o.pick = int(v.pick, 0, solids.length - 1, 'The chosen solid')
-      if (v.mark !== undefined) o.mark = one(v.mark, SOL_MARKS, 'Mark faces, edges or vertices.')
-      if (v.names === true) o.names = true
-      return o
     }
     case 'UC': return { tool: 'UC', l: int(v.l, 1, UC_MAX, 'Length'), w: int(v.w, 1, UC_MAX, 'Width'), h: int(v.h, 1, UC_MAX, 'Layers'), ...(v.apart === true ? { apart: true } : {}) }
     case 'PRO': {

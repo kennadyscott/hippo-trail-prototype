@@ -637,7 +637,7 @@ const TOOLS: {code: ToolCode; name: string; about: string; start: Scene}[] = [
   {code: 'GB', name: 'Geoboard', about: 'Stretch bands around pegs to make shapes', start: blankScene('GB', 0)},
   {code: 'PB', name: 'Pattern blocks', about: 'Fit blocks together to make new shapes', start: {tool: 'PB', pieces: [], outline: 'hexagon'}},
   {code: 'TAN', name: 'Tangram', about: 'Seven pieces that make a square, and much more', start: blankScene('TAN', 0)},
-  {code: 'SOL', name: 'Solids', about: 'Faces, edges and vertices of 3D shapes', start: {tool: 'SOL', solids: ['cube', 'rect-prism', 'tri-prism', 'cylinder', 'cone', 'sphere'], names: true}},
+  {code: 'SOL', name: 'Figures', about: 'Flat shapes and solids to sort and name', start: {tool: 'SOL', figs: ['sq', 'cube', 'circ', 'sph', 'tri', 'cone', 'rect', 'cyl'], picked: [], names: true}},
   {code: 'UC', name: 'Unit cubes', about: 'Build a box in layers and count the cubes', start: {tool: 'UC', l: 3, w: 2, h: 2}},
   {code: 'PRO', name: 'Protractor', about: 'Open an angle and measure it', start: {tool: 'PRO', deg: 60, guide: true}},
   {code: 'FT', name: 'Fraction towers', about: 'Stack pieces of one whole and compare', start: {tool: 'FT', towers: [{den: 2, n: 1}, {den: 4, n: 2}], labels: true}},

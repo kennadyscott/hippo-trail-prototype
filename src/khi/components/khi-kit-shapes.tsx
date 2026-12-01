@@ -1,11 +1,11 @@
 'use client'
 /**
  * Hippo Basecamp shape tools (Kennady, December 1, 2026: "I want to finish building all of our tools first"): geoboards, pattern
- * blocks, tangrams, geometric solids, unit cubes, protractors, fraction towers and Cuisenaire rods. Each tool's state is a KitScene
+ * blocks, tangrams, unit cubes, protractors, fraction towers and Cuisenaire rods. (Geometric figures are src/components/khi-figures.tsx.) Each tool's state is a KitScene
  * from src/lib/khi-kit.ts; this file only draws it. Without onChange a tool is a picture; with onChange it is hands-on.
  */
 import {useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent} from 'react'
-import {CR_MAX, FT_COLORS, FT_DENS, FT_MAX, GB_MAX, GB_SIZES, MAT, PB_KINDS, PB_MAX, PB_OUTLINES, PB_SHAPES, RODS, SOLIDS, SOLID_KINDS, SOL_MARKS, SOL_MAX, TAN_SHAPES, UC_MAX, angleKind, kitMove, movePiece, partWords, piecePoints, solidFacts, tanScattered, tanSolved, type KitScene, type Piece, type Solid} from '@/lib/khi-kit'
+import {CR_MAX, FT_COLORS, FT_DENS, FT_MAX, GB_MAX, GB_SIZES, MAT, PB_KINDS, PB_MAX, PB_OUTLINES, PB_SHAPES, RODS, TAN_SHAPES, UC_MAX, angleKind, kitMove, movePiece, partWords, piecePoints, tanScattered, tanSolved, type KitScene, type Piece} from '@/lib/khi-kit'
 import {Chips, Stepper, cx} from './khi-organizers'
 import {INK, Soft, wide} from './khi-kit-measure'
 import styles from './khi-tools.module.css'
@@ -138,77 +138,6 @@ export function Tangram({scene, onChange}: Props<'TAN'>) {
             <Soft on={() => { set(tanScattered()); setPicked(null) }}>Spread the pieces out</Soft><Soft on={() => { set(tanSolved()); setPicked(null) }}>Put the square together</Soft>
             <Soft pressed={!!outline} on={() => onChange(outline ? {tool: 'TAN', pieces} : {tool: 'TAN', pieces, outline: true})}>{outline ? 'Hide the square to fill' : 'Show the square to fill'}</Soft>
           </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
-/* Each straight-edged solid: its corners in a 150 × 150 box, the faces that can be seen, and its edges (true = hidden behind). */
-const POLY: Record<string, {v: Pt[]; faces: number[][]; edges: Array<[number, number, boolean?]>}> = {
-  cube: {v: [[35, 55], [105, 55], [105, 125], [35, 125], [60, 30], [130, 30], [130, 100], [60, 100]], faces: [[0, 1, 2, 3], [0, 4, 5, 1], [1, 5, 6, 2]],
-    edges: [[0, 1], [1, 2], [2, 3], [3, 0], [0, 4], [4, 5], [5, 1], [5, 6], [6, 2], [7, 4, true], [7, 6, true], [7, 3, true]]},
-  'rect-prism': {v: [[18, 68], [108, 68], [108, 124], [18, 124], [42, 46], [132, 46], [132, 102], [42, 102]], faces: [[0, 1, 2, 3], [0, 4, 5, 1], [1, 5, 6, 2]],
-    edges: [[0, 1], [1, 2], [2, 3], [3, 0], [0, 4], [4, 5], [5, 1], [5, 6], [6, 2], [7, 4, true], [7, 6, true], [7, 3, true]]},
-  'tri-prism': {v: [[26, 122], [88, 122], [57, 66], [68, 98], [130, 98], [99, 42]], faces: [[0, 1, 2], [1, 4, 5, 2]],
-    edges: [[0, 1], [1, 2], [2, 0], [1, 4], [4, 5], [5, 2], [3, 0, true], [3, 4, true], [3, 5, true]]},
-  pyramid: {v: [[24, 120], [96, 120], [126, 94], [54, 94], [75, 32]], faces: [[0, 1, 4], [1, 2, 4]], edges: [[0, 1], [1, 2], [0, 4], [1, 4], [2, 4], [3, 0, true], [3, 2, true], [3, 4, true]]},
-}
-const FACE_TINTS = ['#fde68a', '#a7f3d0', '#fbcfe8']
-function SolidPicture({kind, mark}: {kind: Solid; mark?: 'faces' | 'edges' | 'vertices'}) {
-  const line = mark === 'edges' ? '#e5484d' : INK, wide = mark === 'edges' ? 4 : 2.5, dot = (p: Pt, i: number) => <circle key={i} cx={p[0]} cy={p[1]} r={6} fill="#6d28d9" stroke="#fff" strokeWidth={1.5} />
-  const poly = POLY[kind]
-  if (poly) return <g>
-    {poly.faces.map((f, i) => <polygon key={i} points={path(f.map(k => poly.v[k]))} fill={mark === 'faces' ? FACE_TINTS[i % 3] : '#e9e4fb'} stroke="none" />)}
-    {poly.edges.map(([a, b, hidden], i) => <line key={i} x1={poly.v[a][0]} y1={poly.v[a][1]} x2={poly.v[b][0]} y2={poly.v[b][1]} stroke={line} strokeWidth={hidden ? wide * 0.6 : wide} strokeDasharray={hidden ? '5 5' : undefined} strokeLinecap="round" />)}
-    {mark === 'vertices' && poly.v.map(dot)}
-  </g>
-  if (kind === 'cylinder') return <g>
-    <path d="M33 45 V115 A42 14 0 0 0 117 115 V45" fill="#e9e4fb" stroke={INK} strokeWidth={2.5} />
-    <path d="M33 115 A42 14 0 0 1 117 115" fill="none" stroke={INK} strokeWidth={1.5} strokeDasharray="5 5" />
-    <ellipse cx={75} cy={45} rx={42} ry={14} fill={mark === 'faces' ? FACE_TINTS[0] : '#f5f3ff'} stroke={INK} strokeWidth={2.5} />
-    {mark === 'faces' && <path d="M33 115 A42 14 0 0 0 117 115 A42 14 0 0 0 33 115" fill={FACE_TINTS[1]} fillOpacity={0.7} stroke="none" />}
-  </g>
-  if (kind === 'cone') return <g>
-    <path d="M30 115 L75 30 L120 115 A45 14 0 0 1 30 115" fill="#e9e4fb" stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />
-    <path d="M30 115 A45 14 0 0 1 120 115" fill="none" stroke={INK} strokeWidth={1.5} strokeDasharray="5 5" />
-    {mark === 'faces' && <ellipse cx={75} cy={115} rx={45} ry={14} fill={FACE_TINTS[0]} fillOpacity={0.7} />}
-    {mark === 'vertices' && dot([75, 30], 0)}
-  </g>
-  return <g>
-    <circle cx={75} cy={80} r={48} fill="#e9e4fb" stroke={INK} strokeWidth={2.5} />
-    <path d="M27 80 A48 15 0 0 0 123 80" fill="none" stroke={INK} strokeWidth={1.5} /><path d="M27 80 A48 15 0 0 1 123 80" fill="none" stroke={INK} strokeWidth={1.2} strokeDasharray="5 5" />
-  </g>
-}
-/** Geometric solids: pictures of the solids, one of them chosen, with its faces, edges or vertices marked. */
-export function Solids({scene, onChange}: Props<'SOL'>) {
-  const {solids, pick, mark, names} = scene, perRow = solids.length > 4 ? 3 : solids.length, rows = Math.ceil(solids.length / perRow), cellH = names ? 172 : 150
-  const {pick: _p, mark: _m, ...bare} = scene; void _p; void _m
-  const choose = (i: number) => onChange?.(pick === i ? bare : {...scene, pick: i})
-  return (
-    <div className={styles.fs}>
-      <svg className={styles.kit} style={wide(perRow * 150)} viewBox={`0 0 ${perRow * 150} ${rows * cellH}`} aria-hidden={onChange ? undefined : true}>
-        {solids.map((k, i) => <g key={i} transform={`translate(${(i % perRow) * 150} ${Math.floor(i / perRow) * cellH})`}>
-          <rect x={5} y={5} width={140} height={cellH - 10} rx={12} fill={pick === i ? '#f5f3ff' : 'transparent'} stroke={pick === i ? '#6d28d9' : 'transparent'} strokeWidth={2.5}
-            role={onChange ? 'button' : undefined} tabIndex={onChange ? 0 : undefined} aria-label={onChange ? `Solid ${i + 1}${names ? `, ${SOLIDS[k].name}` : ''}${pick === i ? ', chosen' : ''}` : undefined} className={onChange ? styles.kitPick : undefined}
-            onClick={() => choose(i)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(i) } }} />
-          <g pointerEvents="none"><SolidPicture kind={k} mark={pick === i ? mark : undefined} />
-            {names && <text x={75} y={160} textAnchor="middle" fontSize={13} fontWeight={800} fill={INK}>{SOLIDS[k].name}</text>}</g>
-        </g>)}
-      </svg>
-      {onChange && (
-        <div className={styles.fbControls}>
-          <Chips label="Mark" value={mark ?? 'none'} options={[['none', 'Nothing'], ...SOL_MARKS.map((m): [string, string] => [m, m === 'faces' ? 'Flat faces' : m[0].toUpperCase() + m.slice(1)])]}
-            on={m => { const base = {...bare, pick: pick ?? 0}; onChange(m === 'none' ? base : {...base, mark: m as typeof SOL_MARKS[number]}) }} />
-          <div className={styles.fbCut} role="group" aria-label="Add a solid">
-            <span>Add</span>
-            {SOLID_KINDS.map(k => <Soft key={k} off={solids.length >= SOL_MAX} on={() => onChange({...scene, solids: [...solids, k]})} label={`Add a ${SOLIDS[k].name}`}>{SOLIDS[k].name[0].toUpperCase() + SOLIDS[k].name.slice(1)}</Soft>)}
-          </div>
-          <div className={styles.controls}>
-            <Soft off={pick === undefined || solids.length < 2} on={() => onChange({...bare, solids: solids.filter((_, i) => i !== pick)})}>Remove the chosen solid</Soft>
-            <Soft pressed={!!names} on={() => { const {names: _n, ...rest} = scene; void _n; onChange(names ? rest : {...rest, names: true}) }}>{names ? 'Hide the names' : 'Show the names'}</Soft>
-          </div>
-          <span className={styles.fbNote} aria-live="polite">{pick === undefined ? 'Tap a solid to choose it.' : names ? `${SOLIDS[solids[pick]].name[0].toUpperCase() + SOLIDS[solids[pick]].name.slice(1)}: ${solidFacts(solids[pick])}.` : 'One solid is chosen.'}</span>
         </div>
       )}
     </div>

@@ -8,6 +8,7 @@
 
 import { type OrganizerScene, ORGANIZER_MOVES, isOrganizer, organizerBlank, organizerMove, organizerNumber, organizerShown, validateOrganizer } from './khi-organizers.ts'
 import { type KitScene, KIT_MOVES, isKit, isKitTool, kitBlank, kitMove, kitNumber, kitShown, validateKit } from './khi-kit.ts'
+import { type FigScene, FIG_MOVES, figBlank, figMove, validateFigures } from './khi-figures.ts'
 
 /** The product's name. It was "Hippo Trail" until November 30, 2026, when Kennady renamed it Hippo Basecamp. Every label reads from here. */
 export const TRAIL_NAME = 'Hippo Basecamp'
@@ -16,8 +17,11 @@ export const TRAIL_NAME = 'Hippo Basecamp'
 export const BUILT_TOOLS = ['CTR', 'LC', 'TF', 'NL', 'HB', 'B10', 'UT', 'PVC', 'US', 'FB', 'FS', 'FC',
   // The graphic organizers (Kennady, December 1, 2026: "Finish building all the graphic organizers"): src/lib/khi-organizers.ts.
   'GR', 'AR', 'PVT', 'SD', 'PPW', 'CG', 'IO',
-  // The last fourteen (Kennady, December 1, 2026: "I want to finish building all of our tools first"): src/lib/khi-kit.ts.
-  'RUL', 'NS', 'BAL', 'LV', 'CLK', 'CN', 'GB', 'PB', 'TAN', 'SOL', 'UC', 'PRO', 'FT', 'CR'] as const
+  // The last thirteen (Kennady, December 1, 2026: "I want to finish building all of our tools first"): src/lib/khi-kit.ts.
+  'RUL', 'NS', 'BAL', 'LV', 'CLK', 'CN', 'GB', 'PB', 'TAN', 'UC', 'PRO', 'FT', 'CR',
+
+  // Geometric figures (Hippo Know Hows, December 1, 2026): src/lib/khi-figures.ts.
+  'SOL'] as const
 export type ToolCode = typeof BUILT_TOOLS[number]
 export const isBuiltTool = (code: string): code is ToolCode => (BUILT_TOOLS as readonly string[]).includes(code)
 
@@ -45,12 +49,16 @@ export type Scene =
   // row (0 = the first number), drawn faded so the ones still being compared stand out. A chart with rows is a picture: its digits are not stepped.
   | { tool: 'PVC'; top: number; low: number; digits: number[]; disks?: boolean; rows?: number[][]; mark?: number; aside?: number[] }
   | { tool: 'US'; wholes: number; parts: 10 | 100; shaded: number[] }
-  | { tool: 'UT'; cols: number; rows: number; tiles: number[]; tint?: Record<string, 2 | 3 | 4>; cover?: [number, number] }
+  // lesson and paint are set only while a lesson problem is worked and are never saved (Hippo Know Hows, December 1, 2026). lesson: no
+  // color choice; with a rectangle to cover, a tap fills that whole row of it (area is rows times the squares in each row). paint: the
+  // tiles are a given shape; a tap colors a tile or clears its color, so a shape can be split into two rectangles.
+  | { tool: 'UT'; cols: number; rows: number; tiles: number[]; tint?: Record<string, 2 | 3 | 4>; cover?: [number, number]; lesson?: boolean; paint?: boolean }
   | { tool: 'FB'; den: number; wholes: number; fill: number[]; out?: number; joined?: number; outW?: number; size?: number; ref?: FBRef; can?: FBCan[]; rows?: FBRow[]; base?: number; bare?: boolean; cover?: boolean; wall?: FBWallRow[]; plain?: boolean; tap?: boolean }
   | { tool: 'FS'; den: number; way: FSWay; fill: number[]; ref?: FSRef; dots?: number; can?: FSCan[]; cross?: { den: number; n: number }; uneven?: boolean }
   | { tool: 'FC'; den: number; wholes: number; fill: number[]; ref?: FCRef; can?: FCCan[]; uneven?: boolean; plain?: boolean; tap?: boolean }
   | OrganizerScene
   | KitScene
+  | FigScene
 /**
  * Fraction bars (tool FB; plan agreed with Kennady, November 30, 2026). Each bar is one whole, cut into `den` equal pieces (den 1 is a bar
  * that is not cut yet). `fill` lists the pieces on the bars from the left, each in the first or second color (1 or 2), so two addends or
@@ -241,7 +249,7 @@ export const TOOL_VIEWS: Record<string, { base: ToolCode; scene: () => Scene }> 
 export const TOOLKIT_BUILT: string[] = [...BUILT_TOOLS, ...Object.keys(TOOL_VIEWS)]
 export type NLShow = 'fraction' | 'decimal'
 export type NLLabels = 'all' | 'ends' | 'none' | 'typed'
-export type NLMore = { den?: number; show?: NLShow; labels?: NLLabels; typed?: Record<string, string>; second?: { min: number; max: number; den?: number; show?: NLShow; unit?: string; own?: boolean; at?: number }; unit?: string; build?: boolean; trail?: number[] }
+export type NLMore = { /** clock: the marks are times of day, in minutes after midnight, labelled 3:15 (Hippo Know Hows, December 1, 2026). */ clock?: boolean; den?: number; show?: NLShow; labels?: NLLabels; typed?: Record<string, string>; second?: { min: number; max: number; den?: number; show?: NLShow; unit?: string; own?: boolean; at?: number }; unit?: string; build?: boolean; trail?: number[] }
 export type NLScene = Extract<Scene, { tool: 'NL' }>
 
 /** flash: the picture shows for a moment and then hides (quick look). say: the lesson says this number aloud instead of showing it. */
@@ -256,7 +264,7 @@ export type Move = { id: string; act: MoveAct; value: number; caption: string }
  * compare: `target` is on the left and `other` on the right; the student picks which is more or less, or that they are the same.
  * fact: `start` `op` `other` = `target`; the student types the answer and can model it on the tool.
  */
-export type ProblemKind = 'build' | 'read' | 'change' | 'compare' | 'fact' | 'count' | 'fill' | 'look' | 'match' | 'hear' | 'parts' | 'why' | 'mult' | 'order'
+export type ProblemKind = 'build' | 'read' | 'change' | 'compare' | 'fact' | 'count' | 'fill' | 'look' | 'match' | 'hear' | 'parts' | 'why' | 'mult' | 'order' | 'work'
 /** set: on a Build it or Read it problem with counters, the student counts a collection (a pile and a cup, a line, or touching each one). */
 export type ProblemSet = { way: PileWay; look: PileLook; layout: PileLayout; again?: boolean }
 /**
@@ -308,7 +316,21 @@ export type LookShown = 'dice' | 'scatter' | 'frame' | 'domino'
  * - double: an equivalent-fraction build on a number line shows a second line below, cut into the other fraction's pieces, with a dot
  *   on that fraction (a double number line).
  */
-export type Problem = { id: string; kind: ProblemKind; target: number; start?: number; other?: number; op?: '+' | '-' | 'x' | '/'; ask?: 'more' | 'less'; set?: ProblemSet; gaps?: number[]; nums?: number[]; shown?: LookShown; parts?: [number, number]; sticks?: boolean; words?: boolean; disks?: boolean
+/**
+ * Work the tool (Hippo Know Hows, December 1, 2026; Kennady: "I always want them DOING something in build it", and "do the whole thing at
+ * once"). The student is given a picture on a tool (`start`), changes it until it matches the finished picture (`goal`), may finish a
+ * number sentence, and taps Check once. What "matches" means for each tool is workDone (src/lib/khi-work.ts): an array's rows and
+ * columns, a graph's counts, the figures chosen, the tiles covered, where the marker is on a number line.
+ * - say: what the student is asked to do. tip: the hint after a miss. why: the answer said the way Hugo explains it; it is also what a
+ *   right answer hears.
+ * - eq: a number sentence with a blank for each `__` ("4 × 6 = __"); answers: the number that goes in each blank, in order.
+ * - alt: a second finished picture that is also right (a shape can be split into two rectangles two ways), with its own answers.
+ * A problem's `pic` is shown beside the tool as what the work starts from (the table a graph is made from).
+ */
+export type Work = { say: string; start: Scene; goal: Scene; why: string; tip?: string; eq?: string; answers?: number[]; alt?: { goal: Scene; answers?: number[]; why?: string } }
+export const WORK_BLANK = '__'
+export const workBlanks = (eq: string | undefined): number => (eq ? eq.split(WORK_BLANK).length - 1 : 0)
+export type Problem = { id: string; kind: ProblemKind; target: number; work?: Work; start?: number; other?: number; op?: '+' | '-' | 'x' | '/'; ask?: 'more' | 'less'; set?: ProblemSet; gaps?: number[]; nums?: number[]; shown?: LookShown; parts?: [number, number]; sticks?: boolean; words?: boolean; disks?: boolean
   den?: number; den2?: number; mixed?: boolean; pick?: boolean; sizes?: [number, number]; way?: number[]; stem?: string; choices?: [string, string, string]; answer?: 0 | 1 | 2; pic?: Scene; rename?: boolean; sign?: boolean; make?: boolean; shape?: FSWay; improper?: boolean; noModel?: boolean; double?: boolean; wall?: boolean; unit?: boolean; count?: boolean }
 /** What a collection's objects are called, one and many. */
 export const lookWord = (look: PileLook | undefined, n = 2) => GROUP_WORDS[look ?? 'counter']?.unit ?? `${look ?? 'counter'}${n === 1 ? '' : 's'}`
@@ -407,7 +429,7 @@ export const matchScene = (n: number, i: number, set?: ProblemSet): Scene => (se
 export const problemPile = (p: Pick<Problem, 'kind' | 'target' | 'set'>, tally: boolean): PileScene => { const { again: _again, ...set } = p.set ?? { way: 'cup' as const, look: 'counter' as const, layout: 'scatter' as const }, each = pileEach(set.look); void _again; return pileScene(p.kind === 'build' ? Math.min(30, p.target + 4) : p.target / each, { ...set, tally }) }
 /** The number a picture shows: for a collection that is the whole pile. */
 export const shownNumber = (s: Scene): number | null => (s.tool === 'CTR' && s.pile ? s.pile * pileEach(s.look) : sceneNumber(s))
-export const PROBLEM_KINDS: Array<[ProblemKind, string, string]> = [['build', 'Build it', 'show a number on the tool'], ['read', 'Read it', 'type the number the tool shows'], ['change', 'Change it', 'start at one number and make another (one more, one less, make 10)'], ['compare', 'Compare two', 'pick which is more or less, or the same (or pick >, < or =)'], ['order', 'Order three', 'tap three numbers from least to greatest, or greatest to least'], ['fact', 'Fact', 'type the answer to an add or subtract fact'], ['count', 'Count along', 'count forward or back from one number to another, by ones, twos, fives or tens'],
+export const PROBLEM_KINDS: Array<[ProblemKind, string, string]> = [['build', 'Build it', 'show a number on the tool'], ['read', 'Read it', 'type the number the tool shows'], ['change', 'Change it', 'start at one number and make another (one more, one less, make 10)'], ['compare', 'Compare two', 'pick which is more or less, or the same (or pick >, < or =)'], ['order', 'Order three', 'tap three numbers from least to greatest, or greatest to least'], ['work', 'Work the tool', 'set the tool to a finished picture (an array, a graph, chosen figures) and finish a number sentence, with one Check'], ['fact', 'Fact', 'type the answer to an add or subtract fact'], ['count', 'Count along', 'count forward or back from one number to another, by ones, twos, fives or tens'],
   ['fill', 'Fill the blanks', 'type the missing numbers in a counting sequence, forward or back'], ['look', 'Quick look', 'see a group for a moment and say how many, without counting'],
   ['match', 'Match', 'match each number card to its picture'], ['hear', 'Hear it, tap it', 'listen to a number and tap it'],
   ['parts', 'Break apart', 'type the missing parts of a fraction (3/4 = 1/4 + 1/4 + __)'], ['why', 'Say why', 'finish a sentence that explains the math, or answer a question, by tapping one of three choices'],
@@ -418,7 +440,8 @@ export type LessonSteps = {
   /** Every question gets a Hear it button that reads it aloud (Levels 1 and 2 of Fractions, for students still learning to read). */
   hear?: boolean
   warmup: { items: Item[] }
-  showMe: { tool: ToolCode; start: Scene; moves: Move[]; readAloud: boolean }
+  /** pic (Hippo Know Hows, December 1, 2026): a picture beside the tool for the whole example, like the table a graph is made from. */
+  showMe: { tool: ToolCode; start: Scene; moves: Move[]; readAloud: boolean; pic?: Scene }
   together: { tool: ToolCode; prompts: 'guided' | 'none'; problems: Problem[] }
   yourself: { tool: ToolCode; problems: Problem[] }
   mastery: { items: Item[]; passMark: number }
@@ -496,7 +519,7 @@ export const DEFAULT_HINTS: Record<HintKey, string> = {
 export const STEP_NAMES = ['Warm-up', 'Show Me', 'Build it together', 'Build it yourself', 'Show what you know'] as const
 
 export const sceneNumber = (s: Scene): number | null =>
-  isOrganizer(s) ? organizerNumber(s) : isKit(s) ? kitNumber(s) : s.tool === 'CTR' || s.tool === 'LC' ? s.count : s.tool === 'TF' ? s.cells.length : s.tool === 'NL' ? (s.at === null ? null : s.at / (s.den ?? 1)) : s.tool === 'B10' ? (s.thousands ?? 0) * 1000 + s.hundreds * 100 + s.tens * 10 + s.ones : s.tool === 'UT' ? s.tiles.length : s.tool === 'PVC' ? pvcValue(s) : s.tool === 'US' ? Number((s.shaded.length / s.parts).toFixed(2)) : s.tool === 'FB' ? fbPieces(s) / s.den : s.tool === 'FS' ? s.fill.length / s.den : s.tool === 'FC' ? fcPieces(s) / s.den : s.marked.length === 1 ? s.marked[0] : null
+  isOrganizer(s) ? organizerNumber(s) : isKit(s) ? kitNumber(s) : s.tool === 'SOL' ? s.picked.length : s.tool === 'CTR' || s.tool === 'LC' ? s.count : s.tool === 'TF' ? s.cells.length : s.tool === 'NL' ? (s.at === null ? null : s.at / (s.den ?? 1)) : s.tool === 'B10' ? (s.thousands ?? 0) * 1000 + s.hundreds * 100 + s.tens * 10 + s.ones : s.tool === 'UT' ? s.tiles.length : s.tool === 'PVC' ? pvcValue(s) : s.tool === 'US' ? Number((s.shaded.length / s.parts).toFixed(2)) : s.tool === 'FB' ? fbPieces(s) / s.den : s.tool === 'FS' ? s.fill.length / s.den : s.tool === 'FC' ? fcPieces(s) / s.den : s.marked.length === 1 ? s.marked[0] : null
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : Math.abs(a))
 /**
  * How the amount num/den is written on a number line: a whole number, a fraction (3/4, or the mixed number 1 1/4), or a decimal.
@@ -534,6 +557,7 @@ export const fillHint = (text: string, n: number, have: number | null) => text.r
 /** The starting (empty) scene for building `target` with `tool`. */
 export function blankScene(tool: ToolCode, target: number): Scene {
   switch (tool) {
+    case 'SOL': return figBlank()
     case 'CTR': return { tool, count: 0, red: 0 }
     case 'LC': return { tool, count: 0 }
     case 'TF': return { tool, frames: target > 10 ? 2 : 1, cells: [] }
@@ -547,7 +571,7 @@ export function blankScene(tool: ToolCode, target: number): Scene {
     case 'FS': return fsScene(0, 4)
     case 'FC': return fcScene(0, 4, { wholes: Math.ceil(target / 4) })
     case 'GR': case 'AR': case 'PVT': case 'SD': case 'PPW': case 'CG': case 'IO': return organizerBlank(tool, target)
-    case 'RUL': case 'NS': case 'BAL': case 'LV': case 'CLK': case 'CN': case 'GB': case 'PB': case 'TAN': case 'SOL': case 'UC': case 'PRO': case 'FT': case 'CR': return kitBlank(tool, target)
+    case 'RUL': case 'NS': case 'BAL': case 'LV': case 'CLK': case 'CN': case 'GB': case 'PB': case 'TAN': case 'UC': case 'PRO': case 'FT': case 'CR': return kitBlank(tool, target)
   }
 }
 /** The most squares a tile grid has across and down. */
@@ -573,6 +597,7 @@ export const b10Of = (n: number): { hundreds: number; tens: number; ones: number
 /** The scene that shows `n` (a question picture, or a read-the-tool problem). */
 export function shownScene(tool: ToolCode, n: number): Scene {
   switch (tool) {
+    case 'SOL': return figBlank()
     case 'CTR': return { tool, count: n, red: 0 }
     case 'LC': return { tool, count: n }
     case 'TF': return { tool, frames: n > 10 ? 2 : 1, cells: Array.from({ length: Math.min(n, 20) }, (_, i) => i) }
@@ -586,7 +611,7 @@ export function shownScene(tool: ToolCode, n: number): Scene {
     case 'FS': return fsScene(Math.max(0, Math.round(n)), 4)
     case 'FC': return fcScene(Math.max(0, Math.round(n)), 4)
     case 'GR': case 'AR': case 'PVT': case 'SD': case 'PPW': case 'CG': case 'IO': return organizerShown(tool, n)
-    case 'RUL': case 'NS': case 'BAL': case 'LV': case 'CLK': case 'CN': case 'GB': case 'PB': case 'TAN': case 'SOL': case 'UC': case 'PRO': case 'FT': case 'CR': return kitShown(tool, n)
+    case 'RUL': case 'NS': case 'BAL': case 'LV': case 'CLK': case 'CN': case 'GB': case 'PB': case 'TAN': case 'UC': case 'PRO': case 'FT': case 'CR': return kitShown(tool, n)
   }
 }
 /** Number line window: 0-10, 0-20, then the decade or hundred around the number. */
@@ -611,6 +636,7 @@ export const NL_PRESETS: Array<{ label: string; group: 'Whole numbers' | 'Fracti
 export function startScene(tool: ToolCode, start: number, target: number): Scene {
   const top = Math.max(start, target)
   switch (tool) {
+    case 'SOL': return figBlank()
     case 'CTR': return { tool, count: Math.min(30, start), red: 0 }
     case 'LC': return { tool, count: Math.min(30, start) }
     case 'TF': return { tool, frames: top > 10 ? 2 : 1, cells: Array.from({ length: Math.min(start, 20) }, (_, i) => i) }
@@ -624,7 +650,7 @@ export function startScene(tool: ToolCode, start: number, target: number): Scene
     case 'FS': return fsScene(Math.max(0, Math.round(start)), 4)
     case 'FC': return fcScene(Math.max(0, Math.round(start)), 4, { wholes: Math.ceil(top / 4) })
     case 'GR': case 'AR': case 'PVT': case 'SD': case 'PPW': case 'CG': case 'IO': return organizerShown(tool, start)
-    case 'RUL': case 'NS': case 'BAL': case 'LV': case 'CLK': case 'CN': case 'GB': case 'PB': case 'TAN': case 'SOL': case 'UC': case 'PRO': case 'FT': case 'CR': return kitShown(tool, start)
+    case 'RUL': case 'NS': case 'BAL': case 'LV': case 'CLK': case 'CN': case 'GB': case 'PB': case 'TAN': case 'UC': case 'PRO': case 'FT': case 'CR': return kitShown(tool, start)
   }
 }
 /** Which side a compare problem's right answer is: 0 left, 1 right, 2 the same. */
@@ -648,6 +674,7 @@ export function compareAnswer(p: Pick<Problem, 'target' | 'other' | 'ask'>): 0 |
 }
 /** What a problem asks, in the words students read (build and read keep their tool wording in the player). */
 export function problemPrompt(p: Problem): string {
+  if (p.kind === 'work') return p.work?.say ?? ''
   const a = p.start ?? 0, b = p.other ?? 0, d = p.target - a
   if (p.set && p.kind === 'read' && pileEach(p.set.look) > 1) {
     const g = GROUP_WORDS[p.set.look]!, how = p.set.way === 'cup' ? `Move each ${g.one === 'pair of shoes' ? 'pair' : g.one === 'group of tally marks' ? 'group' : g.one} into the cup as you count.` : p.set.way === 'line' ? 'Line them up as you count.' : `Touch each ${g.one === 'pair of shoes' ? 'pair' : g.one === 'group of tally marks' ? 'group' : g.one} as you count.`
@@ -1228,6 +1255,7 @@ export const B10_MAX = { thousands: 9, hundreds: 19, tens: 19, ones: 19 } as con
 export function applyMove(scene: Scene, m: Move): Scene {
   if (m.act === 'say') return scene
   switch (scene.tool) {
+    case 'SOL': return figMove(scene, m.act, m.value)
     case 'CTR': if (scene.pile) {                                              // a collection: counting one moves the next object; taking one back returns the last
       const moved = scene.moved ?? [], left = Array.from({ length: scene.pile }, (_, i) => i).filter(i => !moved.includes(i))
       const next = m.act === 'add' ? [...moved, ...left.slice(0, Math.max(1, m.value))] : m.act === 'remove' ? moved.slice(0, Math.max(0, moved.length - Math.max(1, m.value))) : moved
@@ -1271,10 +1299,12 @@ export function applyMove(scene: Scene, m: Move): Scene {
     case 'FS': return fsMove(scene, m.act, m.value)
     case 'FC': return fcMove(scene, m.act, m.value)
     case 'GR': case 'AR': case 'PVT': case 'SD': case 'PPW': case 'CG': case 'IO': return organizerMove(scene, m.act, m.value)
-    case 'RUL': case 'NS': case 'BAL': case 'LV': case 'CLK': case 'CN': case 'GB': case 'PB': case 'TAN': case 'SOL': case 'UC': case 'PRO': case 'FT': case 'CR': return kitMove(scene, m.act, m.value)
+    case 'RUL': case 'NS': case 'BAL': case 'LV': case 'CLK': case 'CN': case 'GB': case 'PB': case 'TAN': case 'UC': case 'PRO': case 'FT': case 'CR': return kitMove(scene, m.act, m.value)
     case 'UT': {
       // Adding puts tiles on the next empty squares, the outlined rectangle first, across each row; taking away lifts the last ones put down.
       if (m.act === 'remove') { const tiles = scene.tiles.slice(0, Math.max(0, scene.tiles.length - Math.max(1, m.value))), tint = Object.fromEntries(Object.entries(scene.tint ?? {}).filter(([k]) => tiles.includes(Number(k)))); const { tint: _t, ...rest } = scene; void _t; return { ...rest, tiles, ...(Object.keys(tint).length ? { tint } : {}) } }
+      // Coloring part of a shape (to split it into rectangles): mark colors the tiles in the first rows, cut the tiles in the first columns; 0 clears.
+      if (m.act === 'mark' || m.act === 'cut') { const { tint: _t, ...rest } = scene; void _t; const v = Math.max(0, Math.round(m.value)), on = scene.tiles.filter(k => (m.act === 'mark' ? Math.floor(k / scene.cols) : k % scene.cols) < v); return on.length ? { ...rest, tint: Object.fromEntries(on.map(k => [String(k), 2 as const])) } : rest }
       if (m.act !== 'add') return scene
       const all = Array.from({ length: scene.cols * scene.rows }, (_, i) => i), inside = (k: number) => !!scene.cover && Math.floor(k / scene.cols) < scene.cover[0] && k % scene.cols < scene.cover[1]
       const open = [...all.filter(inside), ...all.filter(k => !inside(k))].filter(k => !scene.tiles.includes(k))
@@ -1284,13 +1314,14 @@ export function applyMove(scene: Scene, m: Move): Scene {
 }
 /** The moves a tool offers in the Show Me editor. */
 export const MOVE_OPTIONS: Record<ToolCode, Array<[MoveAct, string]>> = {
+  SOL: FIG_MOVES as Array<[MoveAct, string]>,
   CTR: [['say', 'Just the caption'], ['add', 'Add counters'], ['remove', 'Take counters away'], ['flip', 'Flip to the second color (how many)']],
   LC: [['say', 'Just the caption'], ['add', 'Add cubes'], ['remove', 'Take cubes away']],
   TF: [['say', 'Just the caption'], ['add', 'Add counters'], ['remove', 'Take counters away']],
   NL: [['say', 'Just the caption'], ['jump', 'Jump to']],
   HB: [['say', 'Just the caption'], ['mark', 'Mark the square']],
   B10: [['say', 'Just the caption'], ['add', 'Add (10 adds a ten, 1 adds a one, 100 a hundred)'], ['remove', 'Take away (10 is a ten, 1 is a one)'], ['trade', 'Trade ten ones for a ten']],
-  UT: [['say', 'Just the caption'], ['add', 'Add tiles'], ['remove', 'Take tiles away']],
+  UT: [['say', 'Just the caption'], ['add', 'Add tiles'], ['remove', 'Take tiles away'], ['mark', 'Color the tiles in the first rows (0 clears the color)'], ['cut', 'Color the tiles in the first columns (0 clears the color)']],
   PVC: [['say', 'Just the caption'], ['add', 'Add a number (100 adds one to the hundreds)'], ['remove', 'Take a number away'], ['trade', 'Trade ten for one of the next place'], ['mark', 'Look at one place (1 = the first place on the left, 0 = none)'], ['drop', 'Set a number aside when it is in order (1 = the first number on the chart)']],
   US: [['say', 'Just the caption'], ['add', 'Shade parts'], ['remove', 'Unshade parts']],
   FB: [['say', 'Just the caption'], ['add', 'Add pieces'], ['flip', 'Add pieces in the second color'], ['remove', 'Cross out pieces (take away)'], ['drop', 'Cross out wholes (take away)'], ['trade', 'Trade a full bar of pieces for 1 whole'],
@@ -1377,17 +1408,28 @@ export function fitLabel(f: LessonFit, toolName: (code: string) => string): stri
   return 'Needs a new activity type'
 }
 /**
- * Sections inside a long level (Kennady, December 1, 2026: "17 lessons in level 4 seems really big … split levels that are really
+ * Stops inside a long level (Kennady, December 1, 2026: "17 lessons in level 4 seems really big … split levels that are really
  * intensive into section so students feel a sense of accomplishment"). A level is still one grade, and growth is still counted by level;
- * a section is a named run of two to five lessons with its own finish. Keyed by category and level; `from` is the order of the section's
- * first skill. The skill map file carries the same names on each skill (a test holds the two together). Only Fractions has sections so
- * far; any level with more than SECTION_OVER lessons is meant to get them.
+ * a stop (a section) is a named run of lessons with its own finish. Keyed by category and level; `from` is the order of the stop's first
+ * skill. The skill map file carries the same names on each skill (a test holds the two together).
+ * The rule (Kennady, December 1, 2026: "I want max 4 before a stop would occur. A level can go up to 5 without a stop. So a level with 6
+ * would have 1 stop broken into 3/3"): a level of up to NO_STOPS_UP_TO lessons has no stops; a longer level is split into stops of at
+ * most STOP_MAX lessons, as few as that allows, grouped by what the lessons teach.
  */
-export const SECTION_OVER = 6
+export const NO_STOPS_UP_TO = 5
+export const STOP_MAX = 4
+/** @deprecated kept for older imports: a level needs stops when it has more than NO_STOPS_UP_TO lessons. */
+export const SECTION_OVER = NO_STOPS_UP_TO
 export const LEVEL_SECTIONS: Record<string, { name: string; from: number }[]> = {
+  CC1: [{ name: 'Numbers to 10', from: 1 }, { name: 'Count to 20', from: 5 }, { name: 'Teen numbers and counting to 100', from: 8 }],
+  MD2: [{ name: 'Equal groups and sharing', from: 1 }, { name: 'Multiply, divide and solve', from: 4 }],
+  MD3: [{ name: 'Multiply', from: 1 }, { name: 'Divide', from: 4 }],
+  MD4: [{ name: 'Big numbers and decimal models', from: 1 }, { name: 'Multiply and divide decimals', from: 4 }],
   FR3: [{ name: 'What a fraction is', from: 1 }, { name: 'Groups and number lines', from: 5 }, { name: 'The same whole', from: 8 }, { name: 'Equivalent fractions', from: 10 }, { name: 'Compare', from: 13 }],
-  FR4: [{ name: 'Mixed numbers', from: 1 }, { name: 'Same amount, different amount', from: 4 }, { name: 'Add and subtract fractions', from: 7 }, { name: 'Add and subtract mixed numbers', from: 12 }, { name: 'Without models', from: 16 }],
-  FR5: [{ name: 'Add and subtract fractions', from: 1 }, { name: 'Add and subtract mixed numbers', from: 6 }, { name: 'Without models', from: 8 }, { name: 'Multiply a whole number and a fraction', from: 10 }, { name: 'Divide with unit fractions', from: 14 }, { name: 'Multiply and divide without models', from: 17 }],
+  FR4: [{ name: 'Mixed numbers', from: 1 }, { name: 'Same amount, different amount', from: 4 }, { name: 'Add fractions', from: 7 }, { name: 'Subtract fractions', from: 9 }, { name: 'Add and subtract mixed numbers', from: 12 }, { name: 'Without models', from: 16 }],
+  FR5: [{ name: 'Cut one fraction', from: 1 }, { name: 'Cut both fractions', from: 3 }, { name: 'Add and subtract mixed numbers', from: 6 }, { name: 'Without models', from: 8 }, { name: 'Multiply a whole number and a fraction', from: 10 }, { name: 'Divide with unit fractions', from: 14 }, { name: 'Multiply and divide without models', from: 17 }],
+  SA1: [{ name: 'Name shapes and solids', from: 1 }, { name: 'Describe, sort and make shapes', from: 4 }],
+  LA1: [{ name: 'Lines and angles', from: 1 }, { name: 'Measure angles', from: 5 }],
 }
 /** A level's skills in their sections, in order. A level without sections comes back as one unnamed section. */
 export function levelSections<T extends { order: number }>(category: string, level: number, skills: T[]): { name: string; skills: T[] }[] {
@@ -1401,7 +1443,7 @@ export const sectionOf = (category: string, level: number, order: number): strin
 export const skillTool = (tools: string[]): ToolCode => (tools.find(isBuiltTool) as ToolCode | undefined) ?? 'TF'
 /** A tool that can show numbers in this range (ten frames stop at 20, counters and cubes at 30). */
 export function toolFor(tools: string[], hi: number): ToolCode {
-  const ok = tools.filter(isBuiltTool).filter(t => (t === 'TF' ? hi <= 20 : t === 'CTR' || t === 'LC' ? hi <= 30 : t === 'UT' ? hi <= 100 : t !== 'US' && t !== 'FB' && t !== 'FS' && t !== 'FC' && !isOrganizer({ tool: t }) && !isKitTool(t))) as ToolCode[]
+  const ok = tools.filter(isBuiltTool).filter(t => (t === 'TF' ? hi <= 20 : t === 'CTR' || t === 'LC' ? hi <= 30 : t === 'UT' ? hi <= 100 : t !== 'US' && t !== 'FB' && t !== 'FS' && t !== 'FC' && t !== 'SOL' && !isOrganizer({ tool: t }) && !isKitTool(t))) as ToolCode[]
   return ok[0] ?? (hi <= 20 ? 'TF' : hi <= 120 ? 'HB' : 'NL')
 }
 function spread(lo: number, hi: number, k: number, seed: number) {
@@ -2801,6 +2843,7 @@ export function draftLesson(skill: DraftSkill, prereq: DraftSkill | null): Lesso
 /** How far a run of numbers may go, from how big it already is: Grade 1 to 120, Grade 2 to 1,200, Grade 3 to 100,000, then a billion. */
 const capFor = (hi: number): number => (hi <= 120 ? 120 : hi <= 1200 ? 1200 : hi <= 100000 ? 100000 : 1_000_000_000)
 export function likeProblem(p: Problem, k: number): Problem {
+  if (p.kind === 'work') return { ...p, id: nid('p') }                        // a worked picture is written by hand: the same one comes back
   if (isFraction(p)) return likeFraction(p, k)
   if (p.kind === 'order') { const nums = (p.nums ?? []).map(n => likeNumber(n, k)), ask = p.ask === 'more' ? 'more' as const : 'less' as const; return new Set(nums).size === 3 ? { id: nid('p'), kind: 'order', nums, ask, target: orderAnswer({ nums, ask })[0] } : { ...p, id: nid('p') } }
   if (p.kind === 'compare' && (p.sign || Math.max(p.target, p.other ?? 0) > 120)) { const a = likeNumber(p.target, k), b = p.other === p.target ? a : likeNumber(p.other ?? 0, k); return { id: nid('p'), kind: 'compare', target: a, other: b, ask: p.ask ?? 'more', ...(p.sign ? { sign: true } : {}) } }
@@ -2906,6 +2949,7 @@ export function validateScene(v: unknown): Scene {
       if (v.second !== undefined) { const b = obj(v.second) ? v.second : bad('The second scale is missing.'), smin = int(b.min, 0, 10000, 'Second scale start'), sec: NonNullable<NLMore['second']> = { min: smin, max: int(b.max, smin + 1, 10000, 'Second scale end') }
         if (b.den !== undefined) sec.den = int(b.den, 1, 1000, 'Pieces in one whole'); if (b.show !== undefined) sec.show = show(b.show); if (b.unit !== undefined) sec.unit = text(b.unit, 14, 'A scale name', true); if (b.own === true) sec.own = true; if (b.at !== undefined) sec.at = int(b.at, sec.min, sec.max, 'The dot on the second line'); out.second = sec }
       if (v.unit !== undefined) out.unit = text(v.unit, 14, 'A scale name', true)
+      if (v.clock === true) { if (out.den && out.den > 1) bad('A time number line counts minutes.'); if (max > 1440) bad('A time number line ends by midnight.'); out.clock = true }
       if (v.build !== undefined) out.build = v.build === true
       if (v.trail !== undefined) out.trail = list(v.trail, 41, 'Stops on the number line', x => int(x, min, max, 'A stop on the number line'))
       return out }
@@ -2957,7 +3001,8 @@ export function validateScene(v: unknown): Scene {
       if (v.can !== undefined) { const can = list(v.can, FC_CAN.length, 'What the student may do', x => FC_CAN.find(c => c === x) ?? bad('The fraction circles cannot do that.')); if (can.length) o.can = can }
       return o }
     case 'GR': case 'AR': case 'PVT': case 'SD': case 'PPW': case 'CG': case 'IO': return validateOrganizer(v, bad)
-    case 'RUL': case 'NS': case 'BAL': case 'LV': case 'CLK': case 'CN': case 'GB': case 'PB': case 'TAN': case 'SOL': case 'UC': case 'PRO': case 'FT': case 'CR': return validateKit(v, bad)
+    case 'RUL': case 'NS': case 'BAL': case 'LV': case 'CLK': case 'CN': case 'GB': case 'PB': case 'TAN': case 'UC': case 'PRO': case 'FT': case 'CR': return validateKit(v, bad)
+    case 'SOL': return validateFigures(v, bad)
     case 'FS': {
       const den = FB_DENS.find(d => d === v.den) ?? bad('A fraction square is split into 1, 2, 3, 4, 5, 6, 8, 10 or 12 equal parts.'), way = (x: unknown, d: number): FSWay => fsWays(d).find(w => w === x) ?? bad('A square with that many parts cannot be split that way.')
       const shaded = (x: unknown, d: number) => { const f = list(x, d, 'Shaded parts', y => int(y, 0, d - 1, 'A shaded part')); if (new Set(f).size !== f.length) bad('A part is shaded twice.'); return f }
@@ -3048,6 +3093,18 @@ function validateProblem(v: unknown): Problem {
     if (v.pic !== undefined && v.pic !== null) out.pic = validateScene(v.pic)
     return out
   }
+  if (kind === 'work') {
+    const w = obj(v.work) ? v.work : bad('The activity is missing.'), start = validateScene(w.start), goal = validateScene(w.goal)
+    if (start.tool !== goal.tool) bad('The finished picture must be on the same tool as the starting picture.')
+    const work: Work = { say: text(w.say, 200, 'What the student is asked to do'), start, goal, why: text(w.why, 240, 'Hugo’s explanation') }
+    if (w.tip !== undefined && w.tip !== '') work.tip = text(w.tip, 200, 'The hint')
+    const answersOf = (x: unknown, n: number) => list(x, n, 'Answers for the number sentence', y => int(y, 0, NUM_MAX, 'An answer'), n)
+    if (w.eq !== undefined && w.eq !== '') { const eq = text(w.eq, 90, 'The number sentence'), n = workBlanks(eq); if (n < 1 || n > 5) bad('A number sentence has 1 to 5 blanks. Write each blank as two underscores: __'); work.eq = eq; work.answers = answersOf(w.answers, n) }
+    if (w.alt !== undefined) { const a = obj(w.alt) ? w.alt : bad('The second finished picture is missing.'), g = validateScene(a.goal); if (g.tool !== goal.tool) bad('Both finished pictures must be on the same tool.'); work.alt = { goal: g, ...(work.eq ? { answers: answersOf(a.answers ?? work.answers, workBlanks(work.eq)) } : {}), ...(a.why !== undefined && a.why !== '' ? { why: text(a.why, 240, 'Hugo’s explanation of the second way') } : {}) } }
+    const out: Problem = { id, kind, target: 0, work }
+    if (v.pic !== undefined && v.pic !== null) out.pic = validateScene(v.pic)
+    return out
+  }
   if (kind === 'mult') return validateMult(v, id)
   if (kind === 'parts' || v.den !== undefined) return validateFraction(v, id, kind)
   if (kind === 'build' || kind === 'read') {
@@ -3097,7 +3154,7 @@ export function validateLesson(v: unknown): LessonSteps {
     v: 1,
     ...(v.hear === true ? { hear: true as const } : {}),
     warmup: { items: list(w.items, 8, 'Warm-up questions', validateItem, 1) },
-    showMe: { tool: showTool, start, moves, readAloud: s.readAloud === true },
+    showMe: { tool: showTool, start, moves, readAloud: s.readAloud === true, ...(s.pic !== undefined && s.pic !== null ? { pic: validateScene(s.pic) } : {}) },
     together: { tool: toolOf(t.tool), prompts: t.prompts === 'none' ? 'none' : 'guided', problems: list(t.problems, 12, 'Build it together problems', validateProblem, 1) },
     yourself: { tool: toolOf(y.tool), problems: list(y.problems, 12, 'Build it yourself problems', validateProblem, 1) },
     mastery: { items: list(m.items, 10, 'Mastery questions', validateItem, 1), passMark: int(m.passMark, 50, 100, 'The pass mark') },

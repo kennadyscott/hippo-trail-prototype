@@ -6,9 +6,11 @@ import {ToolView} from './khi-tools'
 import {LessonPreview,Rich,StepView,khiFont,type StepNo} from './khi-player'
 /** What a number box holds: 0 to the biggest number a lesson can use, whole or with up to three decimal places (Grades 4 and 5). */
 const boxNum=(v:string)=>Math.max(0,Math.min(NUM_MAX,Math.round((Number(v)||0)*1000)/1000))
+import {blankScene,workBlanks,type Scene,type Work} from '@/lib/khi-steps'
 import {orderAnswer,multAnswer,multForm,multParts,factDen,FB_DENS,FB_MAX,FC_MAX,fbScene,fcScene,fcPieces,fsScene,fsWays,FS_WAYS,FS_WAY_NAMES,type FSWay,fracText,fractionPrompt,isFraction,partsOpen,NUM_MAX,pvcScene,GROUP_WORDS,lookParts,pileEach,BUILT_TOOLS,DEFAULT_HINTS,HINT_KEYS,HINT_LABELS,MOVE_OPTIONS,STEP_NAMES,TRAIL_NAME,countsSets,draftItem,draftLesson,draftShowMe,fitLabel,isBuiltTool,lessonFit,likeProblem,problemPrompt,shownNumber,shownScene,fillSeq,hearChoices,numberName,type LookShown,pileScene,PILE_LOOKS,type PileLayout,type PileLook,type PileWay,PROBLEM_KINDS,type Item,type LessonSteps,type Move,type Problem,type ProblemKind,type ToolCode} from '@/lib/khi-steps'
 import {KHI_REVIEW_KIND,NO_STEPS,khiStatusLabel,khiStepPlan,type KhiLessonDetail,type KhiMap,type KhiSkill} from '@/lib/khi-contract'
 import {knowHowSteps} from '@/lib/know-how-review'
+import {FIGURES,FIG_CODES,SOL_MAX,figBlank,figScene} from '@/lib/khi-figures'
 import styles from './khi.module.css'
 /**
  * KnowHippo intervention lesson builder (docs/knowhippo-intervention.md). Kennady, November 26, 2026, on how a publisher builds a lesson:
@@ -196,7 +198,40 @@ function asFraction(p:Problem,kind:ProblemKind):Problem{
  if(kind==='compare'){const a=Math.min(den,t);return {id,kind,target:a,den,other:a,den2:den,ask:'more'}}
  return {id,kind,target:t,den}
 }
+/** A new Work the tool problem on this tool: a starting picture, a finished one, and words for a publisher to rewrite. */
+function newWork(id:string,tool:ToolCode,n:number):Problem{
+ const k=Math.max(1,Math.min(12,Math.round(n)||6))
+ const [start,goal]:[Scene,Scene]=tool==='AR'?[{tool:'AR',rows:1,cols:1,look:'dots'},{tool:'AR',rows:3,cols:k,look:'dots'}]:tool==='SOL'?[figBlank(),{...figBlank(),picked:[1,2]}]:[blankScene(tool,k),shownScene(tool,k)]
+ return {id,kind:'work',target:0,work:{say:'Tell the student what to make on the tool.',start,goal,why:'Say the answer the way Hugo would explain it.'}}
+}
+/**
+ * The editor for a Work the tool problem (Hippo Know Hows): its words, its number sentence, and its two pictures. The pictures are set
+ * on the tool itself: the starting picture is what the student is given, the finished picture is what Check looks for.
+ */
+function WorkFields({p,i,set}:{p:Problem;i:number;set:(f:(x:Problem)=>Problem)=>void}){
+ const w=p.work!,blanks=workBlanks(w.eq),put=(x:Partial<Work>)=>set(q=>({...q,work:{...q.work!,...x}}))
+ const line=(label:string,value:string,max:number,on:(v:string)=>void,help?:string)=><label className={styles.field} style={{flexBasis:'100%'}}>{label}{help&&<small> {help}</small>}<input value={value} maxLength={max} onChange={e=>on(e.target.value)} aria-label={`Problem ${i+1}: ${label}`}/></label>
+ const eqSet=(eq:string)=>set(q=>{const {eq:_e,answers:_a,...rest}=q.work!;void _e;void _a;const n=workBlanks(eq);return {...q,work:n>0?{...rest,eq,answers:Array.from({length:n},(_,k)=>q.work!.answers?.[k]??0)}:eq?{...rest,eq}:rest}})
+ // Both pictures stay on one tool: a change to what the tray or the graph holds is made to the two together.
+ const figs=w.start.tool==='SOL'?w.start.figs:null,gr=w.start.tool==='GR'?w.start:null,gsel=w.goal.tool==='GR'?w.goal.sel??[]:[]
+ const both=(f:(sc:Scene)=>Scene)=>put({start:f(w.start),goal:f(w.goal)})
+ return <>
+  {line('Directions',w.say,200,v=>put({say:v}),'what the student is asked to do')}
+  {line('Hint after a miss',w.tip??'',200,v=>set(q=>{const {tip:_t,...rest}=q.work!;void _t;return {...q,work:v?{...rest,tip:v}:rest}}))}
+  {line('Hugo’s explanation',w.why,240,v=>put({why:v}),'said for a right answer, and when Hugo shows the answer')}
+  {line('Number sentence',w.eq??'',90,eqSet,'optional; write each blank as two underscores: 4 × 6 = __')}
+  {blanks>0&&<div className={styles.pfields}>{Array.from({length:blanks},(_,k)=><label key={k} className={styles.pnum}>Blank {k+1}<input type="number" min={0} value={w.answers?.[k]??0} onChange={e=>put({answers:Array.from({length:blanks},(_,j)=>(j===k?Math.max(0,Math.round(Number(e.target.value)||0)):w.answers?.[j]??0))})} aria-label={`Problem ${i+1} blank ${k+1}`}/></label>)}</div>}
+  {figs&&<div className={styles.field} style={{flexBasis:'100%'}}>Figures on the tray <small>(up to {SOL_MAX}; changing them clears the chosen ones)</small><div className={styles.pfields}>{FIG_CODES.map(c=><label key={c} className={styles.pcheck}><input type="checkbox" checked={figs.includes(c)} disabled={!figs.includes(c)&&figs.length>=SOL_MAX} onChange={e=>{const next=e.target.checked?[...figs,c]:figs.filter(x=>x!==c);if(next.length)put({start:figScene(next,{names:w.start.tool==='SOL'&&w.start.names}),goal:figScene(next,{names:w.start.tool==='SOL'&&w.start.names})})}}/>{FIGURES[c].name}</label>)}</div></div>}
+  {gr&&<>{line('Graph categories',gr.cats.join(', '),80,v=>{const cats=v.split(',').map(x=>x.trim().slice(0,12)).filter(Boolean).slice(0,6);if(cats.length<2)return;both(sc=>sc.tool==='GR'?{...sc,cats,vals:cats.map((_,k)=>sc.vals[k]??0),sel:undefined}:sc);if(p.pic?.tool==='GR')set(q=>({...q,pic:q.pic?.tool==='GR'?{...q.pic,cats,vals:cats.map((_,k)=>(q.pic as typeof gr).vals[k]??0)}:q.pic}))},'2 to 6, with commas between')}
+   <div className={styles.pfields}><span className={styles.pnote}>Bars the student must tap (for a question about the graph; leave all off when the student builds the graph):</span>{gr.cats.map((c,k)=><label key={k} className={styles.pcheck}><input type="checkbox" checked={gsel.includes(k)} onChange={e=>{const sel=e.target.checked?[...gsel,k].sort((a,b)=>a-b):gsel.filter(x=>x!==k);put({goal:w.goal.tool==='GR'?(sel.length?{...w.goal,sel}:(({sel:_s,...g})=>{void _s;return g})(w.goal)):w.goal})}}/>{c}</label>)}</div></>}
+  <details className={styles.field} style={{flexBasis:'100%'}}><summary>Starting picture <small>(what the student is given)</small></summary><div className={styles.kMat}><ToolView scene={w.start} onChange={sc=>put({start:sc})} size="lg" label={`Problem ${i+1} starting picture`}/></div></details>
+  <details className={styles.field} style={{flexBasis:'100%'}}><summary>Finished picture <small>(what Check looks for)</small></summary><div className={styles.kMat}><ToolView scene={w.goal} onChange={sc=>put({goal:sc})} size="lg" label={`Problem ${i+1} finished picture`}/></div></details>
+  {p.pic&&<details className={styles.field} style={{flexBasis:'100%'}}><summary>Picture beside the tool <small>(what the work starts from)</small></summary><div className={styles.kMat}><ToolView scene={p.pic} onChange={sc=>set(q=>({...q,pic:sc}))} size="lg" label={`Problem ${i+1} picture beside the tool`}/></div></details>}
+  {w.alt&&<small className={styles.pnote}>This problem has a second finished picture that is also right. It is kept as it is; ask for it to be changed with the starter.</small>}
+ </>
+}
 function asKind(p:Problem,kind:ProblemKind,tool:ToolCode):Problem{
+ if(kind==='work')return newWork(p.id,tool,p.target)
  if(kind==='parts'||kind==='why'||kind==='mult'||((tool==='FB'||tool==='FS'||tool==='FC'||p.den!==undefined)&&['build','read','fact','compare'].includes(kind)))return asFraction(p,kind)
  const n=p.kind==='why'?5:p.den!==undefined?Math.max(1,p.kind==='fact'?p.start??1:p.target):p.kind==='fact'||p.kind==='change'?p.start??p.target:p.target,id=p.id   // leaving fractions: the top number becomes the number
  if(kind==='order'){const a=Math.max(100,Math.round(n));return {id,kind,nums:[a+20,a,a+200],ask:'less',target:a}}
@@ -293,7 +328,7 @@ export function PracticeEditor({steps,together,tools,map,edit}:{steps:LessonStep
     {part.problems.map((p,i)=>{const group=p.set&&(p.kind==='read'||p.kind==='build')?pileEach(p.set.look):1,num=(label:string,value:number,on:(n:number)=>Problem)=><label className={styles.pnum}>{label}<input type="number" min={0} max={NUM_MAX} step="any" value={value} data-long={String(value).length>4||undefined} onChange={e=>setP(i,()=>on(['build','read','match','hear'].includes(p.kind)&&!p.set?boxNum(e.target.value):Math.round(boxNum(e.target.value))))} aria-label={`Problem ${i+1} ${label||'number'}`}/></label>
      return <tr key={p.id}><td>{i+1}</td><td><select value={p.kind} onChange={e=>setP(i,x=>asKind(x,e.target.value as ProblemKind,part.tool))} aria-label={`Problem ${i+1} type`}>{PROBLEM_KINDS.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select></td>
      <td><div className={styles.pfields} data-kind={p.kind}>
-      {isFraction(p)?<><FractionFields p={p} i={i} set={f=>setP(i,f)}/>{p.kind==='compare'&&(p.den2??p.den)===p.den&&!p.sizes&&<label className={styles.pcheck}><input type="checkbox" checked={!!p.make} onChange={e=>setP(i,x=>{const {make:_m,...rest}=x;void _m;return e.target.checked?{...rest,make:true}:rest})}/>Build step: the student shades both fractions first, then places the symbol</label>}</>:<>
+      {p.kind==='work'&&p.work?<WorkFields p={p} i={i} set={f=>setP(i,f)}/>:isFraction(p)?<><FractionFields p={p} i={i} set={f=>setP(i,f)}/>{p.kind==='compare'&&(p.den2??p.den)===p.den&&!p.sizes&&<label className={styles.pcheck}><input type="checkbox" checked={!!p.make} onChange={e=>setP(i,x=>{const {make:_m,...rest}=x;void _m;return e.target.checked?{...rest,make:true}:rest})}/>Build step: the student shades both fractions first, then places the symbol</label>}</>:<>
       {(p.kind==='build'||p.kind==='read')&&(group>1?num(GROUP_WORDS[p.set!.look]!.many[0].toUpperCase()+GROUP_WORDS[p.set!.look]!.many.slice(1),p.target/group,n=>({...p,target:Math.max(1,Math.min(24,n))*group})):num('',p.target,n=>({...p,target:n})))}
       {group>1&&<span className={styles.pequals}>= {p.target} {GROUP_WORDS[p.set!.look]!.unit}</span>}
       {(p.kind==='build'||p.kind==='read')&&part.tool==='B10'&&!p.set&&<label className={styles.pcheck}><input type="checkbox" checked={!!p.sticks} onChange={e=>setP(i,x=>{const {sticks:_k,...rest}=x;void _k;return e.target.checked?{...rest,sticks:true}:rest})}/>Use sticks and bundles of ten instead of blocks</label>}

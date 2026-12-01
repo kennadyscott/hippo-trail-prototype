@@ -2,7 +2,8 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {Nunito} from 'next/font/google'
 import {Stacked,ToolView} from './khi-tools'
-import {bigLine,firstDifferent,compareChart,orderAnswer,signAnswer,isUnlike,renameBlanks,checkRename,isFraction,fractionScene,fractionPrompt,fractionCoach,fractionSides,fractionWin,checkFractionBuild,checkFraction,checkParts,checkMult,multParts,multAnswer,fracTyped,fracText,fracWords,partsOpen,sayFractions,type FracCheck,type FracTyped,voiceScore,numberRun,numberWords,decimalsOf,COUNT_BYS,PLACE_NAMES,BY_WORD,DEFAULT_HINTS,GROUP_WORDS,STEP_NAMES,applyMove,b10Of,blankScene,checkBuild,compareAnswer,fillHint,fillSeq,hearChoices,lookScene,matchScene,numberName,pileEach,pileScene,likeProblem,lookWord,problemPile,problemPrompt,sceneNumber,shownScene,startScene,type Item,type LessonSteps,type Problem,type Scene} from '@/lib/khi-steps'
+import {workBlanks,bigLine,firstDifferent,compareChart,orderAnswer,signAnswer,isUnlike,renameBlanks,checkRename,isFraction,fractionScene,fractionPrompt,fractionCoach,fractionSides,fractionWin,checkFractionBuild,checkFraction,checkParts,checkMult,multParts,multAnswer,fracTyped,fracText,fracWords,partsOpen,sayFractions,type FracCheck,type FracTyped,voiceScore,numberRun,numberWords,decimalsOf,COUNT_BYS,PLACE_NAMES,BY_WORD,DEFAULT_HINTS,GROUP_WORDS,STEP_NAMES,applyMove,b10Of,blankScene,checkBuild,compareAnswer,fillHint,fillSeq,hearChoices,lookScene,matchScene,numberName,pileEach,pileScene,likeProblem,lookWord,problemPile,problemPrompt,sceneNumber,shownScene,startScene,type Item,type LessonSteps,type Problem,type Scene} from '@/lib/khi-steps'
+import {workAnswers,workDone,workParts,workScene,plainScene} from '@/lib/khi-work'
 import styles from './khi.module.css'
 // The student site's own typeface, served with the CMS (no request goes to Google from the browser).
 const nunito=Nunito({subsets:['latin'],display:'swap'})
@@ -126,7 +127,7 @@ function ShowMeStep({steps,compact,onNext,student}:{steps:LessonSteps;compact:bo
  return <>
   {!student?.narrate&&<><h2 className={styles.kTitle}>{student?.showTitle??'Show Me'}</h2>
   <div className={styles.kCap} aria-live={voice?'off':'polite'}><Rich t={s.moves[at]?.caption??''}/></div></>}
-  <div className={styles.kMat+(kh?' kxShow':'')}><ToolView scene={scene} size={compact?'sm':'lg'}/>{big&&<b key={big} className="kxBig"><Rich t={big}/></b>}</div>
+  <div className={styles.kMat+(kh?' kxShow':'')}>{s.pic?<div className={styles.kShowPair}><ToolView scene={s.pic.tool==='GR'&&scene.tool==='GR'&&scene.sel?{...s.pic,sel:scene.sel}:s.pic} size={compact?'sm':'lg'}/><ToolView scene={scene} size={compact?'sm':'lg'}/></div>:<ToolView scene={scene} size={compact?'sm':'lg'}/>}{big&&<b key={big} className="kxBig"><Rich t={big}/></b>}</div>
   <div className={styles.kRow}><span className={styles.kRowGroup}><button type="button" className={styles.kSoft} onClick={()=>{setSound(true);setAt(0);setPlaying(true)}}>▶ Play again</button>
    {s.readAloud&&!student?.narrate&&<button type="button" className={styles.kSoft} aria-pressed={!mute} onClick={()=>{if(!mute)hush();setMute(!mute)}}>{mute?'🔇 Sound off':'🔊 Sound on'}</button>}</span>
    {onNext&&<button type="button" className={styles.kGo} disabled={gated} title={gated?'Watch the whole example first':undefined} onClick={()=>{hush();onNext()}}>{student?.showNext??'Build it with me'} →</button>}</div>
@@ -455,6 +456,34 @@ function OrderBody({p,tool,size,solved,onWin,onMiss}:{p:Problem;tool:LessonSteps
   {placed.length>0&&!solved&&<div className={styles.kRow}><button type="button" className={styles.kSoft} onClick={()=>setPlaced([])}>Start over</button><span/></div>}
  </>
 }
+/**
+ * Work the tool (Hippo Know Hows, December 1, 2026; the `Work` problem in khi-steps.ts): the student changes the picture on the tool until
+ * it is the finished one, fills in the number sentence when there is one, and taps Check once. Check looks at the picture first, then the
+ * numbers. A picture beside the tool (`pic`) is what the work starts from, like the table a graph is made from. When Hugo has explained
+ * the answer, the finished picture and the numbers are shown.
+ */
+function WorkBody({p,size,solved,onWin,onMiss,onNudge}:{p:Problem;size:'sm'|'lg';solved:boolean;onWin:(text:string)=>void;onMiss:(text:string)=>void;onNudge:(text:string)=>void}){
+ const w=p.work!,blanks=workBlanks(w.eq),parts=w.eq?workParts(w.eq):[]
+ const [scene,setScene]=useState<Scene>(()=>w.start),[vals,setVals]=useState<string[]>(()=>Array.from({length:blanks},()=>'')),[won,setWon]=useState(false)
+ // A number line that draws its jumps keeps every stop the student makes, so the jumps can be counted.
+ const change=(next:Scene)=>{if(solved)return;const n=plainScene(next);setScene(n.tool==='NL'&&scene.tool==='NL'&&scene.trail&&n.at!==null&&n.at!==scene.at?{...n,trail:[...scene.trail,n.at].slice(-13)}:n)}
+ const check=()=>{
+  if(solved)return
+  const main=workDone(scene,w.goal),other=!main&&!!w.alt&&workDone(scene,w.alt.goal)
+  if(!main&&!other){onMiss(w.tip??'Read the directions again. Then fix the picture.');return}
+  const want=(other?w.alt!.answers:w.answers)??[]
+  if(want.length){
+   if(vals.some(v=>!v.trim())){onNudge('Your picture is right. Now fill in every box.');return}
+   if(!workAnswers(w.eq??'',vals.map(typedNumber),want)){onMiss('Your picture is right. Now check the numbers you typed.');return}}
+  setWon(true);onWin(`Yes! ${other?w.alt!.why??w.why:w.why}`)
+ }
+ const shown=solved&&!won?w.goal:scene,typed=solved&&!won?(w.answers??[]).map(fmt):vals,moved=JSON.stringify(scene)!==JSON.stringify(w.start)
+ return <>
+  <div className={styles.kMat} data-work={p.pic?'pair':undefined}>{p.pic&&<ToolView scene={p.pic} size={size}/>}<ToolView scene={solved?shown:workScene(scene,w.goal)} onChange={solved?undefined:change} size={size} label={w.say}/></div>
+  {w.eq&&<form className={styles.kEq} data-mid="true" onSubmit={e=>{e.preventDefault();check()}}>{parts.map((t,i)=><span key={i} className={styles.kEqTerm}>{t.trim()&&<b><Rich t={t.trim()}/></b>}{i<parts.length-1&&<input className={styles.kNum} data-eq="true" value={typed[i]??''} inputMode="numeric" autoComplete="off" aria-label={`Number ${i+1} of the number sentence`} disabled={solved} onChange={e=>setVals(v=>v.map((x,k)=>(k===i?e.target.value.replace(/[^\d,]/g,'').slice(0,7):x)))}/>}</span>)}</form>}
+  {!solved&&<div className={styles.kRow}>{moved?<button type="button" className={styles.kSoft} onClick={()=>setScene(w.start)}>Start over</button>:<span/>}<button type="button" className={styles.kGo} onClick={check}>Check</button></div>}
+ </>
+}
 function Problem1({run,index,total,runs,steps,tool,guided,title,compact,onDone,onNext,student}:ProblemProps){
  const p=run.p,size=compact?'sm':'lg'
  const stick=(sc:Scene):Scene=>sc.tool==='B10'&&p.sticks?{...sc,sticks:true}:sc.tool==='PVC'&&p.disks?{...sc,disks:true}:sc   // the look a problem asks for: sticks and bundles, or place value disks
@@ -480,7 +509,8 @@ function Problem1({run,index,total,runs,steps,tool,guided,title,compact,onDone,o
  // Hugo explains the answer: it is shown on the tool, typed into the box or marked, and the problem is over. Next opens when he has finished.
  const explain=()=>{
   const a=p.target,b=p.other??a,place=tool==='B10'||tool==='PVC'||tool==='US'
-  const line=p.kind==='order'?`${p.ask==='more'?'From greatest to least':'From least to greatest'}: ${orderAnswer(p).map(fmt).join(', ')}.`
+  const line=p.kind==='work'?p.work?.why??''
+   :p.kind==='order'?`${p.ask==='more'?'From greatest to least':'From least to greatest'}: ${orderAnswer(p).map(fmt).join(', ')}.`
    :p.kind==='compare'&&p.make?placeWhy(a,b)
    :p.kind==='compare'&&p.sign?signLine(a,b)
    :p.kind==='compare'?(a===b?`${fmt(a)} and ${fmt(b)} are the same.`:`${fmt(Math.max(a,b))} is more than ${fmt(Math.min(a,b))}.`)
@@ -547,6 +577,7 @@ function Problem1({run,index,total,runs,steps,tool,guided,title,compact,onDone,o
    :p.kind==='look'?<LookBody p={p} solved={solved} onWin={win} onMiss={k=>miss(hint(k,null))} guided={guided} size={size} onPeek={()=>setPeeked(true)}/>
    :p.kind==='match'?<MatchBody p={p} solved={solved} onWin={win} onMiss={k=>miss(hint(k,null))}/>
    :p.kind==='hear'?<HearBody p={p} solved={solved} onWin={win} onMiss={k=>miss(hint(k,null))} auto={!compact}/>
+   :p.kind==='work'&&p.work?<WorkBody p={p} size={size} solved={solved} onWin={win} onMiss={miss} onNudge={text=>setMsg({ok:'soft',text})}/>
    :p.kind==='order'?<OrderBody p={p} tool={tool} size={size} solved={solved} onWin={win} onMiss={k=>miss(hint(k,null))}/>
    :p.kind==='compare'&&p.make?<ComparePlace p={p} size={size} solved={solved} onWin={win} onMiss={k=>miss(hint(k,null))} onNudge={text=>setMsg({ok:'soft',text})} line={kh?shortLine:signLine}/>
    :p.kind==='compare'&&p.sign?<>
