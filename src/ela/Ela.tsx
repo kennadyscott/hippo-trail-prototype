@@ -32,8 +32,8 @@ export function ElaHome({name, onSubject, onPlay}: {name: string; onSubject: (s:
         <button type="button" className="ht-gold" onClick={() => onPlay(l.code)}>▶ Start lesson</button>
       </article>)}
     </div>
-    <section className="ela-plan" aria-label="Prototype note: the ELA plan">
-      <h2>Prototype note · the ELA plan</h2>
+    <section className="ela-plan" aria-label="Prototype note: the Reading plan">
+      <h2>Prototype note · the Reading plan</h2>
       <p>Ten climbs and 191 skills are planned on paper. Only the four lessons above are built, as samples. Students would see levels, never grades.</p>
       <div className="ela-zones">{ZONES.map(z => <div key={z}><h3>{z}</h3><ul>
         {ELA_CLIMBS.filter(c => c.zone === z).map(c => { const sample = ELA_LESSONS.filter(l => l.climb === c.code)
@@ -99,7 +99,7 @@ export function ElaScreenBar({view, onHome, onPlay, onStep, onSubject}: {view: E
       <button type="button" aria-current={view.name === 'lesson' ? 'true' : undefined} onClick={() => onPlay(code || ELA_LESSONS[0].code)}>Lesson</button>
     </div>
     <div className="ht-sb-opts">
-      <label>Subject <select value="ela" onChange={e => onSubject(e.target.value as Subject)}><option value="math">Math</option><option value="ela">ELA</option></select></label>
+      <label>Subject <select value="ela" onChange={e => onSubject(e.target.value as Subject)}><option value="math">Math</option><option value="ela">Reading</option></select></label>
       <label>Lesson <select value={code} onChange={e => { if (e.target.value) onPlay(e.target.value) }}><option value="">Pick one…</option>
         {ELA_LESSONS.map(l => <option key={l.code} value={l.code}>{elaClimb(l.climb).name} · Level {l.level} (grade {l.grade}): {l.short}</option>)}</select></label>
       {view.name === 'lesson' && <label>Step <select value={view.step} onChange={e => onStep(Number(e.target.value))}>{ELA_STEPS.map((n, k) => <option key={n} value={k}>{k + 1} · {n}</option>)}</select></label>}

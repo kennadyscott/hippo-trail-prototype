@@ -715,7 +715,7 @@ function ScreenBar({onSubject, active, onJump, lessons, lesson, onLesson, name, 
     <b>Prototype screens</b>
     <div className="ht-sb-screens">{SCREENS.map(([k, l]) => <button key={k} type="button" aria-current={active === k || (k === 'climb' && active === 'adventures') ? 'true' : undefined} onClick={() => onJump(k)}>{l}</button>)}</div>
     <div className="ht-sb-opts">
-      <label>Subject <select value="math" onChange={e => onSubject(e.target.value as Subject)}><option value="math">Math</option><option value="ela">ELA</option></select></label>
+      <label>Subject <select value="math" onChange={e => onSubject(e.target.value as Subject)}><option value="math">Math</option><option value="ela">Reading</option></select></label>
       <label>Name <select value={name} onChange={e => onName(e.target.value as TrailName)}>{NAMES.map(n => <option key={n}>{n}</option>)}</select></label>
       <label>Grade <select value={grade} onChange={e => onGrade(Number(e.target.value))}>{[0, 1, 2, 3, 4, 5, 6].map(g => <option key={g} value={g}>{g === 0 ? 'K' : g}</option>)}</select></label>
       <label>Climb <select value={trail} onChange={e => onTrail(e.target.value as TrailCode)}>{(Object.keys(TRAILS) as TrailCode[]).map(t => <option key={t} value={t}>{TRAILS[t].name}</option>)}</select></label>

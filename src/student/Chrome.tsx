@@ -37,13 +37,13 @@ function Avatar() {
 }
 
 export type Subject = 'math' | 'ela'
-/** Subject chips that sit with the page title. Math and ELA switch the page; Science is not part of this prototype. */
+/** Subject chips that sit with the page title. Math and Reading switch the page (Reading is the ELA option, named as on the live site); Science is not part of this prototype. */
 export const SubjectContext = createContext<{subject: Subject; setSubject: (s: Subject) => void}>({subject: 'math', setSubject: () => {}})
 export function Subjects(props: {subject?: Subject; onSubject?: (s: Subject) => void}) {
   const ctx = useContext(SubjectContext), subject = props.subject ?? ctx.subject, onSubject = props.onSubject ?? ctx.setSubject
   return <div className="ht-subjects" role="group" aria-label="Subject">
     <button className={subject === 'math' ? 'on' : undefined} type="button" aria-pressed={subject === 'math'} onClick={() => onSubject('math')}><img src={subjMath} alt=""/>Math</button>
-    <button className={subject === 'ela' ? 'on' : undefined} type="button" aria-pressed={subject === 'ela'} onClick={() => onSubject('ela')}><img src={subjReading} alt=""/>ELA</button>
+    <button className={subject === 'ela' ? 'on' : undefined} type="button" aria-pressed={subject === 'ela'} onClick={() => onSubject('ela')}><img src={subjReading} alt=""/>Reading</button>
     <button type="button" disabled><img src={subjScience} alt=""/>Science<small>soon</small></button>
   </div>
 }

@@ -7,7 +7,7 @@ KnowHippo's math intervention ("Hippo Trail", working name), as a clickable prot
   - **Teacher** (`public/teacher.html`): the teacher view, with class overview, growth, students, small groups and accelerated instruction (example class).
   - **CMS** (`public/cms.html`): the publishing CMS with the skill map, paths, lesson builder and review (mockup).
 
-**ELA (December 1, 2026):** the Math / ELA chips on My Learning switch subjects. ELA is a plan on paper (10 climbs, 191 skills); four sample lessons are built here to show the lesson shape at a low level and at upper levels: Short a words (Level 1), Join two sentences (Level 4), Latin roots (Level 5) and Inference with evidence (Level 4, grade 5 text). They are not CMS lessons. Their words, passages and questions are drafts.
+**ELA (December 1, 2026):** the Math / Reading chips on My Learning switch subjects (the chip says Reading, as on the live site; the code calls it ELA). ELA is a plan on paper (10 climbs, 191 skills); four sample lessons are built here to show the lesson shape at a low level and at upper levels: Short a words (Level 1), Join two sentences (Level 4), Latin roots (Level 5) and Inference with evidence (Level 4, grade 5 text). They are not CMS lessons. Their words, passages and questions are drafts.
 
 The lessons, manipulatives, checking, hints and practice rules are the CMS code from `ck12-CMS-V2` (branch `knowhippo-intervention`, PR #778, on hold), copied into `src/khi`. Nothing here talks to the CMS or the database. Progress and saved lessons stay in the viewer's browser.
 
