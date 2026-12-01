@@ -1,5 +1,5 @@
 {
- "about": "KnowHippo intervention skill map, Texas K-5 math. Drafted 2026-11-22 from the 246 active Texas K-5 math standards; one level per grade since 11-27 (Counting & Cardinality's two Kinder levels and Lines, Angles & Coordinates' two grade 4 levels merged); toolkit from Kennady 11-26. Personal Financial Literacy is off the map. Review copy: Claude outputs/hippo-trail-k5-math-skill-map-2026-11-22.xlsx. Counting collections and Sticks and bundles joined the toolkit 11-29 (ways of using counters and base-ten materials that Kennady asked to list on their own). Unit squares was split 11-29 (Kennady): the decimal model is Decimal grids in Place value, and Unit squares for area and perimeter is a Geometry tool, a way of using unit tiles that the five area skills list. Fraction Operations was split 11-30 (Kennady): adding and subtracting stay in FO, renamed Fraction Addition & Subtraction, and multiplying and dividing are their own category, Fraction Multiplication & Division (FM, grade 5, five skills that replace FO2.2 and FO2.3). One Fractions climb since 12-01 (Kennady: students cannot add and subtract fractions when the foundations are missing): Fraction Foundations, Fraction Addition & Subtraction and Fraction Multiplication & Division became one category, Fractions (FR, grades 1 to 5), with nine new skills from her list. Long levels are split into named sections (a skill's `section`); a level is still one grade.",
+ "about": "KnowHippo intervention skill map, Texas K-5 math. Drafted 2026-11-22 from the 246 active Texas K-5 math standards; one level per grade since 11-27 (Counting & Cardinality's two Kinder levels and Lines, Angles & Coordinates' two grade 4 levels merged); toolkit from Kennady 11-26. Personal Financial Literacy is off the map. Review copy: Claude outputs/hippo-trail-k5-math-skill-map-2026-11-22.xlsx. Counting collections and Sticks and bundles joined the toolkit 11-29 (ways of using counters and base-ten materials that Kennady asked to list on their own). Unit squares was split 11-29 (Kennady): the decimal model is Decimal grids in Place value, and Unit squares for area and perimeter is a Geometry tool, a way of using unit tiles that the five area skills list. Fraction Operations was split 11-30 (Kennady): adding and subtracting stay in FO, renamed Fraction Addition & Subtraction, and multiplying and dividing are their own category, Fraction Multiplication & Division (FM, grade 5, five skills that replace FO2.2 and FO2.3). One Fractions climb since 12-01 (Kennady: students cannot add and subtract fractions when the foundations are missing): Fraction Foundations, Fraction Addition & Subtraction and Fraction Multiplication & Division became one category, Fractions (FR, grades 1 to 5), with nine new skills from her list. Long levels are split into named sections (a skill's `section`); a level is still one grade. Equivalent fractions has its own section in Fractions Level 3 since 12-01 (Kennady): one lesson each on fraction strips, fraction circles and a double number line; the two comparing skills moved to FR3.13 and FR3.14.",
  "zones": [
   "Whole Numbers",
   "Operations",
@@ -2576,31 +2576,69 @@
    "category": "FR",
    "level": 3,
    "order": 10,
-   "name": "Equivalent fractions with models and number lines",
+   "name": "Equivalent fractions on fraction strips",
    "texasMain": [
     "3.3F",
     "3.3G"
    ],
    "texasAlso": [],
    "prereqs": [
-    "FR3.8",
-    "FR3.7"
+    "FR3.8"
    ],
    "tools": [
     "FB",
-    "NL",
-    "FC",
-    "FS",
     "FT",
-    "CR"
+    "CR",
+    "FS"
    ],
-   "section": "The same whole"
+   "section": "Equivalent fractions"
   },
   {
    "code": "FR3.11",
    "category": "FR",
    "level": 3,
    "order": 11,
+   "name": "Equivalent fractions on fraction circles",
+   "texasMain": [
+    "3.3F"
+   ],
+   "texasAlso": [
+    "3.3G"
+   ],
+   "prereqs": [
+    "FR3.10"
+   ],
+   "tools": [
+    "FC"
+   ],
+   "section": "Equivalent fractions"
+  },
+  {
+   "code": "FR3.12",
+   "category": "FR",
+   "level": 3,
+   "order": 12,
+   "name": "Equivalent fractions on a double number line",
+   "texasMain": [
+    "3.3F"
+   ],
+   "texasAlso": [
+    "3.3G"
+   ],
+   "prereqs": [
+    "FR3.10",
+    "FR3.7"
+   ],
+   "tools": [
+    "NL"
+   ],
+   "section": "Equivalent fractions"
+  },
+  {
+   "code": "FR3.13",
+   "category": "FR",
+   "level": 3,
+   "order": 13,
    "name": "Compare fractions with the same denominator",
    "texasMain": [
     "3.3H"
@@ -2620,17 +2658,17 @@
    "section": "Compare"
   },
   {
-   "code": "FR3.12",
+   "code": "FR3.14",
    "category": "FR",
    "level": 3,
-   "order": 12,
+   "order": 14,
    "name": "Compare fractions with the same numerator",
    "texasMain": [
     "3.3H"
    ],
    "texasAlso": [],
    "prereqs": [
-    "FR3.11",
+    "FR3.13",
     "FR3.2"
    ],
    "tools": [
@@ -2743,7 +2781,9 @@
    ],
    "texasAlso": [],
    "prereqs": [
-    "FR3.10"
+    "FR3.11",
+    "FR3.10",
+    "FR3.12"
    ],
    "tools": [
     "FB",
@@ -2766,8 +2806,8 @@
    "texasAlso": [],
    "prereqs": [
     "FR4.5",
-    "FR3.11",
-    "FR3.12"
+    "FR3.13",
+    "FR3.14"
    ],
    "tools": [
     "FB",

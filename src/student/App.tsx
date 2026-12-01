@@ -4,7 +4,7 @@
 // quick review, Math tools, and the Know & Grow adventures. Progress is kept in this browser only.
 import {useEffect, useMemo, useRef, useState} from 'react'
 import {ToolView} from '@/components/khi-tools'
-import {blankScene, fbScene, fsScene, isBuiltTool, shownScene, type Item, type Scene, type ToolCode} from '@/lib/khi-steps'
+import {blankScene, fbScene, fcScene, fsScene, isBuiltTool, shownScene, type Item, type Scene, type ToolCode} from '@/lib/khi-steps'
 import {Rich} from '@/components/khi-player'
 import type {KhiSkill} from '@/lib/khi-contract'
 import {FIRST_CAMP, TRAIL_GRADE, TRAILS, byCode, climbLevels, levelsOf, playable, sectionsOf, setStudentGrade, skillsOf, stepsFor, studentGrade, summitLevel, waitingOn, type TrailCode} from '../shared/trail'
@@ -406,7 +406,7 @@ function Climb(p: ClimbProps) {
     </div>
   </main>
 }
-const TOOL_WORDS: Record<string, string> = {CTR: 'counters', LC: 'linking cubes', TF: 'ten frames', NL: 'number line', HB: 'hundreds board', B10: 'base-ten blocks', PVC: 'place value chart', US: 'decimal grids', UT: 'unit tiles', FB: 'fraction bars', FS: 'fraction squares'}
+const TOOL_WORDS: Record<string, string> = {CTR: 'counters', LC: 'linking cubes', TF: 'ten frames', NL: 'number line', HB: 'hundreds board', B10: 'base-ten blocks', PVC: 'place value chart', US: 'decimal grids', UT: 'unit tiles', FB: 'fraction bars', FS: 'fraction squares', FC: 'fraction circles'}
 
 /* ---------- D: the drawn mountain (the earlier climb page, kept as an option) ---------- */
 function ClimbDrawn(p: ClimbProps) {
@@ -711,9 +711,10 @@ const TOOLS: {code: ToolCode; name: string; about: string; start: Scene}[] = [
   {code: 'US', name: 'Decimal grids', about: 'Shade tenths and hundredths', start: blankScene('US', 1.25)},
   {code: 'UT', name: 'Unit tiles', about: 'Build rows and rectangles', start: blankScene('UT', 24)},
   {code: 'FB', name: 'Fraction bars', about: 'Cut wholes into pieces, add them and take them away', start: fbScene(0, 4, {wholes: 2, can: ['cut', 'color', 'take', 'trade']})},
+  {code: 'FC', name: 'Fraction circles', about: 'Tap pieces to shade, compare and find equal amounts', start: fcScene(0, 4, {can: ['cut', 'color']})},
   {code: 'FS', name: 'Fraction squares', about: 'Split one whole in different ways', start: fsScene(0, 4, 'cols', {can: ['split']})},
 ]
-const SOON = ['Fraction circles', 'Geoboard', 'Clocks', 'Coins']
+const SOON = ['Geoboard', 'Clocks', 'Coins']
 function Tools({onBack}: {onBack: () => void}) {
   const [pick, setPick] = useState<ToolCode>('TF'), [scenes, setScenes] = useState<Record<string, Scene>>(() => Object.fromEntries(TOOLS.map(t => [t.code, t.start])))
   const t = TOOLS.find(x => x.code === pick)!

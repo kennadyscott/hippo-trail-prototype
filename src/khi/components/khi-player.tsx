@@ -250,11 +250,11 @@ function FractionProblem({run,index,total,runs,steps,tool,guided,title,compact,o
  }
  const renaming=p.kind==='fact'&&!!p.rename&&isUnlike(p),blanks=renaming?renameBlanks(p):[false,false],sgn=p.op==='-'?'−':'+',d2=p.den2??den
  const symbols=p.kind==='compare'&&(!!p.sign||!!p.pick)   // answered with >, < or =, on two bars the student may cut
- const sides=p.kind==='compare'?fractionSides(symbols?{...p,ask:'more'}:p):null,sentence=p.kind==='why'&&/…\s*$/.test(p.stem??'')
+ const sides=p.kind==='compare'?fractionSides(symbols?{...p,ask:'more'}:p,tool):null,sentence=p.kind==='why'&&/…\s*$/.test(p.stem??'')
  const pick=(side:number)=>{if(solved||!sides)return;setPicked(side);if(side===sides.answer)win(fractionWin(p,tool));else miss(hint('fracSame'))}
  const choose=(j:number)=>{if(solved)return;setPicked(j);if(j!==p.answer){miss(hint('whyAgain'));return}const text=fractionWin(p,tool);win(text);if(sentence&&!compact)speak(spokenCaption(text.replace(/^Yes!\s*/,'')))}   // the finished sentence is said aloud
  // On the full card the two bars to compare are drawn at student size, a little over half as long, so the pieces can carry their labels.
- const side=(sc:Scene)=>compact||sc.tool!=='FB'?<ToolView scene={sc} size="sm"/>:<ToolView scene={{...sc,size:Math.round((sc.size??100)*.52)}} size="lg"/>
+ const side=(sc:Scene)=>!compact&&sc.tool==='FC'?<span style={{'--fc-d':'150px'} as React.CSSProperties}><ToolView scene={sc} size="lg"/></span>:compact||sc.tool!=='FB'?<ToolView scene={sc} size="sm"/>:<ToolView scene={{...sc,size:Math.round((sc.size??100)*.52)}} size="lg"/>
  if(detour)return <>{detour(()=>{setDetour(null);setHelpNode(null);setMsg(null)})}</>
  const coach=guided?fractionCoach(p,tool):null,nums=open?[0,0]:p.nums??[p.target]
  return <>

@@ -6,7 +6,7 @@
  * thumbnail; 'lg' is the student look with kid-sized tap targets.
  */
 import {useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent} from 'react'
-import {type FBRow, type FSWay, FS_WAYS, FS_WAY_NAMES, fsMove, fsParts, fsWays, PLACE_NAMES, PVC_MAX, B10_MAX, UT_MAX, FB_DENS, FB_MAX, GROUP_WORDS, fbMove, pieceName, rowCut, rowPieces, nlBuilt, nlParts, nlSecond, nlString, nlTypedParts, pileEach, pileSpot, type PileLook, type Scene} from '@/lib/khi-steps'
+import {type FBRow, type FSWay, fcMove, fcPieces, FS_WAYS, FS_WAY_NAMES, fsMove, fsParts, fsWays, PLACE_NAMES, PVC_MAX, B10_MAX, UT_MAX, FB_DENS, FB_MAX, GROUP_WORDS, fbMove, pieceName, rowCut, rowPieces, nlBuilt, nlParts, nlSecond, nlString, nlTypedParts, pileEach, pileSpot, type PileLook, type Scene} from '@/lib/khi-steps'
 import styles from './khi-tools.module.css'
 
 type Size = 'sm' | 'lg'
@@ -15,7 +15,7 @@ type Props<T extends Scene['tool']> = {scene: Of<T>; onChange?: (s: Scene) => vo
 
 /** validateScene's limits: counters and cubes up to 30, marked squares up to 60. */
 const MAX_COUNT = 30, MAX_MARKED = 60
-const TOOL_NAMES: Record<Scene['tool'], string> = {CTR: 'Counters', LC: 'Linking cubes', TF: 'Ten frames', NL: 'Number line', HB: 'Hundreds board', B10: 'Base-ten blocks', UT: 'Unit tiles', PVC: 'Place value chart', US: 'Decimal grids', FB: 'Fraction bars', FS: 'Fraction squares'}
+const TOOL_NAMES: Record<Scene['tool'], string> = {CTR: 'Counters', LC: 'Linking cubes', TF: 'Ten frames', NL: 'Number line', HB: 'Hundreds board', B10: 'Base-ten blocks', UT: 'Unit tiles', PVC: 'Place value chart', US: 'Decimal grids', FB: 'Fraction bars', FS: 'Fraction squares', FC: 'Fraction circles'}
 const cx = (...c: Array<string | false | undefined>) => c.filter(Boolean).join(' ')
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
@@ -58,6 +58,11 @@ function describe(scene: Scene, full: boolean): string {
     }
     case 'US': { const n = new Set(scene.shaded).size, what = scene.parts === 10 ? plural(n, 'tenth') : plural(n, 'hundredth'); return full ? `${plural(scene.wholes, 'decimal grid')} cut into ${scene.parts === 10 ? 'tenths' : 'hundredths'}, ${what} shaded` : `${what} shaded` }
     case 'UT': { const tiles = plural(new Set(scene.tiles).size, 'tile'); return full ? `${tiles} on a grid${scene.cover ? ', with a rectangle to cover' : ''}` : tiles }
+    case 'FC': {
+      // Says the pieces, never the fraction they make.
+      const cut = (d: number) => (d === 1 ? 'not cut' : `cut into ${d} equal pieces`), now = `${plural(fcPieces(scene), 'piece')} shaded`
+      return full ? `${scene.wholes > 1 ? `${scene.wholes} fraction circles, each` : 'A fraction circle,'} ${cut(scene.den)}: ${now}${scene.ref ? `. Before it, a circle ${cut(scene.ref.den)} with ${scene.ref.n} shaded` : ''}` : now
+    }
     case 'FS': {
       // Says the parts, never the fraction they make.
       const cut = (d: number) => (d === 1 ? 'not split' : `split into ${d} equal parts`), now = `${plural(scene.fill.length, 'part')} shaded`
@@ -88,6 +93,7 @@ export function ToolView({scene, onChange, size = 'lg', label}: {scene: Scene; o
       case 'US': return <UnitSquares scene={scene} onChange={onChange} />
       case 'FB': return <FractionBars scene={scene} onChange={onChange} />
       case 'FS': return <FractionSquares scene={scene} onChange={onChange} />
+      case 'FC': return <FractionCircles scene={scene} onChange={onChange} />
     }
   })()
   const className = cx(styles.tool, size === 'sm' ? styles.sm : styles.lg)
@@ -260,45 +266,42 @@ function BaseTen({scene, onChange}: Props<'B10'>) {
   )
 }
 
-const PERIODS = ['Ones', 'Thousands', 'Millions', 'Billions']
 /** What a place value disk says on its face: 1, 10, 100, 1K … 1B, or 0.1, 0.01, 0.001. */
 const diskFace = (place: number) => (place < 0 ? (1 / 10 ** -place).toFixed(-place) : place < 3 ? String(10 ** place) : `${10 ** (place % 3)}${'KMB'[Math.floor(place / 3) - 1]}`)
 /**
- * Place value chart (Kennady, November 29, 2026): one column for each place, grouped in periods (ones, thousands, millions, billions) with
- * the decimal places after a decimal point. A column holds a digit the student steps up and down, or with `disks` a pile of place value
- * disks, where ten disks can be traded for one of the next place and one disk traded back for ten.
+ * Place value chart (Kennady, November 29, 2026): one column for each place, with the decimal places after a decimal point. A column holds
+ * a digit the student steps up and down, or with `disks` a pile of place value disks, where ten disks can be traded for one of the next
+ * place and one disk traded back for ten.
+ * The look (Kennady, December 1, 2026: "I don't like this place value chart. I want it closer to this style"): one row of boxes, each
+ * place's full name in its own colored box (Ten Thousands, Thousands, Hundreds, Tens, Ones) over a white box for its digit, with plain
+ * black lines. There is no row of period names above, and no short "Tens" under "Thousands".
  */
+const PLACE_COLORS: Record<number, string> = {[-3]: '#bde0fe', [-2]: '#d9c9ff', [-1]: '#ffd3b6', 0: '#fff35c', 1: '#9bf78a', 2: '#ee8ff8', 3: '#7ecbf2', 4: '#a5d97a', 5: '#ffbe76', 6: '#ff9aa2', 7: '#b5ead7', 8: '#c7ceea', 9: '#ffdac1'}
+const placeTitle = (p: number) => PLACE_NAMES[p][1].replace(/\b\w/g, c => c.toUpperCase())
 function PlaceValueChart({scene, onChange}: Props<'PVC'>) {
   const disks = !!scene.disks, max = disks ? PVC_MAX.disks : PVC_MAX.digit, digits = scene.digits.map(d => clamp(d, 0, max))
   const set = (list: number[]) => onChange?.({...scene, digits: list})
   const step = (i: number, d: number) => set(digits.map((x, k) => (k === i ? clamp(x + d, 0, max) : x)))
   const places = digits.map((_, i) => scene.top - i)
-  const groups = [...new Set(places.map(p => (p < 0 ? -1 : Math.floor(p / 3))))].map(g => ({g, name: g < 0 ? 'Decimals' : PERIODS[g], cols: places.map((p, i) => ({p, i})).filter(c => (c.p < 0 ? -1 : Math.floor(c.p / 3)) === g)}))
-  const title = (p: number) => (p < 0 ? PLACE_NAMES[p][1] : ['Ones', 'Tens', 'Hundreds'][p % 3]), cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
   // The first trade a student can make, from the right: ten of a place for one of the next; and the first trade back, from the left.
   const up = disks ? [...digits.keys()].reverse().find(i => i > 0 && digits[i] >= 10 && digits[i - 1] < max) : undefined
   const down = disks ? [...digits.keys()].find(i => i < digits.length - 1 && digits[i] > 0 && digits[i + 1] + 10 <= max) : undefined
   return (
     <>
-      <div className={cx(styles.tray, styles.pvc)} data-disks={disks}>
-        {groups.map(grp => (
-          <div key={grp.g} className={styles.pvcGroup} data-decimal={grp.g < 0}>
-            <b className={styles.pvcPeriod}>{grp.name}</b>
-            <div className={styles.pvcCols}>
-              {grp.cols.map(({p, i}) => (
-                <div key={p} className={styles.pvcCol} data-place={((p % 3) + 3) % 3}>
-                  <span className={styles.pvcHead}>{cap(title(p))}</span>
-                  {disks
-                    ? <div className={styles.pvcDisks} role="img" aria-label={`${digits[i]} in the ${PLACE_NAMES[p][1]}`}>{Array.from({length: digits[i]}, (_, k) => <span key={k} className={styles.pvcDisk}>{diskFace(p)}</span>)}</div>
-                    : <span className={styles.pvcDigit} aria-label={`${digits[i]} in the ${PLACE_NAMES[p][1]}`}>{digits[i]}</span>}
-                  {onChange && (
-                    <div className={styles.pvcBtns}>
-                      <button type="button" className={cx(styles.btn, styles.soft)} aria-label={`One less in the ${PLACE_NAMES[p][1]}`} disabled={digits[i] === 0} onClick={() => step(i, -1)}>−</button>
-                      <button type="button" className={styles.btn} aria-label={`One more in the ${PLACE_NAMES[p][1]}`} disabled={digits[i] >= max} onClick={() => step(i, 1)}>+</button>
-                    </div>
-                  )}
+      <div className={cx(styles.tray, styles.pvc)} data-disks={disks} data-wide={places.length > 6}>
+        {places.map((p, i) => (
+          <div key={p} className={styles.pvcCol} data-place={((p % 3) + 3) % 3} data-point={p === -1 && i > 0 ? true : undefined}>
+            <span className={styles.pvcHead} style={{background: PLACE_COLORS[p]}}>{placeTitle(p)}</span>
+            <div className={styles.pvcBody}>
+              {disks
+                ? <div className={styles.pvcDisks} role="img" aria-label={`${digits[i]} in the ${PLACE_NAMES[p][1]}`}>{Array.from({length: digits[i]}, (_, k) => <span key={k} className={styles.pvcDisk}>{diskFace(p)}</span>)}</div>
+                : <span className={styles.pvcDigit} aria-label={`${digits[i]} in the ${PLACE_NAMES[p][1]}`}>{digits[i]}</span>}
+              {onChange && (
+                <div className={styles.pvcBtns}>
+                  <button type="button" className={cx(styles.btn, styles.soft)} aria-label={`One less in the ${PLACE_NAMES[p][1]}`} disabled={digits[i] === 0} onClick={() => step(i, -1)}>−</button>
+                  <button type="button" className={styles.btn} aria-label={`One more in the ${PLACE_NAMES[p][1]}`} disabled={digits[i] >= max} onClick={() => step(i, 1)}>+</button>
                 </div>
-              ))}
+              )}
             </div>
           </div>
         ))}
@@ -521,7 +524,9 @@ function NumberLine({scene, onChange}: Props<'NL'>) {
 
   // Labels: every mark when they fit, else every 5th or 10th (every 2nd on lines that do not count by ones), so they never run together.
   const parts = Array.from({length: n + 1}, (_, k) => nlParts(min + k * step, den, show))
-  const secParts = second ? Array.from({length: n + 1}, (_, k) => { const v = nlSecond(second, k, n); return nlParts(v.num, v.den, second.show ?? 'fraction', true) }) : []
+  // A second line with its own cut (equivalent fractions) is marked only where its own pieces fall, and labelled in those pieces.
+  const own = !!second?.own, ownAt = (k: number) => { const num = k * (second!.max - second!.min); return num % n === 0 ? second!.min + num / n : null }
+  const secParts = second ? Array.from({length: n + 1}, (_, k) => { if (own) { const v = ownAt(k); return v === null ? {whole: ''} : nlParts(v, second.den ?? 1, second.show ?? 'fraction') } const v = nlSecond(second, k, n); return nlParts(v.num, v.den, second.show ?? 'fraction', true) }) : []
   const fraction = parts.some(p => p.num), widest = Math.max(...parts.map(partsWidth), ...secParts.map(partsWidth)), gap = usable / n
   const fits = (e: number) => (vertical ? gap * e >= (fraction ? 46 : 20) : gap * e >= widest * 14 * 0.62 + 10)
   const every = (step === 1 && den === 1 ? [1, 5, 10] : [1, 2, 5, 10]).find(fits) ?? 10
@@ -558,8 +563,8 @@ function NumberLine({scene, onChange}: Props<'NL'>) {
           ? <line x1={lineAt - len} x2={lineAt + len} y1={p} y2={p} className={styles.nlTick} />
           : <line x1={p} x2={p} y1={lineAt - len} y2={lineAt + len} className={styles.nlTick} />}
         {labelled(k) && (vertical ? <NLText p={parts[k]} x={lineAt + 28} y={p} size={fontSize} start /> : <NLText p={parts[k]} x={p} y={lineAt + labelDrop} size={fontSize} />)}
-        {second && <line x1={p} x2={p} y1={line2 - len} y2={line2 + len} className={styles.nlTick} />}
-        {second && labelled(k) && <NLText p={secParts[k]} x={p} y={line2 + labelDrop} size={fontSize} />}
+        {second && (!own || ownAt(k) !== null) && <line x1={p} x2={p} y1={line2 - (own ? 16 : len)} y2={line2 + (own ? 16 : len)} className={styles.nlTick} />}
+        {second && (own ? ownAt(k) !== null : labelled(k)) && <NLText p={secParts[k]} x={p} y={line2 + labelDrop} size={fontSize} />}
       </g>
     )
   })
@@ -582,7 +587,7 @@ function NumberLine({scene, onChange}: Props<'NL'>) {
       <polygon points={`${hi},${y} ${hi - 14},${y - 8} ${hi - 14},${y + 8}`} className={styles.nlArrow} />
     </>
   )
-  const reads = at === null ? 'No marker yet' : `Marker on ${name(at)}${second && k0 >= 0 ? ` ${scene.unit ?? ''}, ${nlString(nlSecond(second, k0, n).num, nlSecond(second, k0, n).den, second.show ?? 'fraction', true)} ${second.unit ?? ''}`.trimEnd() : ''}`
+  const reads = at === null ? 'No marker yet' : `Marker on ${name(at)}${second && !own && k0 >= 0 ? ` ${scene.unit ?? ''}, ${nlString(nlSecond(second, k0, n).num, nlSecond(second, k0, n).den, second.show ?? 'fraction', true)} ${second.unit ?? ''}`.trimEnd() : ''}`
   const live = onChange
     ? {role: 'slider', tabIndex: 0, onClick: pick, onKeyDown: key, 'aria-label': `Number line from ${name(min)} to ${name(max)}`, 'aria-orientation': vertical ? 'vertical' as const : 'horizontal' as const,
       'aria-valuemin': min, 'aria-valuemax': max, 'aria-valuenow': at ?? min, 'aria-valuetext': reads}
@@ -615,6 +620,7 @@ function NumberLine({scene, onChange}: Props<'NL'>) {
           {second?.unit && <text x={lo} y={line2 - 24} fontSize={15} className={styles.nlUnit}>{second.unit}</text>}
           {ticks}
           {hops}
+          {second && own && second.at !== undefined && <circle cx={place(min + ((second.at - second.min) / Math.max(1, second.max - second.min)) * span)} cy={line2} r={10} className={styles.nlFixed} />}
           {at !== null && (
             <g className={styles.marker} style={{transform: vertical ? `translate(0px, ${place(at)}px)` : `translate(${place(at)}px, 0px)`}}>
               {second && <line x1={0} x2={0} y1={lineAt} y2={line2} className={styles.nlGuide} />}
@@ -622,7 +628,7 @@ function NumberLine({scene, onChange}: Props<'NL'>) {
                 ? <polygon points={`${lineAt - 48},-14 ${lineAt - 48},14 ${lineAt - 18},0`} className={styles.nlPointer} />
                 : <polygon points={`-14,${lineAt - 48} 14,${lineAt - 48} 0,${lineAt - 18}`} className={styles.nlPointer} />}
               <circle cx={vertical ? lineAt : 0} cy={vertical ? 0 : lineAt} r={8} className={styles.nlDot} />
-              {second && <circle cx={0} cy={line2} r={8} className={styles.nlDot} />}
+              {second && !own && <circle cx={0} cy={line2} r={8} className={styles.nlDot} />}
               {/* When its mark has no label of its own, the marker carries its number (hands-on only, so a read-the-line question never gives the answer). */}
               {onChange && labels === 'all' && k0 >= 0 && !labelled(k0) && (vertical
                 ? <NLText p={nlParts(at, den, show)} x={lineAt - 56 - partsWidth(nlParts(at, den, show)) * 10} y={0} size={17} start tone="mark" />
@@ -872,6 +878,70 @@ function FractionSquares({scene, onChange}: Props<'FS'>) {
               {ways.map(w => <button key={w} type="button" className={cx(styles.btn, styles.soft)} aria-pressed={scene.way === w} onClick={() => onChange({...scene, way: w})}>{FS_WAY_NAMES[w]}</button>)}
             </div>
           )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** One fraction circle: a whole cut into equal pieces from the top, clockwise. `fill` is the color of each piece (0 is empty). */
+function Circle({den, fill, first, big, onTap, label}: {den: number; fill: number[]; first?: boolean; big: boolean; onTap?: (i: number) => void; label: string}) {
+  const R = 46, at = (k: number): [number, number] => { const a = (k / den) * Math.PI * 2 - Math.PI / 2; return [50 + R * Math.cos(a), 50 + R * Math.sin(a)] }
+  const wedge = (i: number) => { const [x0, y0] = at(i), [x1, y1] = at(i + 1); return `M50,50 L${x0},${y0} A${R},${R} 0 ${den === 2 ? 1 : 0} 1 ${x1},${y1} Z` }
+  const mid = (i: number): [number, number] => { const a = ((i + 0.5) / den) * Math.PI * 2 - Math.PI / 2, r = den === 2 ? R * 0.5 : R * 0.64; return [50 + r * Math.cos(a), 50 + r * Math.sin(a)] }
+  const tap = (i: number) => (onTap ? {role: 'button', tabIndex: 0, 'data-tap': 'true', 'aria-label': `Piece ${i + 1} of ${den}: ${fill[i] === 2 ? 'second color' : fill[i] ? 'shaded' : 'empty'}`, onClick: () => onTap(i),
+    onKeyDown: (e: KeyboardEvent<SVGElement>) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(i) } }} : {})
+  return (
+    <svg className={styles.fcCircle} viewBox="0 0 100 100" role={onTap ? 'group' : undefined} aria-label={onTap ? label : undefined} aria-hidden={onTap ? undefined : true}>
+      {den === 1
+        ? <circle cx={50} cy={50} r={R} className={styles.fcPiece} data-color={fill[0] ? (first ? 3 : fill[0]) : undefined} {...tap(0)} />
+        : Array.from({length: den}, (_, i) => <path key={i} d={wedge(i)} className={styles.fcPiece} data-color={fill[i] ? (first ? 3 : fill[i]) : undefined} {...tap(i)} />)}
+      {big && den > 1 && den <= 8 && Array.from({length: den}, (_, i) => { const [x, y] = mid(i); return fill[i] ? <g key={i} className={styles.fcUnit} aria-hidden="true"><text x={x} y={y - 1.2} textAnchor="middle">1</text><line x1={x - 3} x2={x + 3} y1={y + 0.2} y2={y + 0.2} /><text x={x} y={y + 6.6} textAnchor="middle">{den}</text></g> : null })}
+      <circle cx={50} cy={50} r={R} className={styles.fcEdge} />
+    </svg>
+  )
+}
+/**
+ * Fraction circles (Kennady, December 1, 2026: "Students should be able to click pieces to fill in the colors to compose fractions, find
+ * equivalent fractions, compare"). Each circle is one whole. Tap any piece to shade it, tap it again to clear it. With a second color
+ * (scene.can has color) the two addends, or the two parts of a fraction, can be told apart. A first circle beside it (scene.ref) is the
+ * same whole cut another way: shade the same amount to find an equivalent fraction, or look at both to compare.
+ */
+function FractionCircles({scene, onChange}: Props<'FC'>) {
+  const den = scene.den, wholes = clamp(scene.wholes, 1, 2), can = new Set(scene.can ?? []), live = !!onChange && !can.has('given')
+  const [second, setSecond] = useState(() => (scene.can ?? []).includes('color') && fcPieces(scene) > 0)
+  const color: 1 | 2 = second && can.has('color') ? 2 : 1, one = pieceName(den, 1), full = fcPieces(scene) >= wholes * den
+  const recut = (d: number) => { if (onChange && d !== den) onChange(fcMove(scene, 'cut', d)) }
+  return (
+    <div className={styles.fc}>
+      <div className={styles.fsRow}>
+        {scene.ref && <figure className={styles.fsFig}><Circle den={scene.ref.den} fill={Array.from({length: scene.ref.den}, (_, i) => (i < scene.ref!.n ? 1 : 0))} first big label="The first circle" /><figcaption>First circle</figcaption></figure>}
+        {Array.from({length: wholes}, (_, w) => (
+          <figure key={w} className={styles.fsFig}>
+            <Circle den={den} fill={scene.fill.slice(w * den, (w + 1) * den)} big onTap={live ? i => onChange!(fcMove(scene, 'toggle', w * den + i, color)) : undefined} label={wholes > 1 ? `Circle ${w + 1}` : scene.ref ? 'The second circle' : 'The circle'} />
+            {scene.ref && wholes === 1 && <figcaption>Second circle</figcaption>}
+          </figure>
+        ))}
+      </div>
+      {live && (
+        <div className={styles.fbControls}>
+          {can.has('cut') && (
+            <div className={styles.fbCut} role="group" aria-label="Cut each circle into equal pieces">
+              <span>Cut into</span>
+              {FB_DENS.filter(d => d > 1).map(d => <button key={d} type="button" className={cx(styles.btn, styles.soft)} aria-pressed={den === d} onClick={() => recut(d)}>{d}</button>)}
+            </div>
+          )}
+          <div className={styles.controls}>
+            {can.has('color') && (
+              <div className={styles.hbColors} role="radiogroup" aria-label="Piece color">
+                <span>Color</span>
+                <button type="button" role="radio" aria-checked={!second} aria-label="First color" className={styles.fbSwatch} data-color={1} onClick={() => setSecond(false)} />
+                <button type="button" role="radio" aria-checked={second} aria-label="Second color" className={styles.fbSwatch} data-color={2} onClick={() => setSecond(true)} />
+              </div>
+            )}
+            <button type="button" className={styles.btn} disabled={full} onClick={() => onChange!(fcMove(scene, color === 2 ? 'flip' : 'add', 1))}>+ 1 {one}</button>
+            <button type="button" className={cx(styles.btn, styles.soft)} disabled={fcPieces(scene) === 0} onClick={() => onChange!(fcMove(scene, 'remove', 1))}>− 1 {one}</button>
+          </div>
         </div>
       )}
     </div>

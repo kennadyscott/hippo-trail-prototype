@@ -10,7 +10,7 @@
 export const TRAIL_NAME = 'Hippo Basecamp'
 
 /** Tools with a working editor and preview. Others in the toolkit show an outline until they are built. */
-export const BUILT_TOOLS = ['CTR', 'LC', 'TF', 'NL', 'HB', 'B10', 'UT', 'PVC', 'US', 'FB', 'FS'] as const
+export const BUILT_TOOLS = ['CTR', 'LC', 'TF', 'NL', 'HB', 'B10', 'UT', 'PVC', 'US', 'FB', 'FS', 'FC'] as const
 export type ToolCode = typeof BUILT_TOOLS[number]
 export const isBuiltTool = (code: string): code is ToolCode => (BUILT_TOOLS as readonly string[]).includes(code)
 
@@ -38,6 +38,7 @@ export type Scene =
   | { tool: 'UT'; cols: number; rows: number; tiles: number[]; tint?: Record<string, 2 | 3 | 4>; cover?: [number, number] }
   | { tool: 'FB'; den: number; wholes: number; fill: number[]; out?: number; joined?: number; outW?: number; size?: number; ref?: FBRef; can?: FBCan[]; rows?: FBRow[]; base?: number; bare?: boolean; cover?: boolean }
   | { tool: 'FS'; den: number; way: FSWay; fill: number[]; ref?: FSRef; dots?: number; can?: FSCan[] }
+  | { tool: 'FC'; den: number; wholes: number; fill: number[]; ref?: FCRef; can?: FCCan[] }
 /**
  * Fraction bars (tool FB; plan agreed with Kennady, November 30, 2026). Each bar is one whole, cut into `den` equal pieces (den 1 is a bar
  * that is not cut yet). `fill` lists the pieces on the bars from the left, each in the first or second color (1 or 2), so two addends or
@@ -98,6 +99,8 @@ export function fsParts(den: number, way: FSWay): Array<Array<[number, number]>>
  * - show: how a piece count is written when den is more than 1 (fraction is the default; a whole stays a whole).
  * - labels: which marks carry a label. 'typed' shows only what the student wrote (typed: mark number, from 0, to its label).
  * - second: a double number line. The second scale shares the marks; it runs from second.min to second.max (counted in second.den pieces).
+ *   own (December 1, 2026): the second line has its own cut, for equivalent fractions: it is marked and labelled only where its own
+ *   pieces fall, in its own pieces (1/2 stays 1/2 under a line of fourths). at: a fixed dot on the second line, counted in its pieces.
  * - unit / second.unit: the name of each scale on a double line (miles, hours).
  * - build: the student builds the line: start, end, how many pieces and the labels are theirs to set.
  * A hundreds board's tint gives a marked square the second or third highlight color (no entry: the first color).
@@ -143,6 +146,21 @@ export const decimalsOf = (n: number): number => { for (let d = 0; d < 3; d++) i
 export type PileScene = Extract<Scene, { tool: 'CTR' }>
 export type FBScene = Extract<Scene, { tool: 'FB' }>
 export type FSScene = Extract<Scene, { tool: 'FS' }>
+/**
+ * Fraction circles (tool FC; Kennady, December 1, 2026: "We need to build fraction circles and use those regularly in the lessons.
+ * Students should be able to click pieces to fill in the colors to compose fractions, find equivalent fractions, compare, etc."). Each
+ * circle is one whole, cut into `den` equal pieces from the top, clockwise. `fill` has one entry for every piece of every circle: 0 empty,
+ * 1 the first color, 2 the second (two addends, or the two parts of a fraction). Any piece can be tapped, so the shaded pieces need not
+ * sit together. ref: a first circle beside it, the same whole cut its own way with n pieces shaded, for equivalent fractions and for
+ * comparing. can: cut = the student cuts the circle; color = the second color is offered; given = the shading cannot be changed.
+ */
+export const FC_MAX = { wholes: 2 } as const
+export const FC_CAN = ['cut', 'color', 'given'] as const
+export type FCCan = typeof FC_CAN[number]
+export type FCRef = { den: number; n: number }
+export type FCScene = Extract<Scene, { tool: 'FC' }>
+/** How many pieces are shaded on the circles. */
+export const fcPieces = (s: Pick<FCScene, 'fill'>): number => s.fill.filter(c => c > 0).length
 /** A collection of `n` objects to count, nothing counted yet. */
 export const pileScene = (n: number, more: Omit<PileMore, 'pile' | 'moved'> = {}): PileScene => ({ tool: 'CTR', count: 0, red: 0, pile: Math.max(1, Math.min(30, Math.round(n))), moved: [], ...more })
 /** Where object `i` of `n` sits in the pile, as a fraction of the pile area (0 to 1 across and down). The same pile always looks the same. */
@@ -182,7 +200,7 @@ export const TOOL_VIEWS: Record<string, { base: ToolCode; scene: () => Scene }> 
 export const TOOLKIT_BUILT: string[] = [...BUILT_TOOLS, ...Object.keys(TOOL_VIEWS)]
 export type NLShow = 'fraction' | 'decimal'
 export type NLLabels = 'all' | 'ends' | 'none' | 'typed'
-export type NLMore = { den?: number; show?: NLShow; labels?: NLLabels; typed?: Record<string, string>; second?: { min: number; max: number; den?: number; show?: NLShow; unit?: string }; unit?: string; build?: boolean; trail?: number[] }
+export type NLMore = { den?: number; show?: NLShow; labels?: NLLabels; typed?: Record<string, string>; second?: { min: number; max: number; den?: number; show?: NLShow; unit?: string; own?: boolean; at?: number }; unit?: string; build?: boolean; trail?: number[] }
 export type NLScene = Extract<Scene, { tool: 'NL' }>
 
 /** flash: the picture shows for a moment and then hides (quick look). say: the lesson says this number aloud instead of showing it. */
@@ -236,9 +254,13 @@ export type LookShown = 'dice' | 'scatter' | 'frame' | 'domino'
  *   fraction split a different way.
  * - improper: a read of a mixed number that is answered as a fraction (1 1/4 = 5/4); the student can cut the wholes into pieces.
  * - noModel: a fact worked with numbers only. The bars are not shown until the student misses ("models show back up if they miss").
+ * - On fraction circles (tool FC) a build, read, compare, a break-apart with its parts given, and an add within the circles are shown
+ *   on circles; anything the circles cannot do (taking away, trading, cutting two bars to match) falls back to fraction bars.
+ * - double: an equivalent-fraction build on a number line shows a second line below, cut into the other fraction's pieces, with a dot
+ *   on that fraction (a double number line).
  */
 export type Problem = { id: string; kind: ProblemKind; target: number; start?: number; other?: number; op?: '+' | '-'; ask?: 'more' | 'less'; set?: ProblemSet; gaps?: number[]; nums?: number[]; shown?: LookShown; parts?: [number, number]; sticks?: boolean; words?: boolean; disks?: boolean
-  den?: number; den2?: number; mixed?: boolean; pick?: boolean; sizes?: [number, number]; way?: number[]; stem?: string; choices?: [string, string, string]; answer?: 0 | 1 | 2; pic?: Scene; rename?: boolean; sign?: boolean; shape?: FSWay; improper?: boolean; noModel?: boolean }
+  den?: number; den2?: number; mixed?: boolean; pick?: boolean; sizes?: [number, number]; way?: number[]; stem?: string; choices?: [string, string, string]; answer?: 0 | 1 | 2; pic?: Scene; rename?: boolean; sign?: boolean; shape?: FSWay; improper?: boolean; noModel?: boolean; double?: boolean }
 /** What a collection's objects are called, one and many. */
 export const lookWord = (look: PileLook | undefined, n = 2) => GROUP_WORDS[look ?? 'counter']?.unit ?? `${look ?? 'counter'}${n === 1 ? '' : 's'}`
 // Voices that sound like a machine or a joke (old Apple voices, eSpeak, compact voices). Never chosen while another English voice exists.
@@ -393,10 +415,10 @@ export const DEFAULT_HINTS: Record<HintKey, string> = {
   tensOnes: 'Look at {n}. The digit on the left tells how many tens. The digit on the right tells how many ones.',
   placeAgain: 'Say {n} slowly. Which places does it have? Give every place its digit, and a zero where there are none.',
   readPlaces: 'Read one place at a time, biggest place first. A place with none gets a zero.',   // for Read it: it never says the number
-  fracCut: 'The bottom number tells how many equal pieces make one whole. Cut the bar into that many pieces.',
+  fracCut: 'The bottom number tells how many equal pieces make one whole. Cut the whole into that many pieces.',
   fracCount: 'The top number tells how many pieces. Count the shaded pieces again.',
   fracName: 'Count the equal pieces in one whole for the bottom number. Count the shaded pieces for the top number.',
-  fracSame: 'Equivalent fractions are the same amount of the same-sized whole. On the bars their ends line up. On a number line they are the same point.',
+  fracSame: 'Equivalent fractions are the same amount of the same-sized whole. On bars their ends line up. On circles they cover the same part. On a number line they are the same point.',
   fracKeep: 'The pieces stay the same size, so the bottom number does not change. Only the number of pieces changes.',
   fracModel: 'Show it on the bars. Then count the pieces you have.',
   fracParts: 'The parts must add back to the whole fraction. Count the pieces in each part.',
@@ -412,7 +434,7 @@ export const DEFAULT_HINTS: Record<HintKey, string> = {
 export const STEP_NAMES = ['Warm-up', 'Show Me', 'Build it together', 'Build it yourself', 'Show what you know'] as const
 
 export const sceneNumber = (s: Scene): number | null =>
-  s.tool === 'CTR' || s.tool === 'LC' ? s.count : s.tool === 'TF' ? s.cells.length : s.tool === 'NL' ? (s.at === null ? null : s.at / (s.den ?? 1)) : s.tool === 'B10' ? (s.thousands ?? 0) * 1000 + s.hundreds * 100 + s.tens * 10 + s.ones : s.tool === 'UT' ? s.tiles.length : s.tool === 'PVC' ? pvcValue(s) : s.tool === 'US' ? Number((s.shaded.length / s.parts).toFixed(2)) : s.tool === 'FB' ? fbPieces(s) / s.den : s.tool === 'FS' ? s.fill.length / s.den : s.marked.length === 1 ? s.marked[0] : null
+  s.tool === 'CTR' || s.tool === 'LC' ? s.count : s.tool === 'TF' ? s.cells.length : s.tool === 'NL' ? (s.at === null ? null : s.at / (s.den ?? 1)) : s.tool === 'B10' ? (s.thousands ?? 0) * 1000 + s.hundreds * 100 + s.tens * 10 + s.ones : s.tool === 'UT' ? s.tiles.length : s.tool === 'PVC' ? pvcValue(s) : s.tool === 'US' ? Number((s.shaded.length / s.parts).toFixed(2)) : s.tool === 'FB' ? fbPieces(s) / s.den : s.tool === 'FS' ? s.fill.length / s.den : s.tool === 'FC' ? fcPieces(s) / s.den : s.marked.length === 1 ? s.marked[0] : null
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : Math.abs(a))
 /**
  * How the amount num/den is written on a number line: a whole number, a fraction (3/4, or the mixed number 1 1/4), or a decimal.
@@ -461,6 +483,7 @@ export function blankScene(tool: ToolCode, target: number): Scene {
     case 'US': return { tool, wholes: Math.max(1, Math.min(US_MAX_WHOLES, Math.ceil(target))), parts: decimalsOf(target) > 1 ? 100 : 10, shaded: [] }
     case 'FB': return fbScene(0, 4, { wholes: Math.ceil(target / 4) })   // with no fraction named, a bar of fourths: `target` counts fourths
     case 'FS': return fsScene(0, 4)
+    case 'FC': return fcScene(0, 4, { wholes: Math.ceil(target / 4) })
   }
 }
 /** The most squares a tile grid has across and down. */
@@ -497,6 +520,7 @@ export function shownScene(tool: ToolCode, n: number): Scene {
     case 'US': return usScene(n, decimalsOf(n) > 1 ? 100 : 10)
     case 'FB': return fbScene(Math.min(16, Math.max(0, Math.round(n))), 4)
     case 'FS': return fsScene(Math.max(0, Math.round(n)), 4)
+    case 'FC': return fcScene(Math.max(0, Math.round(n)), 4)
   }
 }
 /** Number line window: 0-10, 0-20, then the decade or hundred around the number. */
@@ -532,6 +556,7 @@ export function startScene(tool: ToolCode, start: number, target: number): Scene
     case 'US': return usScene(start, 10, Math.ceil(top))
     case 'FB': return fbScene(Math.min(16, Math.max(0, Math.round(start))), 4, { wholes: Math.ceil(top / 4) })
     case 'FS': return fsScene(Math.max(0, Math.round(start)), 4)
+    case 'FC': return fcScene(Math.max(0, Math.round(start)), 4, { wholes: Math.ceil(top / 4) })
   }
 }
 /** Which side a compare problem's right answer is: 0 left, 1 right, 2 the same. */
@@ -644,6 +669,29 @@ export function fbGrouped(a: number, b: number, den: number, can: FBCan[] = []):
   const wa = Math.floor(a / den), wb = Math.floor(b / den), fill = [...Array(wa * den).fill(1), ...Array(wb * den).fill(2), ...Array(a % den).fill(1), ...Array(b % den).fill(2)] as number[]
   return { tool: 'FB', den, wholes: Math.max(1, Math.min(FB_MAX.wholes, Math.ceil(fill.length / den))), fill: fill.slice(0, FB_MAX.wholes * den), ...(wa + wb ? { joined: wa + wb } : {}), ...(can.length ? { can } : {}) }
 }
+/** Circles with the first `a` pieces in the first color, then `b` in the second, each whole cut into `den`. */
+export function fcScene(a: number, den: number, more: { b?: number; wholes?: number; ref?: FCRef; can?: FCCan[] } = {}): FCScene {
+  const d = FB_DENS.find(x => x === den) ?? 4, x = Math.max(0, Math.round(a)), y = Math.max(0, Math.round(more.b ?? 0))
+  const wholes = Math.max(1, Math.min(FC_MAX.wholes, Math.max(Math.round(more.wholes ?? 0), Math.ceil((x + y) / d)))), room = wholes * d
+  return { tool: 'FC', den: d, wholes, fill: Array.from({ length: room }, (_, i) => (i < x ? 1 : i < x + y ? 2 : 0)), ...(more.ref ? { ref: more.ref } : {}), ...(more.can?.length ? { can: more.can } : {}) }
+}
+/**
+ * One change to the circles. add / flip: shade the next empty pieces in the first or second color. remove: clear the last shaded pieces.
+ * toggle: a student's tap on piece `value` (shade it in `color`, or clear it). cut: cut every circle into `value` pieces; pieces that
+ * come out as whole smaller pieces keep their amount and color (2/4 becomes 4/8), and anything else starts empty.
+ */
+export function fcMove(s: FCScene, act: MoveAct | 'toggle', value: number, color: 1 | 2 = 1): FCScene {
+  const v = Math.max(1, Math.round(value)), next = (c: number) => { const fill = [...s.fill]; let left = v; for (let i = 0; i < fill.length && left > 0; i++) if (!fill[i]) { fill[i] = c; left-- } return { ...s, fill } }
+  switch (act) {
+    case 'add': return next(1)
+    case 'flip': return next(2)
+    case 'remove': { const fill = [...s.fill]; let left = v; for (let i = fill.length - 1; i >= 0 && left > 0; i--) if (fill[i]) { fill[i] = 0; left-- } return { ...s, fill } }
+    case 'toggle': return !Number.isInteger(value) || value < 0 || value >= s.fill.length ? s : { ...s, fill: s.fill.map((c, i) => (i === value ? (c ? 0 : color) : c)) }
+    case 'cut': { const to = FB_DENS.find(d => d === value); if (!to || to === s.den) return s
+      return { ...s, den: to, fill: to % s.den === 0 ? s.fill.flatMap(c => Array(to / s.den).fill(c) as number[]) : Array(s.wholes * to).fill(0) as number[] } }
+    default: return s
+  }
+}
 /** A fraction square with the first `n` parts shaded. A way the square cannot be split (thirds corner to corner) becomes side by side. */
 export function fsScene(n: number, den: number, way: FSWay = 'cols', more: { ref?: FSRef; dots?: number; can?: FSCan[] } = {}): FSScene {
   const d = FB_DENS.find(x => x === den) ?? 4, w = fsWays(d).includes(way) ? way : 'cols'
@@ -744,10 +792,10 @@ export function checkRename(p: Problem, typed: [FracTyped | null, FracTyped | nu
   return now[0] > 0 && now[0] === now[1]
 }
 /** The two sides of a fraction compare as scenes, and which is more: 0 left, 1 right, 2 the same amount. */
-export function fractionSides(p: Problem): { left: FBScene; right: FBScene; answer: 0 | 1 | 2; texts: [string, string] } {
+export function fractionSides(p: Problem, tool?: ToolCode): { left: Scene; right: Scene; answer: 0 | 1 | 2; texts: [string, string] } {
   const den = p.den ?? 4, d2 = p.den2 ?? den, b = p.other ?? p.target, sz = p.sizes ?? [100, 100]
-  const x = p.target * d2 * sz[0], y = b * den * sz[1]
-  return { left: fbScene(p.target, den, sz[0] !== 100 ? { size: sz[0] } : {}), right: fbScene(b, d2, sz[1] !== 100 ? { size: sz[1] } : {}), answer: x === y ? 2 : (p.ask === 'less' ? x < y : x > y) ? 0 : 1, texts: p.words ? [fracWords(p.target, den), fracWords(b, d2)] : [fracText(p.target, den), fracText(b, d2)] }
+  const x = p.target * d2 * sz[0], y = b * den * sz[1], circles = tool === 'FC' && sz[0] === sz[1]   // wholes of two sizes are drawn as bars
+  return { left: circles ? fcScene(p.target, den) : fbScene(p.target, den, sz[0] !== 100 ? { size: sz[0] } : {}), right: circles ? fcScene(b, d2) : fbScene(b, d2, sz[1] !== 100 ? { size: sz[1] } : {}), answer: x === y ? 2 : (p.ask === 'less' ? x < y : x > y) ? 0 : 1, texts: p.words ? [fracWords(p.target, den), fracWords(b, d2)] : [fracText(p.target, den), fracText(b, d2)] }
 }
 const barsFor = (pieces: number, den: number) => Math.max(1, Math.min(FB_MAX.wholes, Math.ceil(pieces / den)))
 /** Does a Break apart problem leave both of its two parts to the student? */
@@ -756,12 +804,16 @@ export const partsOpen = (p: Pick<Problem, 'nums' | 'gaps' | 'way'>): boolean =>
 export function fractionScene(p: Problem, tool: ToolCode, guided: boolean): Scene | null {
   const den = p.den ?? 4
   if (p.kind === 'why') return p.pic ?? null
+  if (p.kind === 'compare' && tool === 'FC' && p.sign && !p.pick) return fcScene(p.other ?? p.target, p.den2 ?? den, { ref: { den, n: p.target }, can: ['given'] })
   if (p.kind === 'compare') return p.pick || p.sign ? fbScene(0, 1, { bare: true, rows: [{ n: p.target, den }, { n: p.other ?? p.target, den: p.den2 ?? den }], can: p.pick ? ['recut', 'given'] : ['given'] }) : null
+  if (p.kind === 'parts' && tool === 'FC' && !partsOpen(p) && p.target <= FC_MAX.wholes * den) { const sc = fcScene(0, den, { wholes: barsFor(p.target, den), can: ['given'] }); let i = 0; for (const [k, n] of (p.nums ?? [p.target]).entries()) for (let j = 0; j < n; j++) sc.fill[i++] = k % 2 + 1; return sc }
   if (p.kind === 'parts') return partsOpen(p) ? fbScene(p.target, den, { can: ['split', 'given'] }) : { ...fbScene(0, den, { wholes: barsFor(p.target, den) }), fill: (p.nums ?? [p.target]).flatMap((n, i) => Array(n).fill(i % 2 + 1) as number[]) }
+  // Fraction circles: shade a fraction, read one, or match the first circle's amount (an equivalent fraction).
+  if (tool === 'FC' && (p.kind === 'build' || p.kind === 'read') && !p.improper && p.target <= FC_MAX.wholes * den) return p.kind === 'read' ? fcScene(p.target, den) : fcScene(0, p.pick ? 1 : den, { wholes: barsFor(p.target, den), ...(p.pick ? { can: ['cut'] as FCCan[] } : {}), ...(p.other !== undefined ? { ref: { den: p.den2 ?? den, n: p.other } } : {}) })
   // A fraction of a group: `den` counters, and the red ones are the fraction. A fraction square: read it, or split a square of your own.
   if (tool === 'CTR' && (p.kind === 'build' || p.kind === 'read')) return { tool: 'CTR', count: den, red: p.kind === 'read' ? Math.min(den, p.target) : 0 }
   if (tool === 'FS' && (p.kind === 'build' || p.kind === 'read')) return p.kind === 'read' ? fsScene(p.target, den, p.shape) : fsScene(0, 1, 'cols', { can: ['split'], ...(p.shape ? { ref: fsRef(p.target, den, p.shape) } : {}) })
-  if (tool === 'NL' && (p.kind === 'build' || p.kind === 'read')) return { tool: 'NL', min: 0, max: barsFor(p.target, den) * den, step: 1, at: p.kind === 'read' ? p.target : null, orient: 'h', den, labels: 'ends' }
+  if (tool === 'NL' && (p.kind === 'build' || p.kind === 'read')) { const w = barsFor(p.target, den), d2 = p.den2 ?? den; return { tool: 'NL', min: 0, max: w * den, step: 1, at: p.kind === 'read' ? p.target : null, orient: 'h', den, labels: 'ends', ...(p.kind === 'build' && p.double && p.other !== undefined ? { second: { min: 0, max: w * d2, den: d2, own: true, at: p.other } } : {}) } }
   if (p.kind === 'read') return fbScene(p.target, den, p.mixed || p.improper ? { joined: Math.floor(p.target / den), ...(p.improper ? { can: ['trade', 'given'] as FBCan[] } : {}) } : {})
   if (p.kind === 'build') {
     const can: FBCan[] = [...(p.pick ? ['cut' as const] : []), ...(p.target >= den ? ['trade' as const] : [])]
@@ -775,6 +827,7 @@ export function fractionScene(p: Problem, tool: ToolCode, guided: boolean): Scen
     if (p.op !== '-') return fbScene(0, 1, { wholes: Math.max(1, Math.min(FB_MAX.wholes, Math.floor(A / c) + Math.floor(B / c) + Math.ceil((A % c + B % c) / c))), rows: [{ n: a, den }, { n: b, den: p.den2! }], can: ['recut', 'given', ...(A + B >= c ? ['trade' as const] : [])] })
     return fbScene(a, den, { joined: p.mixed ? Math.floor(a / den) : 0, base: den, rows: [{ n: b, den: p.den2! }], can: ['recut', 'take', 'given', ...more] })
   }
+  if (tool === 'FC' && p.op !== '-' && !p.mixed && a + b <= FC_MAX.wholes * den) return fcScene(guided ? a : 0, den, { wholes: barsFor(a + b, den), can: ['color'] })
   if (p.op !== '-') {
     const bars = Math.max(barsFor(a + b, den), big ? Math.floor(a / den) + Math.floor(b / den) + Math.ceil((a % den + b % den) / den) : 0), can: FBCan[] = ['color', ...(a + b >= den ? ['trade' as const] : [])]
     if (!guided) return fbScene(0, den, { wholes: bars, can })
@@ -791,6 +844,9 @@ export function fractionPrompt(p: Problem, tool: ToolCode): string {
   if (p.kind === 'compare' && p.words) return `Which part is ${p.ask === 'less' ? 'smaller' : 'bigger'}: ${fracWords(p.target, den)} or ${fracWords(p.other ?? p.target, p.den2 ?? den)}?`
   if ((p.kind === 'build' || p.kind === 'read') && tool === 'CTR') return p.kind === 'read' ? 'What fraction of the group is red?' : `Make ${f} of the group red. Tap a counter to flip it.`
   if ((p.kind === 'build' || p.kind === 'read') && tool === 'FS') return p.kind === 'read' ? 'What fraction of the square is shaded?' : p.shape ? `The first square shows ${f}. Split the second square into ${names} a different way. Then shade ${f}.` : `Split the square into ${names}. Then shade ${f}.`
+  if (tool === 'FC' && p.kind === 'read' && !p.improper) return p.mixed ? 'What mixed number do the circles show?' : 'What fraction of the circle is shaded?'
+  if (tool === 'FC' && p.kind === 'build') return p.other !== undefined ? `The first circle shows ${fracText(p.other, p.den2 ?? den)}. Shade the same amount on the circle cut into ${names}.` : p.pick ? `Show ${f}. Cut the circle into equal ${p.words ? 'parts' : 'pieces'} first.` : `Show ${f}. Tap pieces of the circle to shade them.`
+  if (tool === 'NL' && p.kind === 'build' && p.double && p.other !== undefined) return `The dot on the bottom number line is on ${fracText(p.other, p.den2 ?? den)}. Put the marker on the same point on the line cut into ${names}.`
   if (p.kind === 'read' && p.improper) return `Write ${fracText(p.target, den, true)} as a fraction. Cut each whole into ${names} and count every piece.`
   if (p.kind === 'compare' && p.sign) return `Which symbol makes this true?${p.pick ? ' Cut the bars into same-sized pieces to check.' : ''}`
   if (p.kind === 'compare') return p.sizes && p.sizes[0] !== p.sizes[1] ? `Look at the two wholes. Which shaded part is ${p.ask === 'less' ? 'less' : 'more'}?` : `Which is ${p.ask === 'less' ? 'less' : 'more'}? Or are they equal?`
@@ -808,6 +864,10 @@ export function fractionCoach(p: Problem, tool: ToolCode): string | null {
   if (p.kind === 'compare' && p.words) return 'Both bars are the same whole. Which bar is cut into more equal parts?'
   if ((p.kind === 'build' || p.kind === 'read') && tool === 'CTR') return 'The bottom number is how many counters are in the whole group. The top number is how many are red.'
   if ((p.kind === 'build' || p.kind === 'read') && tool === 'FS') return p.kind === 'build' && p.shape ? 'Use the same number of equal parts. Only the way they are cut changes.' : 'The bottom number is how many equal parts make the whole square. The top number is how many are shaded.'
+  if (tool === 'FC' && p.kind === 'build') return p.other !== undefined ? 'Shade pieces until the same part of the circle is covered.' : p.pick ? 'The bottom number tells how many equal pieces to cut. The top number tells how many to shade.' : `Each piece is 1/${den}. Count as you shade: 1/${den}, 2/${den}…`
+  if (tool === 'FC' && p.kind === 'compare') return 'Both circles are the same whole. Look at how much of each circle is shaded.'
+  if (tool === 'FC' && p.kind === 'fact' && p.op !== '-' && !p.mixed && !p.noModel && !isUnlike(p)) return `${fracText(a, den)} is on the circle. Shade ${fracText(b, den)} in the other color. The pieces are all ${names}, so count them together.`
+  if (tool === 'NL' && p.kind === 'build' && p.double) return 'The two lines are the same length. Find the mark right above the dot.'
   if (p.kind === 'read' && p.improper) return `1 whole is the same as ${den}/${den}. Cut each whole, then count all the ${names}.`
   if (p.kind === 'fact' && p.noModel) return isUnlike(p) ? `Picture the bars. The pieces are not the same size yet, so first write both fractions with same-sized pieces.${p.mixed ? ' Then work with the wholes and the pieces.' : ''}`
     : p.mixed ? `Picture the bars. Work with the wholes, then the pieces. ${den}/${den} make 1 whole.` : `Picture the bars. The pieces are all ${names}, so the bottom number stays ${den}. ${p.op === '-' ? 'Subtract' : 'Add'} the top numbers.`
@@ -827,6 +887,7 @@ export function checkFractionBuild(scene: Scene, p: Problem): { right: boolean; 
   const den = p.den ?? 4, same = p.other !== undefined
   if (scene.tool === 'NL') return { right: scene.at === p.target && (scene.den ?? 1) === den, hint: same ? 'fracSame' : 'countJumps' }
   if (scene.tool === 'CTR') return { right: scene.count === den && scene.red === p.target, hint: 'fracGroup' }
+  if (scene.tool === 'FC') return scene.den !== den ? { right: false, hint: same ? 'fracSame' : 'fracCut' } : { right: fcPieces(scene) === p.target, hint: same ? 'fracSame' : 'fracCount' }
   // A fraction square: the right number of equal parts, the right number shaded, and not split the way the first square is.
   if (scene.tool === 'FS') return scene.den !== den ? { right: false, hint: 'fracCut' } : scene.fill.length !== p.target ? { right: false, hint: 'fracCount' } : { right: !(scene.ref && scene.ref.den === scene.den && scene.ref.way === scene.way), hint: 'fracShape' }
   if (scene.tool !== 'FB') return { right: false, hint: 'recount' }
@@ -1005,6 +1066,7 @@ export function applyMove(scene: Scene, m: Move): Scene {
     }
     case 'FB': return fbMove(scene, m.act, m.value)
     case 'FS': return fsMove(scene, m.act, m.value)
+    case 'FC': return fcMove(scene, m.act, m.value)
     case 'UT': {
       // Adding puts tiles on the next empty squares, the outlined rectangle first, across each row; taking away lifts the last ones put down.
       if (m.act === 'remove') { const tiles = scene.tiles.slice(0, Math.max(0, scene.tiles.length - Math.max(1, m.value))), tint = Object.fromEntries(Object.entries(scene.tint ?? {}).filter(([k]) => tiles.includes(Number(k)))); const { tint: _t, ...rest } = scene; void _t; return { ...rest, tiles, ...(Object.keys(tint).length ? { tint } : {}) } }
@@ -1028,6 +1090,7 @@ export const MOVE_OPTIONS: Record<ToolCode, Array<[MoveAct, string]>> = {
   US: [['say', 'Just the caption'], ['add', 'Shade parts'], ['remove', 'Unshade parts']],
   FB: [['say', 'Just the caption'], ['add', 'Add pieces'], ['flip', 'Add pieces in the second color'], ['remove', 'Cross out pieces (take away)'], ['drop', 'Cross out wholes (take away)'], ['trade', 'Trade a full bar of pieces for 1 whole'],
     ['cut', 'Cut: 0 cuts one whole back into pieces; 4 cuts every bar into 4 pieces; 104 only the first fraction’s bar, 204 only the second'], ['join', 'Put the two fractions’ pieces together on one bar'], ['mark', 'Split into two parts after this many pieces'], ['jump', 'Cover the bars (1), for working with numbers only; 0 shows them again']],
+  FC: [['say', 'Just the caption'], ['add', 'Shade pieces'], ['flip', 'Shade pieces in the second color'], ['remove', 'Clear pieces'], ['cut', 'Cut every circle into this many pieces (2/4 cut into 8 stays the same amount: 4/8)']],
   FS: [['say', 'Just the caption'], ['cut', 'Split the square: 4 is four parts side by side, 104 top to bottom, 204 in two rows, 304 corner to corner'], ['jump', 'Split the same parts the next way'], ['add', 'Shade parts'], ['remove', 'Unshade parts'], ['mark', 'Lay a grid of small squares over the square (4 is 4 by 4; 0 takes it off)']],
 }
 
@@ -1086,7 +1149,7 @@ export function skillActivity(s: Pick<DraftSkill, 'code' | 'name' | 'categoryCod
   }
   return null
 }
-const PLAN_FIRST_TOOLS = new Set(['B10', 'UT', 'PVC', 'US', 'FB', 'FS'])
+const PLAN_FIRST_TOOLS = new Set(['B10', 'UT', 'PVC', 'US', 'FB', 'FS', 'FC'])
 export function lessonFit(s: Pick<DraftSkill, 'code' | 'name' | 'levelNo' | 'categoryCode' | 'tools'>): LessonFit {
   // A skill whose family has been planned (it has a recipe) knows its own tools and activities, so it is ready once any tool it lists is built.
   if (skillRecipe(s) && s.tools.some(isBuiltTool)) return { ready: true }
@@ -1115,7 +1178,7 @@ export function fitLabel(f: LessonFit, toolName: (code: string) => string): stri
  */
 export const SECTION_OVER = 6
 export const LEVEL_SECTIONS: Record<string, { name: string; from: number }[]> = {
-  FR3: [{ name: 'What a fraction is', from: 1 }, { name: 'Groups and number lines', from: 5 }, { name: 'The same whole', from: 8 }, { name: 'Compare', from: 11 }],
+  FR3: [{ name: 'What a fraction is', from: 1 }, { name: 'Groups and number lines', from: 5 }, { name: 'The same whole', from: 8 }, { name: 'Equivalent fractions', from: 10 }, { name: 'Compare', from: 13 }],
   FR4: [{ name: 'Mixed numbers', from: 1 }, { name: 'Same amount, different amount', from: 4 }, { name: 'Add and subtract fractions', from: 7 }, { name: 'Add and subtract mixed numbers', from: 12 }, { name: 'Without models', from: 16 }],
   FR5: [{ name: 'Add and subtract fractions', from: 1 }, { name: 'Add and subtract mixed numbers', from: 6 }, { name: 'Without models', from: 8 }, { name: 'Multiply and divide', from: 10 }],
 }
@@ -1131,7 +1194,7 @@ export const sectionOf = (category: string, level: number, order: number): strin
 export const skillTool = (tools: string[]): ToolCode => (tools.find(isBuiltTool) as ToolCode | undefined) ?? 'TF'
 /** A tool that can show numbers in this range (ten frames stop at 20, counters and cubes at 30). */
 export function toolFor(tools: string[], hi: number): ToolCode {
-  const ok = tools.filter(isBuiltTool).filter(t => (t === 'TF' ? hi <= 20 : t === 'CTR' || t === 'LC' ? hi <= 30 : t === 'UT' ? hi <= 100 : t !== 'US' && t !== 'FB' && t !== 'FS')) as ToolCode[]
+  const ok = tools.filter(isBuiltTool).filter(t => (t === 'TF' ? hi <= 20 : t === 'CTR' || t === 'LC' ? hi <= 30 : t === 'UT' ? hi <= 100 : t !== 'US' && t !== 'FB' && t !== 'FS' && t !== 'FC')) as ToolCode[]
   return ok[0] ?? (hi <= 20 ? 'TF' : hi <= 120 ? 'HB' : 'NL')
 }
 function spread(lo: number, hi: number, k: number, seed: number) {
@@ -1332,7 +1395,7 @@ export function skillRecipe(s: Pick<DraftSkill, 'name' | 'categoryCode'>): Recip
       : /^compare fractions with the same denominator$/.test(n) ? 'cDen' : /^compare fractions with the same numerator$/.test(n) ? 'cNum' : /^mixed numbers: wholes and pieces/.test(n) ? 'mName' : /^change a mixed number to a fraction/.test(n) ? 'mToFrac'
       : /^add and subtract fractions without models: same/.test(n) ? 'nAdd' : /^add and subtract mixed numbers without models: same/.test(n) ? 'nMix' : /^add and subtract fractions without models: different/.test(n) ? 'nUnlike' : /^add and subtract mixed numbers without models: different/.test(n) ? 'nUnlikeMix' : null
     if (more) return more
-    return /^unit fractions/.test(n) ? 'fUnit' : /build a fraction from unit fractions/.test(n) ? 'fSum' : /same-sized wholes/.test(n) ? 'fWholes' : /^equivalent fractions with models/.test(n) ? 'fEquiv'
+    return /^unit fractions/.test(n) ? 'fUnit' : /build a fraction from unit fractions/.test(n) ? 'fSum' : /same-sized wholes/.test(n) ? 'fWholes' : /^equivalent fractions (with models|on fraction strips)/.test(n) ? 'fEquiv' : /^equivalent fractions on fraction circles/.test(n) ? 'fEquivC' : /^equivalent fractions on a double number line/.test(n) ? 'fEquivN'
       : /^fractions past one whole|^change a fraction past one whole/.test(n) ? 'fPast' : /^break apart a fraction/.test(n) ? 'fBreak' : /^decide if two fractions are equivalent/.test(n) ? 'fDecide'
       : /^add fractions with same-sized pieces/.test(n) ? 'fAdd' : /^add fractions past one whole/.test(n) ? 'fAddPast' : /^subtract fractions with same-sized pieces/.test(n) ? 'fSub' : /^subtract a fraction from a whole/.test(n) ? 'fSubWhole' : /benchmarks/.test(n) ? 'fBench'
       : /^compare fractions with different numerators/.test(n) ? 'fCompare' : /^add fractions with different-sized pieces: cut one/.test(n) ? 'uAdd1' : /^subtract fractions with different-sized pieces: cut one/.test(n) ? 'uSub1'
@@ -1450,7 +1513,10 @@ export const FRACTION_RECIPES = ['fUnit', 'fSum', 'fWholes', 'fEquiv', 'fPast', 
   // way, on fraction squares · cDen, cNum = comparing with the same denominator, then the same numerator · mName = mixed numbers ·
   // mToFrac = a mixed number as a fraction · nAdd, nMix (Grade 4) and nUnlike, nUnlikeMix (Grade 5) = adding and subtracting without
   // models: the bars come back only after a miss.
-  'gParts', 'fSize', 'fGroup', 'fShapes', 'cDen', 'cNum', 'mName', 'mToFrac', 'nAdd', 'nMix', 'nUnlike', 'nUnlikeMix'] as const
+  'gParts', 'fSize', 'fGroup', 'fShapes', 'cDen', 'cNum', 'mName', 'mToFrac', 'nAdd', 'nMix', 'nUnlike', 'nUnlikeMix',
+  // Equivalent fractions has its own section (Kennady, December 1, 2026), one lesson to a model: fEquiv on fraction strips, fEquivC on
+  // fraction circles, fEquivN on a double number line. Circles are also the Build it yourself tool of the lessons that name, compare and add.
+  'fEquivC', 'fEquivN'] as const
 export type FractionRecipe = typeof FRACTION_RECIPES[number]
 const isFractionRecipe = (r: Recipe): r is FractionRecipe => (FRACTION_RECIPES as readonly string[]).includes(r)
 /** The two sentences she asked for, and the endings students choose between. */
@@ -1464,6 +1530,8 @@ function fq(pos: number, prompt: string, right: string, wrongA: string, wrongB: 
 }
 /** A number line from 0 to 1 cut into `den` pieces, with the marker on `at` pieces and only the ends labelled. */
 const fLine = (den: number, at: number | null): Scene => ({ tool: 'NL', min: 0, max: den, step: 1, at, orient: 'h', den, labels: 'ends' })
+/** A double number line for equivalent fractions: the top line is cut into `den` pieces, the bottom into `d2` with a dot on n/d2. */
+const dLine = (den: number, d2: number, n: number, at: number | null, labelled = false): Scene => ({ tool: 'NL', min: 0, max: den, step: 1, at, orient: 'h', den, labels: labelled ? 'all' : 'ends', second: { min: 0, max: d2, den: d2, own: true, at: n } })
 /** Two bars to compare: the top one is `ref`. */
 const twoBars = (n: number, den: number, ref: FBRef, size?: number) => fbScene(n, den, { ref, ...(size ? { size } : {}) })
 /** Fractions on bars of their own, with no answer bar: two fractions to compare. */
@@ -1478,6 +1546,7 @@ function fractionBank(recipe: FractionRecipe): Item[] {
   const group = 'The bottom number is how many are in the whole group. The top number is how many are red.', grp = (count: number, red: number): Scene => ({ tool: 'CTR', count, red })
   const shape = 'Each square is the same-sized whole, cut into the same number of equal parts. So each part is the same amount.'
   const sameDen = 'The pieces are the same size, so count the pieces. More pieces is more.', sameNum = 'The top numbers are the same, so look at the size of the pieces. A smaller bottom number means bigger pieces.'
+  const samePoint = 'Fractions at the same point on the number line are the same amount.'
   const mix = 'Count the whole bars first. Then name the pieces that are left.', rename = 'The pieces are not the same size. Write both fractions with the same bottom number first.'
   switch (recipe) {
     case 'fUnit': return [
@@ -1503,7 +1572,7 @@ function fractionBank(recipe: FractionRecipe): Item[] {
       fq(2, 'When can you compare two fractions by looking at their numbers?', 'When they are parts of same-sized wholes', 'Always', 'Only when both are 1/2', same)]
     case 'fEquiv': return [
       fq(0, 'The top bar shows 1/2. Which fraction of the bottom bar is the same amount?', '3/6', '1/6', '2/6', 'Shade sixths until the bars line up.', twoBars(0, 6, { den: 2, n: 1 })),
-      fq(1, 'The marker is on 2/4. Which fraction names the same point?', '1/2', '1/4', '2/2', 'The same point on the number line is the same amount.', fLine(4, 2)),
+      fq(1, 'The top bar shows 2/4. Which fraction of the bottom bar is the same amount?', '1/2', '2/2', '1/4', 'Shade halves until the bars line up.', twoBars(0, 2, { den: 4, n: 2 })),
       fq(2, 'Which fraction is equivalent to 3/4?', '6/8', '3/8', '4/3', 'Cut each fourth in two. 3 pieces become 6, and 4 pieces become 8.'),
       fq(0, 'Two fractions are equivalent when…', 'they are the same amount of the same-sized whole', 'they have the same top number', 'they have the same bottom number', same),
       fq(1, 'The top bar shows 1/3. Which fraction of the bottom bar is the same amount?', '2/6', '1/6', '3/6', 'Shade sixths until the bars line up.', twoBars(0, 6, { den: 3, n: 1 })),
@@ -1648,6 +1717,20 @@ function fractionBank(recipe: FractionRecipe): Item[] {
       fq(1, '3 1/3 − 1 1/6 = ?', '2 1/6', '2 1/3', '1 1/6', '3 1/3 is 3 2/6. Then take wholes from wholes and pieces from pieces.'),
       fq(2, '2 1/6 − 1/2 = ?', '1 4/6', '2 1/4', '1 2/6', '1/2 is 3/6. There is only 1/6, so cut 1 whole into 6/6 first.'),
       fq(0, '2 1/4 − 2/4: there are not enough fourths. So I…', 'cut 1 whole into 4/4', 'take away only 1/4', 'add 2/4 instead', 'Cutting a whole gives more pieces of the same size.')]
+    case 'fEquivC': return [
+      fq(0, 'The first circle shows 1/2. Which fraction of the second circle is the same amount?', '3/6', '1/6', '2/6', 'Shade sixths until the same part of the circle is covered.', fcScene(0, 6, { ref: { den: 2, n: 1 } })),
+      fq(1, 'Are 1/3 and 2/6 equivalent?', 'Yes. They cover the same amount of the circle.', 'No. 2/6 is more, because 2 is more than 1.', 'No. 1/3 is more, because thirds are bigger.', same, fcScene(2, 6, { ref: { den: 3, n: 1 } })),
+      fq(2, 'Which fraction is equivalent to 3/4?', '6/8', '3/8', '4/3', 'Cut each fourth in two. 3 pieces become 6, and 4 pieces become 8.'),
+      fq(0, 'Two fractions are equivalent when…', 'they are the same amount of the same-sized whole', 'they have the same top number', 'they have the same bottom number', same),
+      fq(1, 'The first circle shows 1/4. Which fraction of the second circle is the same amount?', '2/8', '1/8', '4/8', 'Shade eighths until the same part of the circle is covered.', fcScene(0, 8, { ref: { den: 4, n: 1 } })),
+      fq(2, 'Which fraction is equivalent to 1/2?', '4/8', '1/8', '2/8', 'Half of 8 pieces is 4 pieces.')]
+    case 'fEquivN': return [
+      fq(0, 'The dot on the bottom line is on 1/2. Which fraction on the top line is the same point?', '2/4', '1/4', '3/4', samePoint, dLine(4, 2, 1, null, true)),
+      fq(1, 'The marker is on 2/4. Which fraction names the same point?', '1/2', '1/4', '2/2', samePoint, fLine(4, 2)),
+      fq(2, 'The dot on the bottom line is on 1/3. Which fraction on the top line is the same point?', '2/6', '1/6', '3/6', samePoint, dLine(6, 3, 1, null, true)),
+      fq(0, 'Two fractions are equivalent when…', 'they are the same point on the number line', 'they have the same top number', 'they have the same bottom number', samePoint),
+      fq(1, 'The dot on the bottom line is on 3/4. Which fraction on the top line is the same point?', '6/8', '3/8', '4/8', samePoint, dLine(8, 4, 3, null, true)),
+      fq(2, 'On a line cut into eighths, which mark is the same point as 1/2?', '4/8', '2/8', '1/8', 'Half of 8 jumps is 4 jumps.')]
     case 'gParts': return [
       fq(0, 'One bar is cut into 2 equal parts. A same-sized bar is cut into 4 equal parts. Which parts are bigger?', 'The parts of the bar cut into 2', 'The parts of the bar cut into 4', 'They are the same size', moreParts),
       fq(1, 'Which is bigger: one fourth or one eighth of the same bar?', 'One fourth', 'One eighth', 'They are the same size', moreParts, twoBars(1, 8, { den: 4, n: 1 })),
@@ -1761,13 +1844,14 @@ function fractionLesson(recipe: FractionRecipe): Pick<LessonSteps, 'showMe' | 't
   const nu = (a: number, da: number, op: '+' | '-', b: number, db: number, more: U = {}): Problem => ({ ...u(a, da, op, b, db, more), noModel: true })
   const imp = (target: number, den: number) => P({ kind: 'read', target, den, improper: true }), grp = (count: number, red: number): Scene => ({ tool: 'CTR', count, red })
   const sq = (kind: 'build' | 'read', target: number, den: number, shape: FSWay) => P({ kind, target, den, shape })
+  const dn = (other: number, den2: number, target: number, den: number) => build(target, den, { other, den2, double: true })
   const out = (tool: ToolCode, start: Scene, moves: Move[], together: Problem[], yourself: Problem[], second: ToolCode = 'FB', first?: ToolCode) => ({ showMe: { tool, start, moves, readAloud: true }, together: { tool: first ?? (second === 'NL' && tool === 'NL' ? 'NL' as ToolCode : 'FB' as ToolCode), prompts: 'guided' as const, problems: together },
     yourself: { tool: second, problems: yourself }, mastery: { items: fractionBank(recipe).slice(0, 4), passMark: DEFAULT_PASS_MARK } })
   switch (recipe) {
     case 'fUnit': return out('FB', fbScene(0, 1), [say('This bar is one whole.'), m('cut', 4, 'Cut it into 4 equal pieces. Every piece is the same size.'), m('add', 1, 'Shade one piece. It is one of 4 equal pieces.'), say('We write 1/4. We say one fourth.'),
       say('The bottom number, 4, tells how many equal pieces make the whole. The top number, 1, tells how many pieces we have.'), say('A fraction with 1 on top is a unit fraction. It is one piece of the whole.')],
       [build(1, 3, { pick: true }), read(1, 6), build(1, 8, { pick: true }), why('Finish the sentence. 1/4 means the whole is cut into…', '4 equal pieces, and I have one of them', 'one piece, and I have 4 of them', '4 pieces of any size', 1, fbScene(1, 4))],
-      [read(1, 2), build(1, 6, { pick: true }), cmp(1, 3, 1, 6), read(1, 8)])
+      [read(1, 2), build(1, 6, { pick: true }), cmp(1, 3, 1, 6), read(1, 8)], 'FC')
     case 'fSum': return out('FB', fbScene(0, 4), [say('Let’s build 3/4 from unit fractions. Each piece is 1/4.'), m('add', 1, 'One piece: 1/4.'), m('add', 1, 'Two pieces: 1/4 + 1/4 = 2/4.'), m('add', 1, 'Three pieces: 1/4 + 1/4 + 1/4 = 3/4.'),
       say('3/4 is three pieces of size 1/4. The top number counts the pieces.'), say('A fraction is a sum of unit fractions: 3/4 = 1/4 + 1/4 + 1/4.')],
       [build(2, 3), parts(8, [1, 1, 1], [2]), why('Finish the sentence. 3/4 is the same as 1/4 + 1/4 + 1/4 because…', '3/4 is three pieces, and each piece is 1/4', 'the 3 and the 4 are added together', 'fourths are bigger than thirds', 2, fbScene(3, 4)), parts(6, [1, 1, 1, 1], [2, 3])],
@@ -1780,7 +1864,7 @@ function fractionLesson(recipe: FractionRecipe): Pick<LessonSteps, 'showMe' | 't
     case 'fEquiv': return out('FB', twoBars(0, 4, { den: 2, n: 1 }), [say('The top bar shows 1/2. The bottom bar is the same whole, cut into fourths.'), m('add', 1, '1/4 is not as long as 1/2.'), m('add', 1, '2/4 lines up with 1/2.'),
       say('1/2 and 2/4 are the same amount of the same-sized whole. They are equivalent fractions: 1/2 = 2/4.'), m('cut', 8, 'Cut each fourth in two. Now 4/8 are shaded, and it still lines up.'), say('1/2 = 2/4 = 4/8. The pieces got smaller, so it takes more of them to make the same amount.')],
       [same(1, 2, 3, 6), same(1, 3, 2, 6), cmp(2, 4, 4, 8), why('Finish the sentence. 1/2 and 2/4 are equivalent because…', 'they are the same amount of the same-sized whole', 'they have the same bottom number', '2 and 4 are both even numbers', 2, twoBars(2, 4, { den: 2, n: 1 }))],
-      [same(1, 2, 2, 4), same(3, 4, 6, 8), same(1, 3, 2, 6), cmp(2, 3, 3, 6)], 'NL')
+      [same(1, 2, 2, 4), same(3, 4, 6, 8), same(1, 3, 2, 6), cmp(2, 3, 3, 6)])
     case 'fPast': return out('FB', fbScene(0, 4, { wholes: 2 }), [say('Let’s count fourths past one whole.'), m('add', 1, '1/4'), m('add', 1, '2/4'), m('add', 1, '3/4'), m('add', 1, '4/4. The bar is full. 4/4 is 1 whole.'), m('add', 1, 'One more piece: 5/4.'),
       m('trade', 0, 'Trade the 4/4 for 1 whole.'), say('5/4 is the same as 4/4 + 1/4, which is 1 1/4.')],
       [build(5, 3), parts(4, [4, 3], [1], { mixed: true }), read(8, 6, true), why('Finish the sentence. 5/4 is more than 1 whole because…', '4/4 make 1 whole, and there is 1/4 more', '5 is more than 4, so it is 5 wholes', 'fourths are bigger than wholes', 0, fbScene(5, 4))],
@@ -1792,11 +1876,11 @@ function fractionLesson(recipe: FractionRecipe): Pick<LessonSteps, 'showMe' | 't
     case 'fDecide': return out('FB', twoBars(0, 6, { den: 3, n: 2 }), [say('Are 2/3 and 4/6 equivalent? Line them up on same-sized wholes.'), m('add', 4, 'Shade 4/6 on the bottom bar.'), say('The ends line up. 2/3 and 4/6 are the same amount, so they are equivalent.'),
       say('Each third was cut into 2 equal pieces. 2 pieces became 4, and 3 pieces became 6.'), m('add', 1, '5/6 is longer than 2/3. So 2/3 and 5/6 are not equivalent.')],
       [cmp(2, 4, 3, 6), cmp(3, 4, 5, 8), same(3, 4, 6, 8), why('Finish the sentence. 2/3 and 4/6 are equivalent because…', 'they are the same amount of the same-sized whole', '4 and 6 are bigger than 2 and 3', 'they are both less than 1', 1, twoBars(4, 6, { den: 3, n: 2 }))],
-      [cmp(1, 3, 2, 6), cmp(2, 5, 3, 10), same(2, 5, 4, 10), cmp(4, 6, 6, 8, 'less')])
+      [cmp(1, 3, 2, 6), cmp(2, 5, 3, 10), same(2, 5, 4, 10), cmp(4, 6, 6, 8, 'less')], 'FC')
     case 'fAdd': return out('FB', fbScene(0, 8), [say('Let’s add 2/8 + 3/8.'), m('add', 2, 'Here is 2/8.'), m('flip', 3, 'Add 3/8 more, in another color.'), say('The pieces are all eighths, so I can count them together: 5 pieces.'),
       say('2/8 + 3/8 = 5/8. The 8 stays the same, because the pieces are still eighths.'), say('I need same-sized pieces to add fractions because I can only count pieces together when they are the same size.')],
       [fact(1, '+', 2, 4), fact(3, '+', 2, 6), why(WHY_PIECES, PIECES_END[0], PIECES_END[1], PIECES_END[2], 1, fbScene(2, 8, { b: 3 })), fact(2, '+', 2, 5)],
-      [fact(3, '+', 4, 8), fact(1, '+', 1, 3), fact(4, '+', 5, 10), fact(5, '+', 6, 12)])
+      [fact(3, '+', 4, 8), fact(1, '+', 1, 3), fact(4, '+', 5, 10), fact(5, '+', 6, 12)], 'FC')
     case 'fAddPast': return out('FB', fbScene(0, 4, { wholes: 2 }), [say('Let’s add 3/4 + 2/4.'), m('add', 3, 'Here is 3/4.'), m('flip', 2, 'Add 2/4 more. The first bar fills up, and one piece goes on the next bar.'), say('3/4 + 2/4 = 5/4. That is more than one whole.'),
       m('trade', 0, '4/4 make 1 whole. Trade them.'), say('5/4 is the same as 4/4 + 1/4, which is 1 1/4. So 3/4 + 2/4 = 1 1/4.')],
       [fact(2, '+', 2, 3, true), parts(6, [6, 1], [1], { mixed: true }), fact(5, '+', 6, 8, true), why('Finish the sentence. 5/4 is the same as 1 1/4 because…', '4/4 make 1 whole, and 1/4 is left', '5 and 4 make 1', 'the 5 becomes a 1', 2, fbScene(5, 4, { joined: 1 }))],
@@ -1862,6 +1946,15 @@ function fractionLesson(recipe: FractionRecipe): Pick<LessonSteps, 'showMe' | 't
       m('cut', 0, 'Cut 1 whole into fourths. Now there are 1 whole and 5/4.'), m('remove', 2, 'Take away 2/4.'), say('1 whole and 3/4 are left. 2 1/4 − 1/2 = 2 1/4 − 2/4 = 1 3/4.')],
       [u(5, 2, '-', 5, 4, MR), u(10, 3, '-', 7, 6, MR), why('Finish the sentence. To subtract 2 1/4 − 1/2, first I…', 'cut the half into fourths so the pieces are the same size', 'take 1 away from 2', 'cut every whole into halves', 0, fbScene(9, 4, { joined: 2, base: 4, rows: [{ n: 1, den: 2 }] })), u(13, 6, '-', 1, 2, MR)],
       [u(11, 4, '-', 3, 2, MR), u(9, 4, '-', 3, 2, MR), u(7, 2, '-', 5, 3, M), u(7, 3, '-', 1, 2, M)])
+    // ---- Equivalent fractions on the other two models (Kennady, December 1, 2026: "fraction strips, fraction circles, and double number lines").
+    case 'fEquivC': return out('FC', fcScene(0, 4, { ref: { den: 2, n: 1 } }), [say('The first circle shows 1/2. The second circle is the same whole, cut into fourths.'), m('add', 1, '1/4 covers less of the circle than 1/2.'), m('add', 1, '2/4 covers the same part of the circle as 1/2.'),
+      say('1/2 and 2/4 are the same amount of the same-sized whole. They are equivalent fractions: 1/2 = 2/4.'), m('cut', 8, 'Cut each fourth in two. Now 4/8 are shaded, and it still covers the same part.'), say('1/2 = 2/4 = 4/8. The pieces got smaller, so it takes more of them to cover the same amount.')],
+      [same(1, 2, 3, 6), same(1, 3, 2, 6), sg(2, 4, 4, 8), why('Finish the sentence. 1/2 and 2/4 are equivalent because…', 'they cover the same amount of the same-sized circle', 'they have the same bottom number', '2 and 4 are both even numbers', 2, fcScene(2, 4, { ref: { den: 2, n: 1 } }))],
+      [same(1, 2, 2, 4), same(3, 4, 6, 8), same(2, 3, 4, 6), sg(2, 3, 3, 6)], 'FC', 'FC')
+    case 'fEquivN': return out('NL', dLine(4, 2, 1, null, true), [say('Here are two number lines. They are the same length, from 0 to 1.'), say('The bottom line is cut into halves. The dot is on 1/2.'), m('jump', 1, 'The top line is cut into fourths. 1/4 is not as far as 1/2.'), m('jump', 2, '2/4 is the same point as 1/2.'),
+      say('1/2 and 2/4 are the same point on the number line, so they are equivalent: 1/2 = 2/4.'), say('The line with more pieces needs more jumps to reach the same point.')],
+      [dn(1, 2, 3, 6), dn(1, 3, 2, 6), dn(3, 4, 6, 8), why('Finish the sentence. 1/2 and 2/4 are equivalent because…', 'they are the same point on the number line', '2/4 has bigger numbers', 'they are both less than 1', 1, dLine(4, 2, 1, 2, true))],
+      [dn(1, 2, 2, 4), dn(2, 3, 4, 6), same(1, 2, 4, 8), same(1, 4, 2, 8)], 'NL')
     // ---- One Fractions climb (plan agreed with Kennady, December 1, 2026, from her list).
     case 'gParts': return out('FB', fbScene(0, 1), [say('This bar is one whole.'), m('cut', 2, 'Cut it into 2 equal parts. Each part is one half.'), m('cut', 4, 'Cut it into 4 equal parts. Each part is one fourth. The parts got smaller.'),
       m('cut', 8, 'Cut it into 8 equal parts. Each part is one eighth. They are smaller again.'), say('The whole did not change. More equal parts means smaller parts.'), say('Fewer equal parts means bigger parts. One half is bigger than one fourth. One fourth is bigger than one eighth.')],
@@ -1870,7 +1963,7 @@ function fractionLesson(recipe: FractionRecipe): Pick<LessonSteps, 'showMe' | 't
     case 'fSize': return out('FB', twoBars(0, 4, { den: 2, n: 1 }), [say('The top bar is cut into 2 equal pieces. 1/2 is one of them.'), m('add', 1, 'The bottom bar is the same whole, cut into 4 equal pieces. 1/4 is one of them.'),
       say('1/4 is smaller than 1/2. The whole is cut into more pieces, so each piece is smaller.'), say('The bottom number tells how many equal pieces the whole is cut into.'), say('A bigger bottom number means smaller pieces. A smaller bottom number means bigger pieces.'), say('So 1/8 is smaller than 1/4, and 1/4 is smaller than 1/2.')],
       [cmp(1, 3, 1, 6), sg(1, 4, 1, 8), why('Finish the sentence. 1/8 is smaller than 1/4 because…', 'the whole is cut into more pieces, so each piece is smaller', '8 is smaller than 4', 'eighths are bigger pieces than fourths', 2, twoRows([{ n: 1, den: 4 }, { n: 1, den: 8 }])), cmp(1, 6, 1, 2, 'less')],
-      [sg(1, 3, 1, 2), cmp(1, 4, 1, 3), why('Which list goes from the smallest piece to the biggest?', '1/8, 1/4, 1/2', '1/2, 1/4, 1/8', '1/4, 1/8, 1/2', 1), sg(1, 6, 1, 8)])
+      [sg(1, 3, 1, 2), cmp(1, 4, 1, 3), why('Which list goes from the smallest piece to the biggest?', '1/8, 1/4, 1/2', '1/2, 1/4, 1/8', '1/4, 1/8, 1/2', 1), sg(1, 6, 1, 8)], 'FC')
     case 'fGroup': return out('CTR', grp(4, 0), [say('Here is a group of 4 counters. The whole group is one whole.'), m('flip', 1, 'Flip 1 counter to red. 1 of the 4 counters is red. That is 1/4 of the group.'), m('flip', 2, 'Now 2 of the 4 are red: 2/4 of the group.'), m('flip', 3, 'Now 3 of the 4 are red: 3/4 of the group.'),
       say('The bottom number, 4, is how many counters are in the whole group. The top number, 3, is how many are red.'), say('3/4 of the group is red. 1/4 of the group is yellow.')],
       [read(3, 4), build(2, 6), read(5, 8), why('Finish the sentence. 3/4 of the group is red because…', 'there are 4 counters in the whole group, and 3 of them are red', 'there are 3 counters in the whole group', '4 of the counters are red', 0, grp(4, 3))],
@@ -1883,11 +1976,11 @@ function fractionLesson(recipe: FractionRecipe): Pick<LessonSteps, 'showMe' | 't
     case 'cDen': return out('FB', twoBars(0, 8, { den: 8, n: 3 }), [say('The top bar shows 3/8.'), m('add', 5, 'The bottom bar shows 5/8. It is the same-sized whole.'), say('Both bars are cut into eighths, so the pieces are the same size.'), say('Count the pieces. 5 pieces is more than 3 pieces.'),
       say('5/8 is more than 3/8. We write 5/8 > 3/8.'), say('When the bottom numbers are the same, the fraction with the bigger top number is more.')],
       [cmp(3, 6, 5, 6), sg(2, 4, 3, 4), why('Finish the sentence. 5/8 is more than 3/8 because…', 'the pieces are the same size, and 5 pieces is more than 3 pieces', '8 is more than 5', 'eighths are bigger than thirds', 1, twoRows([{ n: 5, den: 8 }, { n: 3, den: 8 }])), sg(7, 8, 4, 8)],
-      [sg(2, 3, 1, 3), cmp(4, 8, 6, 8, 'less'), sg(5, 6, 5, 6), sg(3, 4, 1, 4)])
+      [sg(2, 3, 1, 3), cmp(4, 8, 6, 8, 'less'), sg(5, 6, 5, 6), sg(3, 4, 1, 4)], 'FC')
     case 'cNum': return out('FB', twoBars(0, 6, { den: 3, n: 2 }), [say('The top bar shows 2/3.'), m('add', 2, 'The bottom bar shows 2/6. It is the same-sized whole.'), say('Both fractions have 2 pieces. But the pieces are not the same size.'), say('Thirds are bigger than sixths, because the whole is cut into fewer pieces.'),
       say('2 big pieces are more than 2 small pieces. 2/3 is more than 2/6. We write 2/3 > 2/6.'), say('When the top numbers are the same, the fraction with the bigger pieces is more. Bigger pieces have the smaller bottom number.')],
       [cmp(2, 3, 2, 6), sg(3, 4, 3, 8), why('Finish the sentence. 2/3 is more than 2/6 because…', 'both have 2 pieces, and thirds are bigger than sixths', '3 is less than 6, so 2/3 is less', 'sixths are bigger than thirds', 2, twoRows([{ n: 2, den: 3 }, { n: 2, den: 6 }])), sg(2, 6, 2, 4)],
-      [sg(3, 8, 3, 6), cmp(2, 4, 2, 8, 'less'), sg(5, 8, 5, 6), sg(3, 4, 3, 6)])
+      [sg(3, 8, 3, 6), cmp(2, 4, 2, 8, 'less'), sg(5, 8, 5, 6), sg(3, 4, 3, 6)], 'FC')
     case 'mName': return out('FB', fbScene(8, 4, { wholes: 3, joined: 2 }), [say('Here are 2 whole bars.'), m('add', 3, 'Here are 3 more pieces. Each piece is 1/4.'), say('2 wholes and 3/4. We write 2 3/4. We say two and three fourths.'), say('A mixed number has a whole number and a fraction. The wholes come first, then the pieces.'),
       say('2 3/4 is more than 2 and less than 3.')],
       [read(7, 4, true), build(5, 3, { mixed: true }), why('Finish the sentence. In 2 1/3, the 2 tells me…', 'there are 2 wholes', 'there are 2 pieces', 'the whole is cut into 2 pieces', 1, fbScene(7, 3, { joined: 2 })), read(13, 6, true)],
@@ -2257,7 +2350,7 @@ export function validateScene(v: unknown): Scene {
       if (v.labels !== undefined) out.labels = (['all', 'ends', 'none', 'typed'] as const).find(k => k === v.labels) ?? bad('Choose which marks have labels.')
       if (v.typed !== undefined) { if (!obj(v.typed) || Object.keys(v.typed).length > 41) bad('A number line has up to 41 labels.'); out.typed = Object.fromEntries(Object.entries(v.typed as Record<string, unknown>).map(([k, t]) => [/^(?:[0-9]|[1-3][0-9]|40)$/.test(k) ? k : bad('A label must sit on a mark.'), text(t, 8, 'A number line label', true)])) }
       if (v.second !== undefined) { const b = obj(v.second) ? v.second : bad('The second scale is missing.'), smin = int(b.min, 0, 10000, 'Second scale start'), sec: NonNullable<NLMore['second']> = { min: smin, max: int(b.max, smin + 1, 10000, 'Second scale end') }
-        if (b.den !== undefined) sec.den = int(b.den, 1, 1000, 'Pieces in one whole'); if (b.show !== undefined) sec.show = show(b.show); if (b.unit !== undefined) sec.unit = text(b.unit, 14, 'A scale name', true); out.second = sec }
+        if (b.den !== undefined) sec.den = int(b.den, 1, 1000, 'Pieces in one whole'); if (b.show !== undefined) sec.show = show(b.show); if (b.unit !== undefined) sec.unit = text(b.unit, 14, 'A scale name', true); if (b.own === true) sec.own = true; if (b.at !== undefined) sec.at = int(b.at, sec.min, sec.max, 'The dot on the second line'); out.second = sec }
       if (v.unit !== undefined) out.unit = text(v.unit, 14, 'A scale name', true)
       if (v.build !== undefined) out.build = v.build === true
       if (v.trail !== undefined) out.trail = list(v.trail, 41, 'Stops on the number line', x => int(x, min, max, 'A stop on the number line'))
@@ -2293,6 +2386,13 @@ export function validateScene(v: unknown): Scene {
       if (v.bare === true) o.bare = true
       if (v.cover === true) o.cover = true
       return o }
+    case 'FC': {
+      const cut = (x: unknown) => FB_DENS.find(d => d === x) ?? bad('A fraction circle is cut into 1, 2, 3, 4, 5, 6, 8, 10 or 12 equal pieces.'), den = cut(v.den), wholes = int(v.wholes, 1, FC_MAX.wholes, 'Fraction circles')
+      const fill = list(v.fill, wholes * den, 'Fraction pieces', x => (x === 0 || x === 1 || x === 2 ? x : bad('A piece is empty, or in the first or the second color.')), wholes * den)
+      const o: FCScene = { tool: 'FC', den, wholes, fill }
+      if (v.ref !== undefined) { const r = obj(v.ref) ? v.ref : bad('The first circle is missing.'), rd = cut(r.den); o.ref = { den: rd, n: int(r.n, 0, rd, 'Pieces shaded on the first circle') } }
+      if (v.can !== undefined) { const can = list(v.can, FC_CAN.length, 'What the student may do', x => FC_CAN.find(c => c === x) ?? bad('The fraction circles cannot do that.')); if (can.length) o.can = can }
+      return o }
     case 'FS': {
       const den = FB_DENS.find(d => d === v.den) ?? bad('A fraction square is split into 1, 2, 3, 4, 5, 6, 8, 10 or 12 equal parts.'), way = (x: unknown, d: number): FSWay => fsWays(d).find(w => w === x) ?? bad('A square with that many parts cannot be split that way.')
       const shaded = (x: unknown, d: number) => { const f = list(x, d, 'Shaded parts', y => int(y, 0, d - 1, 'A shaded part')); if (new Set(f).size !== f.length) bad('A part is shaded twice.'); return f }
@@ -2314,7 +2414,7 @@ function validateFraction(v: Record<string, unknown>, id: string, kind: ProblemK
     if (v.shape !== undefined) out.shape = FS_WAYS.find(w => w === v.shape) ?? bad('Choose how the square is split.')
     if (kind === 'read' && v.improper === true) { if (out.target <= den) bad('Only a mixed number can be changed to a fraction.'); out.improper = true }
     if (kind === 'build' && v.pick === true) out.pick = true
-    if (kind === 'build' && v.other !== undefined) { const d2 = cut(v.den2), o = int(v.other, 1, d2, 'The fraction to match'); if (o * den !== out.target * d2) bad('The two fractions must be the same amount.'); out.other = o; out.den2 = d2 }
+    if (kind === 'build' && v.other !== undefined) { const d2 = cut(v.den2), o = int(v.other, 1, d2, 'The fraction to match'); if (o * den !== out.target * d2) bad('The two fractions must be the same amount.'); out.other = o; out.den2 = d2; if (v.double === true) out.double = true }
     return out
   }
   if (kind === 'fact') {

@@ -270,21 +270,19 @@ g.nlLabelMark line { stroke: var(--kt-purple); }
 .sm .b10[data-cups=true] .b10Piece[data-place=tens], .sm .b10[data-cups=true] .b10Piece[data-place=hundreds] { border-width: 1px; }
 
 /* Place value chart: periods of three columns, a digit or a pile of disks in each. */
-.pvc { display: flex; align-items: stretch; gap: 0; padding: 0; max-width: 100%; overflow-x: auto; border: 3px solid var(--kt-ink); background: #fff; }
-.sm .pvc { border-width: 1px; }
-.pvcGroup { display: flex; flex-direction: column; }
-.pvcGroup + .pvcGroup { border-left: 3px solid var(--kt-ink); }
-.pvcGroup[data-decimal=true] { position: relative; border-left-style: double; border-left-width: 7px; }
-.pvcGroup[data-decimal=true]::before { content: ''; position: absolute; left: -9px; bottom: 34%; width: 11px; height: 11px; border-radius: 50%; background: var(--kt-ink); z-index: 1; }
-.sm .pvcGroup + .pvcGroup { border-left-width: 1px; } .sm .pvcGroup[data-decimal=true] { border-left-width: 3px; } .sm .pvcGroup[data-decimal=true]::before { left: -4px; width: 4px; height: 4px; }
-.pvcPeriod { padding: 5px 8px; text-align: center; font-size: 14px; font-weight: 900; letter-spacing: .3px; color: #fff; background: var(--kt-ink); }
-.sm .pvcPeriod { padding: 1px 2px; font-size: 6px; }
-.pvcCols { flex: 1; display: flex; }
-.pvcCol { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 6px 10px; min-width: 76px; }
-.pvcCol + .pvcCol { border-left: 2px solid #c4b5fd; }
-.sm .pvcCol { gap: 2px; padding: 2px; min-width: 20px; } .sm .pvcCol + .pvcCol { border-left-width: 1px; }
-.pvcHead { font-size: 12px; font-weight: 800; color: var(--kt-purple); white-space: nowrap; }
-.sm .pvcHead { font-size: 5px; }
+.pvc { display: flex; align-items: stretch; gap: 0; padding: 0; max-width: 100%; overflow-x: auto; border: 3px solid #111; border-radius: 0; background: #fff; box-shadow: 0 3px 8px rgb(0 0 0 / .18); }
+.sm .pvc { border-width: 1px; box-shadow: none; }
+.pvcCol { flex: 0 0 auto; display: flex; flex-direction: column; width: 112px; }
+.pvc[data-wide=true] .pvcCol { width: 88px; } .pvc[data-wide=true] .pvcHead { font-size: 13px; padding: 6px 4px; }
+.pvcCol + .pvcCol { border-left: 3px solid #111; }
+/* The decimal point sits on the line between the ones and the tenths. */
+.pvcCol[data-point] { position: relative; border-left-style: double; border-left-width: 7px; }
+.pvcCol[data-point]::before { content: ''; position: absolute; left: -9px; bottom: 30%; width: 11px; height: 11px; border-radius: 50%; background: #111; z-index: 1; }
+.sm .pvcCol, .sm .pvc[data-wide=true] .pvcCol { width: 26px; } .sm .pvc[data-wide=true] .pvcHead { font-size: 4.5px; padding: 1px; } .sm .pvcCol + .pvcCol { border-left-width: 1px; } .sm .pvcCol[data-point] { border-left-width: 3px; } .sm .pvcCol[data-point]::before { left: -4px; width: 4px; height: 4px; }
+.pvcHead { display: grid; place-items: center; min-height: 62px; padding: 6px 8px; border-bottom: 3px solid #111; font-size: 16px; font-weight: 900; line-height: 1.15; text-align: center; color: #111; }
+.sm .pvcHead { min-height: 14px; padding: 1px; border-bottom-width: 1px; font-size: 5px; }
+.pvcBody { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px 6px 10px; background: #fff; }
+.sm .pvcBody { gap: 2px; padding: 2px; }
 .pvcDigit { font-size: 46px; font-weight: 900; line-height: 1; color: var(--kt-ink); font-variant-numeric: tabular-nums; }
 .sm .pvcDigit { font-size: 13px; }
 .pvcDisks { flex: 1; display: grid; grid-template-columns: repeat(2, 30px); grid-auto-rows: 30px; gap: 3px; align-content: start; min-height: 162px; }
@@ -386,3 +384,21 @@ g.nlLabelMark line { stroke: var(--kt-purple); }
 .fsPart:focus-visible { outline: none; stroke: var(--kt-purple); stroke-width: 3.2; }
 .fsDot { stroke: #5b4f86; stroke-width: .6; stroke-dasharray: 1.6 1.6; opacity: .75; pointer-events: none; }
 .fsEdge { fill: none; stroke: var(--kt-ink); stroke-width: 2.6; pointer-events: none; }
+
+/* Fraction circles: each circle is one whole, cut into equal pieces from the top. --fc-d is how wide a circle is drawn. */
+.fc { display: grid; gap: 14px; justify-items: start; max-width: 100%; }
+.fcCircle { display: block; width: var(--fc-d, 210px); height: var(--fc-d, 210px); max-width: 100%; overflow: visible; }
+.sm .fcCircle { width: 78px; height: 78px; }
+.sm .fc { gap: 6px; }
+.fcPiece { fill: #fff; stroke: var(--kt-ink); stroke-width: 1.3; stroke-linejoin: round; }
+.fcPiece[data-color='1'] { fill: #5eead4; } .fcPiece[data-color='2'] { fill: #fcd34d; } .fcPiece[data-color='3'] { fill: #c4b5fd; }
+.fcPiece[data-tap] { cursor: pointer; }
+.fcPiece[data-tap]:hover { filter: brightness(.95); }
+.fcPiece:focus-visible { outline: none; stroke: var(--kt-purple); stroke-width: 3; }
+.fcEdge { fill: none; stroke: var(--kt-ink); stroke-width: 2.4; pointer-events: none; }
+.fcUnit { pointer-events: none; }
+.fcUnit text { font-size: 6.4px; font-weight: 900; fill: var(--kt-ink); }
+.fcUnit line { stroke: var(--kt-ink); stroke-width: .8; }
+.sm .fcUnit { display: none; }
+/* The fixed dot on the second line of a double number line (the fraction to match). */
+.nlFixed { fill: #8b5cf6; stroke: #fff; stroke-width: 3; }
