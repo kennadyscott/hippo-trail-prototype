@@ -31,17 +31,17 @@ export const TRAILS: Record<TrailCode, {name: string; levelNames: Record<number,
     levelNames: {1: 'Count to 20, then to 100', 2: 'Count to 120', 3: 'Count to 1,200', 4: 'Count to 100,000', 5: 'Big numbers and tenths', 6: 'Decimals to thousandths'}},
   PV: {name: 'Base Ten Place Value', playableTo: 1,
     levelNames: {1: 'Ten and some more', 2: 'Tens and ones', 3: 'Hundreds, tens and ones', 4: 'Big numbers and rounding', 5: 'Each place is 10 times', 6: 'Decimals'}},
-  // Fractions (November 30, 2026): the Grade 3 and Grade 4 lessons are planned. Camps 1 and 2 of Fraction Foundations, and Camp 2 of adding
-  // and subtracting (Grade 5, unlike denominators), are not planned yet, so they show as coming soon.
+  // Fractions (November 30, 2026): the Grade 3, 4 and 5 lessons are planned. Camps 1 and 2 of Fraction Foundations are not planned yet, so
+  // they show as coming soon.
   FN: {name: 'Fraction Foundations', playableTo: 4,
     levelNames: {1: 'Fair shares', 2: 'Equal parts', 3: 'Unit fractions and equal amounts', 4: 'Past one whole'}},
-  FO: {name: 'Fraction Addition & Subtraction', playableTo: 1,
+  FO: {name: 'Fraction Addition & Subtraction', playableTo: 2,
     levelNames: {1: 'Same-sized pieces', 2: 'Different-sized pieces'}},
 }
 /** The camp a climb opens on the first time it is chosen: the first one with lessons to play. */
 export const FIRST_CAMP: Record<TrailCode, number> = {CC: 2, PV: 1, FN: 3, FO: 1}
 /** The fraction climbs are for older students: choosing one moves the example student up to this grade, so the climb reaches its lessons. */
-export const TRAIL_GRADE: Partial<Record<TrailCode, number>> = {FN: 5, FO: 5}
+export const TRAIL_GRADE: Partial<Record<TrailCode, number>> = {FN: 5, FO: 6}   // Camp 2 of adding and subtracting is Grade 5 work, reached by a 6th grader
 export const levelsOf = (cat: TrailCode) => [...new Set(skillsOf(cat).map(s => s.level))].sort((a, b) => a - b)
 export const toolName = (code: string) => baseMap.tools.find(t => t.code === code)?.name.replace(/ \(.*\)$/, '').replace(/:.*$/, '') ?? code
 /** A skill plays in the prototype when its level's lessons are drafted well and its tool is built. */

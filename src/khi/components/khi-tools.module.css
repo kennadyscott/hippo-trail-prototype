@@ -354,3 +354,15 @@ g.nlLabelMark line { stroke: var(--kt-purple); }
 .tool .fbSwatch[data-color='2'] { background: #fcd34d; }
 .tool .fbSwatch[aria-checked=true] { box-shadow: 0 0 0 4px var(--kt-purple); }
 .sm .fbSwatch { width: 22px; height: 22px; border-width: 2px; border-radius: 4px; }
+/* Fractions on bars of their own (unlike denominators): each row is one fraction, with its own cut. */
+.fbRow { display: grid; gap: 8px; justify-items: start; max-width: 100%; }
+.fbRow[data-moved] { opacity: .4; }
+.fbRowBars { display: flex; flex-wrap: wrap; gap: 12px 14px; max-width: 100%; }
+.sm .fbRow { gap: 3px; } .sm .fbRowBars { gap: 4px 5px; }
+.fbBars[data-empty] .fbBar { border-style: dashed; }
+.fbNote { font-size: 15px; font-weight: 800; color: #7a4a08; }
+.sm .fbNote { font-size: 11px; }
+.tool .fbCut .btn { font-size: 15px; }
+.sm .fbCut span { font-size: 11px; } .sm .fbCut { gap: 4px; }
+.fbCap { font-size: 14px; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; color: #5b4f86; }
+.sm .fbCap { font-size: 8px; }

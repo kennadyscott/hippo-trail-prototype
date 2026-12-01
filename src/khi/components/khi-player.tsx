@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {Nunito} from 'next/font/google'
 import {Stacked,ToolView} from './khi-tools'
-import {isFraction,fractionScene,fractionPrompt,fractionCoach,fractionSides,fractionWin,checkFractionBuild,checkFraction,checkParts,fracTyped,fracText,partsOpen,sayFractions,type FracCheck,type FracTyped,voiceScore,numberRun,numberWords,decimalsOf,COUNT_BYS,PLACE_NAMES,BY_WORD,DEFAULT_HINTS,GROUP_WORDS,STEP_NAMES,applyMove,b10Of,blankScene,checkBuild,compareAnswer,fillHint,fillSeq,hearChoices,lookScene,matchScene,numberName,pileEach,pileScene,likeProblem,lookWord,problemPile,problemPrompt,sceneNumber,shownScene,startScene,type Item,type LessonSteps,type Problem,type Scene} from '@/lib/khi-steps'
+import {isUnlike,renameBlanks,checkRename,isFraction,fractionScene,fractionPrompt,fractionCoach,fractionSides,fractionWin,checkFractionBuild,checkFraction,checkParts,fracTyped,fracText,partsOpen,sayFractions,type FracCheck,type FracTyped,voiceScore,numberRun,numberWords,decimalsOf,COUNT_BYS,PLACE_NAMES,BY_WORD,DEFAULT_HINTS,GROUP_WORDS,STEP_NAMES,applyMove,b10Of,blankScene,checkBuild,compareAnswer,fillHint,fillSeq,hearChoices,lookScene,matchScene,numberName,pileEach,pileScene,likeProblem,lookWord,problemPile,problemPrompt,sceneNumber,shownScene,startScene,type Item,type LessonSteps,type Problem,type Scene} from '@/lib/khi-steps'
 import styles from './khi.module.css'
 // The student site's own typeface, served with the CMS (no request goes to Google from the browser).
 const nunito=Nunito({subsets:['latin'],display:'swap'})
@@ -237,10 +237,18 @@ function FractionProblem({run,index,total,runs,steps,tool,guided,title,compact,o
    if(typed.some(t=>t===null||t==='half')||(asksMixed&&(mixed===null||mixed==='half'))){nudge('Fill in every box. A fraction needs a top number and a bottom number.');return}
    const r=checkParts(p,typed as FracTyped[],mixed as FracTyped|null);answer(r,r.ok==='right'?r.parts:undefined);return}
   const t=typedAt(vals,'a')
+  if(renaming){
+   // The renaming step comes first: both fractions written with the same bottom number, each still the same amount.
+   const r=blanks.map((b,k)=>b?typedAt(vals,`r${k}`):null)
+   if(blanks.some((b,k)=>b&&(r[k]===null||r[k]==='half'))){nudge('First write both fractions with same-sized pieces. A fraction needs a top number and a bottom number.');return}
+   if(!checkRename(p,r as [FracTyped|null,FracTyped|null])){miss(hint('fracRename'));return}
+  }
   if(t===null||t==='half'){nudge('Type your answer. A fraction needs a top number and a bottom number.');return}
   answer(checkFraction(p,t))
  }
- const sides=p.kind==='compare'?fractionSides(p):null,sentence=p.kind==='why'&&/…\s*$/.test(p.stem??'')
+ const renaming=p.kind==='fact'&&!!p.rename&&isUnlike(p),blanks=renaming?renameBlanks(p):[false,false],sgn=p.op==='-'?'−':'+',d2=p.den2??den
+ const symbols=p.kind==='compare'&&(!!p.sign||!!p.pick)   // answered with >, < or =, on two bars the student may cut
+ const sides=p.kind==='compare'?fractionSides(symbols?{...p,ask:'more'}:p):null,sentence=p.kind==='why'&&/…\s*$/.test(p.stem??'')
  const pick=(side:number)=>{if(solved||!sides)return;setPicked(side);if(side===sides.answer)win(fractionWin(p,tool));else miss(hint('fracSame'))}
  const choose=(j:number)=>{if(solved)return;setPicked(j);if(j!==p.answer){miss(hint('whyAgain'));return}const text=fractionWin(p,tool);win(text);if(sentence&&!compact)speak(spokenCaption(text.replace(/^Yes!\s*/,'')))}   // the finished sentence is said aloud
  // On the full card the two bars to compare are drawn at student size, a little over half as long, so the pieces can carry their labels.
@@ -255,6 +263,11 @@ function FractionProblem({run,index,total,runs,steps,tool,guided,title,compact,o
   {p.kind==='why'?<>
     {scene&&<div className={styles.kVis}><ToolView scene={scene} size={size}/></div>}
     <div className={styles.kChoices} data-long="true">{(p.choices??[]).map((c,j)=><button key={j} type="button" className={styles.kChoice} data-state={picked===j?(j===p.answer?'right':'wrong'):undefined} disabled={solved} onClick={()=>choose(j)}><Rich t={c}/></button>)}</div></>
+   :sides&&symbols?<>
+     {scene&&<div className={styles.kMat}><ToolView scene={scene} onChange={p.pick&&!solved?s=>setScene(s):undefined} size={size} label="Cut the bars into same-sized pieces"/></div>}
+     <div className={styles.kEq}><b><Rich t={sides.texts[0]}/></b>
+      <span className={styles.kSigns}>{(['>','<','='] as const).map((sym,k)=><button key={sym} type="button" className={styles.kChoice} data-state={picked===k?(k===sides.answer?'right':'wrong'):undefined} disabled={solved} aria-label={k===0?'is greater than':k===1?'is less than':'is equal to'} onClick={()=>pick(k)}>{sym}</button>)}</span>
+      <b><Rich t={sides.texts[1]}/></b></div></>
    :sides?<div className={styles.kCmp}>
      {[sides.left,sides.right].map((sc,k)=><button key={k} type="button" className={styles.kCmpSide} data-state={picked===k?(k===sides.answer?'right':'wrong'):undefined} disabled={solved} onClick={()=>pick(k)} aria-label={`${k===0?'Left':'Right'}: ${sides.texts[k]}`}>{side(sc)}<b><Rich t={sides.texts[k]}/></b></button>)}
      <button type="button" className={styles.kCmpSame} data-state={picked===2?(sides.answer===2?'right':'wrong'):undefined} disabled={solved} onClick={()=>pick(2)}>They are equal</button></div>
@@ -267,7 +280,12 @@ function FractionProblem({run,index,total,runs,steps,tool,guided,title,compact,o
       <button className={styles.kGo} disabled={solved}>Check</button></form></>
    :<>
      {scene&&<div className={styles.kMat}>{p.kind==='read'?<ToolView scene={scene} size={size}/>:<ToolView scene={scene} onChange={s=>{if(solved)return;setScene(s);if(p.kind==='build')setMsg(null)}} size={size} label={p.kind==='fact'?'Work it out here':`Show ${fracText(p.target,den,!!p.mixed)}`}/>}</div>}
-     {(p.kind==='read'||p.kind==='fact')&&<form className={styles.kTray} onSubmit={e=>{e.preventDefault();check()}}><FracBox id="a" vals={vals} set={setVal} whole={!!p.mixed} disabled={solved} label="Your answer"/><button className={styles.kGo} disabled={solved}>Check</button></form>}</>}
+     {renaming?<form className={styles.kEq} onSubmit={e=>{e.preventDefault();check()}}>
+       <b><Rich t={fracText(p.start??0,den,!!p.mixed)}/></b><span>{sgn}</span><b><Rich t={fracText(p.other??0,d2,!!p.mixed)}/></b><span>=</span>
+       {blanks[0]?<FracBox id="r0" vals={vals} set={setVal} whole={!!p.mixed&&(p.start??0)>=den} disabled={solved} label="The first fraction in same-sized pieces"/>:<b><Rich t={fracText(p.start??0,den,!!p.mixed)}/></b>}<span>{sgn}</span>
+       {blanks[1]?<FracBox id="r1" vals={vals} set={setVal} whole={!!p.mixed&&(p.other??0)>=d2} disabled={solved} label="The second fraction in same-sized pieces"/>:<b><Rich t={fracText(p.other??0,d2,!!p.mixed)}/></b>}<span>=</span>
+       <FracBox id="a" vals={vals} set={setVal} whole={!!p.mixed} disabled={solved} label="Your answer"/><button className={styles.kGo} disabled={solved}>Check</button></form>
+      :(p.kind==='read'||p.kind==='fact')&&<form className={styles.kTray} onSubmit={e=>{e.preventDefault();check()}}><FracBox id="a" vals={vals} set={setVal} whole={!!p.mixed} disabled={solved} label="Your answer"/><button className={styles.kGo} disabled={solved}>Check</button></form>}</>}
   <div aria-live="polite">{msg&&(msg.ok===false&&helpNode?helpNode:<div className={styles.kFb} data-ok={String(msg.ok)}>{msg.ok===false&&<b>Not quite. </b>}<Rich t={msg.text}/></div>)}</div>
   <div className={styles.kRow}>{p.kind==='build'&&!solved?<><span/><button type="button" className={styles.kGo} onClick={check}>Check</button></>:<span/>}{solved&&<span className={styles.kRowGroup}>{sentence&&<button type="button" className={styles.kSoft} onClick={()=>speak(spokenCaption((msg?.text??'').replace(/^Yes!\s*/,'')))}>🔊 Hear it</button>}<button type="button" className={styles.kGo} onClick={onNext}>Next →</button></span>}</div>
  </>

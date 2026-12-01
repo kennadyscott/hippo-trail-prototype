@@ -499,3 +499,6 @@
 .kChoices[data-long] .kChoice { font-size: 19px; font-weight: 800; text-align: left; padding: 14px 18px; }
 .kCompact .kChoices[data-long] .kChoice { font-size: 14px; padding: 8px 10px; }
 .kFb[data-ok=soft] { background: #eef2ff; color: #3730a3; }
+.kSigns { display: inline-flex; gap: 10px; }
+.kSigns .kChoice { min-width: 68px; padding: 10px 14px; font-size: 30px; }
+.kCompact .kSigns .kChoice { min-width: 40px; padding: 6px 8px; font-size: 18px; }

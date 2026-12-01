@@ -6,7 +6,7 @@
  * thumbnail; 'lg' is the student look with kid-sized tap targets.
  */
 import {useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent} from 'react'
-import {PLACE_NAMES, PVC_MAX, B10_MAX, UT_MAX, FB_DENS, FB_MAX, GROUP_WORDS, fbMove, pieceName, nlBuilt, nlParts, nlSecond, nlString, nlTypedParts, pileEach, pileSpot, type PileLook, type Scene} from '@/lib/khi-steps'
+import {type FBRow, PLACE_NAMES, PVC_MAX, B10_MAX, UT_MAX, FB_DENS, FB_MAX, GROUP_WORDS, fbMove, pieceName, rowCut, rowPieces, nlBuilt, nlParts, nlSecond, nlString, nlTypedParts, pileEach, pileSpot, type PileLook, type Scene} from '@/lib/khi-steps'
 import styles from './khi-tools.module.css'
 
 type Size = 'sm' | 'lg'
@@ -62,7 +62,7 @@ function describe(scene: Scene, full: boolean): string {
       // Says the pieces, never the fraction they make: naming the fraction is the skill.
       const joined = scene.joined ?? 0, loose = scene.fill.length - joined * scene.den - (scene.out ?? 0), cut = scene.den === 1 ? 'not cut' : `cut into ${scene.den} equal pieces`
       const now = [joined ? plural(joined - (scene.outW ?? 0), 'whole') : '', `${plural(Math.max(0, loose), 'piece')} shaded`, scene.out || scene.outW ? `${[scene.outW ? plural(scene.outW, 'whole') : '', scene.out ? plural(scene.out, 'piece') : ''].filter(Boolean).join(' and ')} crossed out` : ''].filter(Boolean).join(', ')
-      return full ? `${scene.wholes > 1 ? `${scene.wholes} fraction bars, each` : 'A fraction bar,'} ${cut}: ${now}${scene.ref ? `. Above, a ${scene.ref.size && scene.ref.size < (scene.size ?? 100) ? 'shorter ' : scene.ref.size && scene.ref.size > (scene.size ?? 100) ? 'longer ' : ''}bar cut into ${scene.ref.den} equal pieces with ${scene.ref.n} shaded` : ''}` : now
+      return full ? `${scene.wholes > 1 ? `${scene.wholes} fraction bars, each` : 'A fraction bar,'} ${cut}: ${now}${scene.ref ? `. Above, a ${scene.ref.size && scene.ref.size < (scene.size ?? 100) ? 'shorter ' : scene.ref.size && scene.ref.size > (scene.size ?? 100) ? 'longer ' : ''}bar cut into ${scene.ref.den} equal pieces with ${scene.ref.n} shaded` : ''}${(scene.rows ?? []).map((r, i) => `. Fraction bar ${i + 1}: cut into ${rowCut(r)} equal pieces, ${rowPieces(r)} shaded`).join('')}` : now
     }
   }
 }
@@ -714,6 +714,29 @@ function FractionBars({scene, onChange}: Props<'FB'>) {
   const names = pieceName(den), one = pieceName(den, 1), loose = fill.length - joined * den, full = den > 1 && fill.length - out >= (joined + 1) * den
   const tight = den > 8 || (wholes > 1 && den > 5), width = (size?: number) => ({width: `calc(var(--fb-w) * ${(size ?? 100) / 100})`})
   const recut = (d: number) => { if (!onChange || d === den) return; if (fill.length && d % den === 0) { go('cut', d); return } onChange({tool: 'FB', den: d, wholes, fill: [], ...(scene.size ? {size: scene.size} : {}), ...(scene.ref ? {ref: scene.ref} : {}), ...(scene.can ? {can: scene.can} : {})}) }
+  // Fractions on bars of their own (unlike denominators): each can be cut into smaller pieces, and once the pieces match they go together.
+  const rows = scene.rows ?? [], canRecut = can.has('recut') && !!onChange, together = rows.length > 0 && !scene.bare && !scene.base && fill.length > 0
+  const [note, setNote] = useState(''), cutsFor = (d: number) => FB_DENS.filter(x => x > 1 && x % d === 0)
+  const many = wholes > 1 || rows.some(r => r.n > r.den)
+  const rowBar = (r: FBRow, i: number) => {
+    const c = rowCut(r), n = rowPieces(r), whole = Math.floor(n / c), rest = n % c, color = scene.base !== undefined ? 2 : i % 2 + 1, thin = c > 8 || (many && c > 5)
+    return (
+      <div key={i} className={styles.fbRow} data-moved={together || undefined}>
+        {scene.base !== undefined && <span className={styles.fbCap}>Take away</span>}
+        <div className={styles.fbRowBars}>
+          {Array.from({length: whole}, (_, k) => <div key={k} className={styles.fbBar} style={width(scene.size)} data-whole="true" data-color={color}><span>1</span></div>)}
+          {(rest > 0 || whole === 0) && <div className={styles.fbBar} style={width(scene.size)}>{Array.from({length: c}, (_, k) => <span key={k} className={styles.fbPiece} data-color={k < rest ? color : undefined}>{k < rest && !thin && <UnitLabel den={c} />}</span>)}</div>}
+        </div>
+        {canRecut && !together && (
+          <div className={styles.fbCut} role="group" aria-label={`Cut fraction bar ${i + 1} into smaller pieces`}>
+            <span>Cut into</span>
+            {cutsFor(r.den).map(d => <button key={d} type="button" className={cx(styles.btn, styles.soft)} aria-pressed={c === d} onClick={() => { setNote(''); go('cut', (i + 1) * 100 + d) }}>{pieceName(d)}</button>)}
+          </div>
+        )}
+      </div>
+    )
+  }
+  const join = () => { if (rows.some(r => rowCut(r) !== rowCut(rows[0]))) setNote('The pieces are not the same size yet. Cut the bars until the pieces match.'); else { setNote(''); go('join') } }
   const tap = (s: number) => {
     if (can.has('given') && !can.has('split')) return
     if (s >= fill.length) { if (!out) go(second && can.has('color') ? 'flip' : 'add'); return }
@@ -721,13 +744,21 @@ function FractionBars({scene, onChange}: Props<'FB'>) {
     else if (s === fill.length - 1 && !out && s >= joined * den) go('take')
   }
   return (
-    <div className={styles.fb} data-many={wholes > 1 || undefined} data-tight={tight || undefined}>
+    <div className={styles.fb} data-many={many || undefined} data-tight={tight || undefined}>
+      {rows.map(rowBar)}
+      {rows.length > 0 && !scene.bare && !scene.base && onChange && (
+        <div className={styles.controls}>
+          {together ? <button type="button" className={cx(styles.btn, styles.soft)} onClick={() => go('apart')}>Take them apart</button> : <button type="button" className={styles.btn} onClick={join}>Put the pieces together</button>}
+          {note && <span className={styles.fbNote} role="status">{note}</span>}
+        </div>
+      )}
       {scene.ref && (
         <div className={styles.fbBar} style={width(scene.ref.size)}>
           {Array.from({length: scene.ref.den}, (_, i) => <span key={i} className={styles.fbPiece} data-color={i < scene.ref!.n ? 3 : undefined}>{i < scene.ref!.n && (scene.ref!.den <= 8) && <UnitLabel den={scene.ref!.den} />}</span>)}
         </div>
       )}
-      <div className={styles.fbBars} style={{gridTemplateColumns: `repeat(${wholes > 2 ? 2 : wholes}, auto)`}}>
+      {rows.length > 0 && scene.base !== undefined && <span className={styles.fbCap}>Start with</span>}
+      {!scene.bare && <div className={styles.fbBars} data-empty={(rows.length > 0 && !scene.base && fill.length === 0) || undefined} style={{gridTemplateColumns: `repeat(${wholes > 2 ? 2 : wholes}, auto)`}}>
         {Array.from({length: wholes}, (_, b) => b < joined
           ? <div key={b} className={styles.fbBar} style={width(scene.size)} data-whole="true" data-out={b < outW || undefined} data-color={fill[b * den]}><span>1</span></div>
           : (
@@ -742,9 +773,15 @@ function FractionBars({scene, onChange}: Props<'FB'>) {
               })}
             </div>
           ))}
-      </div>
-      {onChange && (
+      </div>}
+      {onChange && !scene.bare && (
         <div className={styles.fbControls}>
+          {canRecut && scene.base !== undefined && (
+            <div className={styles.fbCut} role="group" aria-label="Cut the bars into smaller pieces">
+              <span>Cut into</span>
+              {cutsFor(scene.base).map(d => <button key={d} type="button" className={cx(styles.btn, styles.soft)} aria-pressed={den === d} onClick={() => go('cut', 900 + d)}>{pieceName(d)}</button>)}
+            </div>
+          )}
           {can.has('cut') && (
             <div className={styles.fbCut} role="group" aria-label="Cut each whole into equal pieces">
               <span>Cut into</span>

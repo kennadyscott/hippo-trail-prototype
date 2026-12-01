@@ -1888,7 +1888,7 @@
    "texasAlso": [],
    "prereqs": [
     "AS5.1",
-    "FO2.1"
+    "FO2.7"
    ],
    "tools": [
     "PVC",
@@ -2657,8 +2657,8 @@
    ],
    "texasAlso": [],
    "prereqs": [
-    "FN3.8",
-    "FN4.3"
+    "FN4.3",
+    "FN3.8"
    ],
    "tools": [
     "FB",
@@ -2872,7 +2872,7 @@
    "category": "FO",
    "level": 2,
    "order": 1,
-   "name": "Add and subtract fractions with unlike denominators",
+   "name": "Add fractions with different-sized pieces: cut one fraction",
    "texasMain": [
     "5.3H"
    ],
@@ -2880,6 +2880,138 @@
    "prereqs": [
     "FO1.1",
     "FN4.3"
+   ],
+   "tools": [
+    "FB",
+    "FC",
+    "FS",
+    "FT",
+    "CR"
+   ]
+  },
+  {
+   "code": "FO2.2",
+   "category": "FO",
+   "level": 2,
+   "order": 2,
+   "name": "Subtract fractions with different-sized pieces: cut one fraction",
+   "texasMain": [
+    "5.3H"
+   ],
+   "texasAlso": [],
+   "prereqs": [
+    "FO2.1",
+    "FO1.3"
+   ],
+   "tools": [
+    "FB",
+    "FC",
+    "FS",
+    "FT",
+    "CR"
+   ]
+  },
+  {
+   "code": "FO2.3",
+   "category": "FO",
+   "level": 2,
+   "order": 3,
+   "name": "Add fractions with different-sized pieces: cut both fractions",
+   "texasMain": [
+    "5.3H"
+   ],
+   "texasAlso": [],
+   "prereqs": [
+    "FO2.1",
+    "FN4.4"
+   ],
+   "tools": [
+    "FB",
+    "FC",
+    "FS",
+    "FT",
+    "CR"
+   ]
+  },
+  {
+   "code": "FO2.4",
+   "category": "FO",
+   "level": 2,
+   "order": 4,
+   "name": "Subtract fractions with different-sized pieces: cut both fractions",
+   "texasMain": [
+    "5.3H"
+   ],
+   "texasAlso": [],
+   "prereqs": [
+    "FO2.3",
+    "FO2.2"
+   ],
+   "tools": [
+    "FB",
+    "FC",
+    "FS",
+    "FT",
+    "CR"
+   ]
+  },
+  {
+   "code": "FO2.5",
+   "category": "FO",
+   "level": 2,
+   "order": 5,
+   "name": "Add fractions with different-sized pieces past one whole",
+   "texasMain": [
+    "5.3H"
+   ],
+   "texasAlso": [],
+   "prereqs": [
+    "FO2.3",
+    "FO1.2"
+   ],
+   "tools": [
+    "FB",
+    "FC",
+    "FS",
+    "FT",
+    "CR"
+   ]
+  },
+  {
+   "code": "FO2.6",
+   "category": "FO",
+   "level": 2,
+   "order": 6,
+   "name": "Add mixed numbers with different-sized pieces",
+   "texasMain": [
+    "5.3H"
+   ],
+   "texasAlso": [],
+   "prereqs": [
+    "FO2.5",
+    "FO1.7"
+   ],
+   "tools": [
+    "FB",
+    "FC",
+    "FS",
+    "FT",
+    "CR"
+   ]
+  },
+  {
+   "code": "FO2.7",
+   "category": "FO",
+   "level": 2,
+   "order": 7,
+   "name": "Subtract mixed numbers with different-sized pieces",
+   "texasMain": [
+    "5.3H"
+   ],
+   "texasAlso": [],
+   "prereqs": [
+    "FO2.4",
+    "FO1.9"
    ],
    "tools": [
     "FB",
