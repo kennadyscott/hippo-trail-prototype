@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {Nunito} from 'next/font/google'
 import {Stacked,ToolView} from './khi-tools'
-import {firstDifferent,compareChart,orderAnswer,signAnswer,isUnlike,renameBlanks,checkRename,isFraction,fractionScene,fractionPrompt,fractionCoach,fractionSides,fractionWin,checkFractionBuild,checkFraction,checkParts,checkMult,multParts,multAnswer,fracTyped,fracText,fracWords,partsOpen,sayFractions,type FracCheck,type FracTyped,voiceScore,numberRun,numberWords,decimalsOf,COUNT_BYS,PLACE_NAMES,BY_WORD,DEFAULT_HINTS,GROUP_WORDS,STEP_NAMES,applyMove,b10Of,blankScene,checkBuild,compareAnswer,fillHint,fillSeq,hearChoices,lookScene,matchScene,numberName,pileEach,pileScene,likeProblem,lookWord,problemPile,problemPrompt,sceneNumber,shownScene,startScene,type Item,type LessonSteps,type Problem,type Scene} from '@/lib/khi-steps'
+import {bigLine,firstDifferent,compareChart,orderAnswer,signAnswer,isUnlike,renameBlanks,checkRename,isFraction,fractionScene,fractionPrompt,fractionCoach,fractionSides,fractionWin,checkFractionBuild,checkFraction,checkParts,checkMult,multParts,multAnswer,fracTyped,fracText,fracWords,partsOpen,sayFractions,type FracCheck,type FracTyped,voiceScore,numberRun,numberWords,decimalsOf,COUNT_BYS,PLACE_NAMES,BY_WORD,DEFAULT_HINTS,GROUP_WORDS,STEP_NAMES,applyMove,b10Of,blankScene,checkBuild,compareAnswer,fillHint,fillSeq,hearChoices,lookScene,matchScene,numberName,pileEach,pileScene,likeProblem,lookWord,problemPile,problemPrompt,sceneNumber,shownScene,startScene,type Item,type LessonSteps,type Problem,type Scene} from '@/lib/khi-steps'
 import styles from './khi.module.css'
 // The student site's own typeface, served with the CMS (no request goes to Google from the browser).
 const nunito=Nunito({subsets:['latin'],display:'swap'})
@@ -29,7 +29,9 @@ export type StudentHooks={
  /** Hippo Know Hows: the words on the button that ends Build it yourself when no mastery check follows. */
  doneNext?:string
  /** Hippo Know Hows: a narrator outside the card (Hugo) says the Show Me captions and the feedback, so the card does not show them. */
- narrate?:(text:string,mood?:'talk'|'ok'|'miss'|'soft'|'quiet')=>void
+ narrate?:(text:string,mood?:'talk'|'ok'|'miss'|'soft'|'quiet',onEnd?:(spoke:boolean)=>void)=>void
+ /** Hippo Know Hows: the one idea to remember, which Hugo says when a whole practice step needed his help. */
+ idea?:string
  /** Hippo Know Hows: the narrator's own voice for the Show Me captions (Hugo's recorded voice), in place of the browser's. */
  say?:(text:string,onEnd?:(spoke:boolean)=>void)=>boolean
  muted?:boolean
@@ -102,6 +104,9 @@ function ShowMeStep({steps,compact,onNext,student}:{steps:LessonSteps;compact:bo
  // browser's own voice. The next move waits for the voice to finish. The builder's small preview stays quiet until Play again is pressed.
  const [sound,setSound]=useState(!compact),[mute,setMute]=useState(false),voice=s.readAloud&&sound&&!(student?.narrate?!!student.muted:mute)
  const scene=useMemo(()=>s.moves.slice(0,at+1).reduce<Scene>((sc,m)=>applyMove(sc,m),s.start),[s,at])
+ // Hippo Know Hows (Kennady, December 1, 2026: "he says 5/8 is greater than 3/8 - it should show that nice and big on the screen"): the
+ // number sentence Hugo has just said pops in large under the tool and stays until he says the next one.
+ const kh=!!student?.narrate,big=useMemo(()=>kh?s.moves.slice(0,at+1).reduce<string|null>((b,m)=>bigLine(m.caption??'')??b,null):null,[kh,s.moves,at])
  const reduce=useRef(false)
  useEffect(()=>{reduce.current=typeof window!=='undefined'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches},[])
  useEffect(()=>hush,[])                                                      // leaving the step stops the voice
@@ -121,7 +126,7 @@ function ShowMeStep({steps,compact,onNext,student}:{steps:LessonSteps;compact:bo
  return <>
   {!student?.narrate&&<><h2 className={styles.kTitle}>{student?.showTitle??'Show Me'}</h2>
   <div className={styles.kCap} aria-live={voice?'off':'polite'}><Rich t={s.moves[at]?.caption??''}/></div></>}
-  <div className={styles.kMat}><ToolView scene={scene} size={compact?'sm':'lg'}/></div>
+  <div className={styles.kMat+(kh?' kxShow':'')}><ToolView scene={scene} size={compact?'sm':'lg'}/>{big&&<b key={big} className="kxBig"><Rich t={big}/></b>}</div>
   <div className={styles.kRow}><span className={styles.kRowGroup}><button type="button" className={styles.kSoft} onClick={()=>{setSound(true);setAt(0);setPlaying(true)}}>▶ Play again</button>
    {s.readAloud&&!student?.narrate&&<button type="button" className={styles.kSoft} aria-pressed={!mute} onClick={()=>{if(!mute)hush();setMute(!mute)}}>{mute?'🔇 Sound off':'🔊 Sound on'}</button>}</span>
    {onNext&&<button type="button" className={styles.kGo} disabled={gated} title={gated?'Watch the whole example first':undefined} onClick={()=>{hush();onNext()}}>{student?.showNext??'Build it with me'} →</button>}</div>
@@ -135,15 +140,18 @@ function Target({verb,children}:{verb:string;children:React.ReactNode}){return <
 function BigPrompt({t}:{t:string}){const m=t.match(/^([\s\S]*?[.?!])\s+(\S[\s\S]*)$/),lead=m?m[1]:t,rest=m?m[2]:'';return <p className={`${styles.kPrompt} kxPrompt`}><Rich t={lead}/>{rest&&<span className="kxMore"><Rich t={rest}/></span>}</p>}
 function PracticeStep({steps,together,compact,onNext,student}:{steps:LessonSteps;together:boolean;compact:boolean;onNext?:()=>void;student?:StudentHooks}){
  const part=together?steps.together:steps.yourself,rules=steps.rules,guided=together&&steps.together.prompts==='guided'
- const [runs,setRuns]=useState<Run[]>(()=>part.problems.map(p=>({p}))),[i,setI]=useState(0),[extras,setExtras]=useState(0),[stop,setStopText]=useState<string|null>(null)
- const setStop=(why:string)=>{if(student?.onStepBack)student.onStepBack(why);else setStopText(why)}   // a student app moves the student down a level; the preview says so
- // Hippo Know Hows (Kennady, December 1, 2026: "I just did 7 questions in a row? I thought it was if you got 2 correct, you moved forward"):
- // the step ends as soon as the student has that many right in a row on the first try. A miss adds nothing; the next problem is the practice.
+ // Hippo Know Hows (Kennady, December 1, 2026: "I just did 7 questions in a row? I thought it was if you got 2 correct, you moved forward";
+ // then "Let's go max 3 questions in the hippo know hows. So if they get one wrong, they get another question to go to 3. If they get all
+ // three wrong, give them an explanation, but let them move forward still"): the step ends at two right in a row on the first try, or
+ // with its third problem. When every problem needed Hugo's help he says the idea to remember, and then the way on opens.
  const quick=!!student?.narrate
+ const [runs,setRuns]=useState<Run[]>(()=>part.problems.slice(0,quick?KH_MAX:undefined).map(p=>({p}))),[i,setI]=useState(0),[extras,setExtras]=useState(0),[stop,setStopText]=useState<string|null>(null)
+ const last=useKnowHowHold(quick,!student?.muted)
+ const setStop=(why:string)=>{if(student?.onStepBack)student.onStepBack(why);else setStopText(why)}   // a student app moves the student down a level; the preview says so
  if(!part.problems.length)return <p className={styles.kSub}>Add a problem to preview it.</p>
  if(stop)return <><h2 className={styles.kTitle}>Let’s go back a step</h2><p className={styles.kFb} data-ok="false">Why: {stop}.</p><p className={styles.kSub}>In the student app this opens a review stop one level down, saves this level’s progress, and tells the teacher.</p></>
  if(i>=runs.length){const firsts=runs.filter(r=>r.result==='first').length
-  return <><h2 className={styles.kTitle}>{together?'Nice building!':'You did it!'}</h2><p className={styles.kPrompt}>{runs.length} problems · {firsts} on your own{runs.length>firsts?` · ${runs.length-firsts} with help`:''}.</p>{extras>0&&<p className={styles.kSub}>{extras} extra problem{extras>1?'s':''} of practice, finished with {rules.finishStreak} right in a row.</p>}<Next label={together?'Build it yourself':student?.doneNext??'Show what you know'} onClick={onNext}/></>}
+  return <><h2 className={styles.kTitle}>{together?'Nice building!':'You did it!'}</h2><p className={styles.kPrompt}>{runs.length} problems · {firsts} on your own{runs.length>firsts?` · ${runs.length-firsts} with help`:''}.</p>{extras>0&&<p className={styles.kSub}>{extras} extra problem{extras>1?'s':''} of practice, finished with {rules.finishStreak} right in a row.</p>}{last.hold?<div className={styles.kRow}><span/><button type="button" className={styles.kGo} disabled title="Hugo is explaining">{together?'Build it yourself':student?.doneNext??'Show what you know'} →</button></div>:<Next label={together?'Build it yourself':student?.doneNext??'Show what you know'} onClick={onNext}/>}</>}
  const finish=(first:boolean)=>{
   const list=runs.slice();list[i]={...list[i],result:first?'first':'help'}
   if(!first){
@@ -161,7 +169,10 @@ function PracticeStep({steps,together,compact,onNext,student}:{steps:LessonSteps
   if(quick){const done=runs.slice(0,i+1);if(done.length>=rules.finishStreak&&done.slice(-rules.finishStreak).every(r=>r.result==='first')){student?.narrate?.(together?'Nice building! Now try it on your own.':'You did it! You built it all by yourself.','ok');setRuns(done);setI(done.length);return}}
   if(i<runs.length-1){setI(i+1);return}
   // A Know-How step always ends with its last problem, two in a row or not: no student is kept in it.
-  if(quick){student?.narrate?.(together?'Good work. Now try it on your own.':'Good work. You finished it.','ok');setI(runs.length);return}
+  if(quick){
+   if(runs.some(r=>r.result==='first')||!student?.idea)student?.narrate?.(together?'Good work. Now try it on your own.':'Good work. You finished it.','ok')
+   else{const text=`Here is the big idea. ${student.idea} ${together?'Now try it on your own.':'Let’s keep going.'}`;last.pause(khExplainMs(text));student.narrate?.(text,'soft',last.spoken)}
+   setI(runs.length);return}
   const tail=runs.slice(-rules.finishStreak)
   if(runs.length>=rules.finishStreak&&tail.every(r=>r.result==='first')){student?.narrate?.(together?'Nice building! Now try it on your own.':'You did it! You built it all by yourself.','ok');setI(i+1);return}
   if(extras>=rules.maxExtra){setStop(`${rules.maxExtra} extra problems without ${rules.finishStreak} right in a row`);return}
@@ -183,8 +194,9 @@ if(typeof window!=='undefined'&&'speechSynthesis' in window){try{window.speechSy
 const held:{voice:SpeechSynthesisUtterance|null}={voice:null}
 export function speak(text:string,onEnd?:(spoke:boolean)=>void,onStart?:()=>void){try{if(!('speechSynthesis' in window))return false;const u=new SpeechSynthesisUtterance(text),v=bestVoice();u.lang=v?.lang??'en-US';if(v)u.voice=v;u.rate=.9;if(onStart)u.onstart=onStart;if(onEnd){u.onend=()=>onEnd(true);u.onerror=()=>onEnd(false)}held.voice=u;window.speechSynthesis.cancel();window.speechSynthesis.speak(u);return true}catch{return false}}
 export function hush(){try{held.voice=null;if('speechSynthesis' in window)window.speechSynthesis.cancel()}catch{/* no voice on this device */}}
-/** A Show Me caption the way a teacher would say it: an arrow between numbers is a pause, a minus sign is said. */
-export const spokenCaption=(t:string)=>sayFractions(t).replace(/\s*→\s*/g,', ').replace(/\s*−\s*/g,' minus ').replace(/\s*×\s*/g,' times ').replace(/\s*÷\s*/g,' divided by ').replace(/_{2,}/g,'blank').trim()
+/** A Show Me caption the way a teacher would say it: an arrow between numbers is a pause, a minus sign is said, and > and < are said as
+ *  words (Kennady, December 1, 2026: "he doesn't actually say 'greater than' he says 5/8 is 3/8 and that is confusing"). */
+export const spokenCaption=(t:string)=>sayFractions(t).replace(/\s*>\s*/g,' is greater than ').replace(/\s*<\s*/g,' is less than ').replace(/\s*→\s*/g,', ').replace(/\s*−\s*/g,' minus ').replace(/\s*×\s*/g,' times ').replace(/\s*÷\s*/g,' divided by ').replace(/_{2,}/g,'blank').trim()
 type BodyProps={p:Problem;solved:boolean;onWin:(text:string)=>void;onMiss:(key:keyof LessonSteps['hints'])=>void}
 /** Fill the blanks: a counting sequence with some numbers missing (1, 2, __, __, 5), forward or back, by ones or tens. */
 /** A number the way students read it (1,050), and what a student typed back as a number (commas and spaces allowed). */
@@ -248,16 +260,23 @@ function HearBody({p,solved,onWin,onMiss,auto}:BodyProps&{auto:boolean}){
  * - After KH_TRIES misses Hugo explains the answer, the answer is shown where the tool can show it, and Next opens once he has said it.
  * These are on only inside the Know-How frame (a narrator is passed in).
  */
-export const KH_TRIES=2,KH_FAST_MS=2500
-export const khPauseMs=(text:string,guess:boolean)=>Math.min(8000,Math.max(3000,1500+text.length*50))+(guess?2500:0)
+export const KH_TRIES=2,KH_FAST_MS=2500,KH_MAX=3,KH_GUESS_MS=2500,KH_VOICE_WAIT_MS=25000
+export const khPauseMs=(text:string,guess:boolean)=>Math.min(8000,Math.max(3000,1500+text.length*50))+(guess?KH_GUESS_MS:0)
 export const khExplainMs=(text:string)=>Math.min(12000,Math.max(6000,2500+text.length*55))
-/** The pause after a miss or an explanation: `hold` is true while the problem cannot be touched. `fast()` says whether this answer came too quickly to be a real try. */
-function useKnowHowHold(on:boolean){
- const [hold,setHold]=useState(false),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),since=useRef(0)
- useEffect(()=>{since.current=Date.now();return()=>clearTimeout(timer.current)},[])
- const pause=(ms:number)=>{if(!on)return;clearTimeout(timer.current);setHold(true);timer.current=setTimeout(()=>{since.current=Date.now();setHold(false)},ms)}
+/**
+ * The pause after a miss or an explanation: `hold` is true while the problem cannot be touched. `fast()` says whether this answer came too
+ * quickly to be a real try. Kennady, December 1, 2026: "If they get it wrong, they should have to wait for the explanation." So with
+ * Hugo's voice on, the pause ends when he has finished saying it (`spoken`, plus the extra for a guess), not on a guess at how long he
+ * takes. `ms` is the time the words take to read: it is the whole pause when his voice is off or could not play.
+ */
+function useKnowHowHold(on:boolean,voice:boolean){
+ const [hold,setHold]=useState(false),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),since=useRef(0),wait=useRef({open:false,until:0,extra:0})
+ useEffect(()=>{since.current=Date.now();const w=wait.current;return()=>{w.open=false;clearTimeout(timer.current)}},[])
+ const after=(ms:number)=>{clearTimeout(timer.current);timer.current=setTimeout(()=>{wait.current.open=false;since.current=Date.now();setHold(false)},Math.max(0,ms))}
+ const pause=(ms:number,extra=0)=>{if(!on)return;setHold(true);wait.current={open:true,until:Date.now()+ms,extra};after(voice?Math.max(KH_VOICE_WAIT_MS,ms):ms)}
+ const spoken=(spoke:boolean)=>{const w=wait.current;if(w.open)after(spoke?w.extra+400:w.until-Date.now())}
  const fast=()=>on&&Date.now()-since.current<KH_FAST_MS
- return {hold,pause,fast}
+ return {hold,pause,fast,spoken}
 }
 /** Wraps a problem in the Know-How frame so a pause really stops every tap; outside the frame the problem is drawn as it always was. */
 function KnowHowWork({on,hold,children}:{on:boolean;hold:boolean;children:React.ReactNode}){return on?<div className={hold?'kxWork kxHold':'kxWork'} inert={hold||undefined}>{children}</div>:<>{children}</>}
@@ -275,17 +294,17 @@ const typedAt=(vals:Record<string,string>,id:string)=>fracTyped(vals[id+'w']??''
  */
 function FractionProblem({run,index,total,runs,steps,tool,guided,title,compact,onDone,onNext,student}:ProblemProps){
  const p=run.p,size=compact?'sm':'lg',den=p.den??4
- const [scene,setScene]=useState<Scene|null>(()=>fractionScene(p,tool,guided||!!p.noModel)),[vals,setVals]=useState<Record<string,string>>({}),[misses,setMisses]=useState(0),[msg,setMsgRaw]=useState<{ok:boolean|'soft';text:string}|null>(null),[solved,setSolved]=useState(false),[picked,setPicked]=useState<number|null>(null)
- const setMsg=(m:{ok:boolean|'soft';text:string}|null)=>{(setMsgRaw as (v:unknown)=>void)(m);student?.narrate?.(m?m.text:'',m?(m.ok===true?'ok':m.ok===false?'miss':'soft'):'quiet')}   // Hippo Know Hows: Hugo says the feedback
+ const kh=!!student?.narrate,{hold,pause,fast,spoken}=useKnowHowHold(kh,!student?.muted)
+ const [scene,setScene]=useState<Scene|null>(()=>tapScene(fractionScene(p,tool,guided||!!p.noModel),kh)),[vals,setVals]=useState<Record<string,string>>({}),[misses,setMisses]=useState(0),[msg,setMsgRaw]=useState<{ok:boolean|'soft';text:string}|null>(null),[solved,setSolved]=useState(false),[picked,setPicked]=useState<number|null>(null)
+ const setMsg=(m:{ok:boolean|'soft';text:string}|null,onSaid?:(spoke:boolean)=>void)=>{(setMsgRaw as (v:unknown)=>void)(m);student?.narrate?.(m?m.text:'',m?(m.ok===true?'ok':m.ok===false?'miss':'soft'):'quiet',onSaid)}   // Hippo Know Hows: Hugo says the feedback
  const [helpNode,setHelpNode]=useState<React.ReactNode>(null),[detour,setDetour]=useState<((back:()=>void)=>React.ReactNode)|null>(null)
  const hint=(k:keyof LessonSteps['hints'])=>(steps.hints[k]??DEFAULT_HINTS[k]).replace(/\{n\}/g,fracText(p.target,den,!!p.mixed)).replace(/\{have\}/g,'what you made'),setVal=(k:string,v:string)=>setVals(x=>({...x,[k]:v}))
  const win=(text:string)=>{setSolved(true);setHelpNode(null);setMsg({ok:true,text});onDone(misses===0)}
  // Without models (Kennady, December 1, 2026: "models show back up if they miss the problem"): the bars stay away until the first miss.
  const showModel=!p.noModel||misses>0
- const kh=!!student?.narrate,{hold,pause,fast}=useKnowHowHold(kh)
- // Hugo explains the answer: the right side or sentence is marked, and the problem is over.
- const explain=()=>{const text=`Let me show you. ${fractionWin(p,tool).replace(/^Yes!\s*/,'')}`;setSolved(true);setHelpNode(null);if(p.kind==='why'&&p.answer!==undefined)setPicked(p.answer);else if(sides)setPicked(sides.answer);setMsg({ok:'soft',text});pause(khExplainMs(text));onDone(false)}   // a build-both problem shows its own answer once it is solved
- const miss=(said:string)=>{const m=misses+1,guess=fast(),text=(guess?'Slow down and take your time. ':'')+(p.noModel&&misses===0?`${said} The bars are here now. Use them to check.`:said);setMisses(m);if(kh&&m>=KH_TRIES){explain();return}setMsg({ok:false,text});pause(khPauseMs(text,guess));const h=student?.help?.({misses:m,text,p,tool,scene:p.kind==='build'?scene:null});setHelpNode(h?.show??null);if(h?.stop){const stop=h.stop;setDetour(()=>stop)}}
+ // Hugo explains the answer: the right side or sentence is marked, and the problem is over. Next opens when he has finished.
+ const explain=()=>{const a=p.target,b=p.other??a,why=p.kind==='compare'&&p.make?`${a} ${a===1?'piece':'pieces'} is ${a>b?'more than':a<b?'less than':'the same as'} ${b} ${b===1?'piece':'pieces'}, so ${fracText(a,den)} ${SIGNS[signAnswer(a,b)]} ${fracText(b,den)}.`:fractionWin(p,tool).replace(/^Yes!\s*/,''),text=`Let me show you. ${why}`;setSolved(true);setHelpNode(null);if(p.kind==='why'&&p.answer!==undefined)setPicked(p.answer);else if(sides)setPicked(sides.answer);pause(khExplainMs(text));setMsg({ok:'soft',text},spoken);onDone(false)}   // a build-both problem shows its own answer once it is solved
+ const miss=(said:string)=>{const m=misses+1,guess=fast(),text=(guess?'Slow down and take your time. ':'')+(p.noModel&&misses===0?`${said} The bars are here now. Use them to check.`:said);setMisses(m);if(kh&&m>=KH_TRIES){explain();return}pause(khPauseMs(text,guess),guess?KH_GUESS_MS:0);setMsg({ok:false,text},spoken);const h=student?.help?.({misses:m,text,p,tool,scene:p.kind==='build'?scene:null});setHelpNode(h?.show??null);if(h?.stop){const stop=h.stop;setDetour(()=>stop)}}
  const nudge=(text:string)=>{setHelpNode(null);setMsg({ok:'soft',text})}
  const answer=(c:FracCheck,parts?:number[])=>{if(c.ok==='right')win(fractionWin(p,tool,parts));else if(c.ok==='nudge')nudge(c.note);else miss(hint(c.hint==='fracName'&&tool==='CTR'?'fracGroup':c.hint))}
  const open=p.kind==='parts'&&partsOpen(p),gaps=open?[0,1]:p.gaps??[],asksMixed=p.kind==='parts'&&!!p.mixed&&!p.way
@@ -320,7 +339,7 @@ function FractionProblem({run,index,total,runs,steps,tool,guided,title,compact,o
  // On the full card the two bars to compare are drawn at student size, a little over half as long, so the pieces can carry their labels.
  const side=(sc:Scene)=>!compact&&sc.tool==='FC'?<span style={{'--fc-d':'150px'} as React.CSSProperties}><ToolView scene={sc} size="lg"/></span>:compact||sc.tool!=='FB'?<ToolView scene={sc} size="sm"/>:<ToolView scene={{...sc,size:Math.round((sc.size??100)*.52)}} size="lg"/>
  if(detour)return <>{detour(()=>{setDetour(null);setHelpNode(null);setMsg(null)})}</>
- const coach=guided?(p.kind==='compare'&&p.make?'Shade each fraction on its own bar. Then tap Check.':fractionCoach(p,tool)):null,nums=open?[0,0]:p.nums??[p.target]
+ const coach=guided?(p.kind==='compare'&&p.make?'Tap the pieces to shade each fraction. Choose the symbol. Then tap Check.':fractionCoach(p,tool)):null,nums=open?[0,0]:p.nums??[p.target]
  const bigTarget=!!student?.narrate&&p.kind==='build'&&fractionPrompt(p,tool).includes(fracText(p.target,den,!!p.mixed))
  return <KnowHowWork on={kh} hold={hold}>
   {!student?.narrate&&<h2 className={styles.kTitle}>{title}</h2>}
@@ -331,7 +350,7 @@ function FractionProblem({run,index,total,runs,steps,tool,guided,title,compact,o
   {p.kind==='why'?<>
     {scene&&<div className={styles.kVis}><ToolView scene={scene} size={size}/></div>}
     <div className={styles.kChoices} data-long="true">{(p.choices??[]).map((c,j)=><button key={j} type="button" className={styles.kChoice} data-state={picked===j?(j===p.answer?'right':'wrong'):undefined} disabled={solved} onClick={()=>choose(j)}><Rich t={c}/></button>)}</div></>
-   :p.kind==='compare'&&p.make?<CompareBuild p={p} tool={tool} size={size} guided={guided} solved={solved} onWin={win} onMiss={k=>miss(hint(k))} onNudge={nudge}/>
+   :p.kind==='compare'&&p.make?<CompareBuild p={p} tool={tool} size={size} guided={guided} solved={solved} tap={kh} onWin={win} onMiss={k=>miss(hint(k))} onNudge={nudge}/>
    :sides&&symbols?<>
      {scene&&<div className={styles.kMat}><ToolView scene={scene} onChange={p.pick&&!solved?s=>setScene(s):undefined} size={size} label="Cut the bars into same-sized pieces"/></div>}
      <div className={styles.kEq}><b><Rich t={sides.texts[0]}/></b>
@@ -367,45 +386,53 @@ function FractionProblem({run,index,total,runs,steps,tool,guided,title,compact,o
  </KnowHowWork>
 }
 const SIGNS=['>','<','='] as const,SIGN_SAYS=['is greater than','is less than','is equal to'] as const
-/** The three symbol buttons between two amounts. */
-function SignRow({left,right,answer,picked,solved,onPick}:{left:React.ReactNode;right:React.ReactNode;answer:number;picked:number|null;solved:boolean;onPick:(k:number)=>void}){
- return <div className={styles.kEq}><b>{left}</b><span className={styles.kSigns}>{SIGNS.map((sym,k)=><button key={sym} type="button" className={styles.kChoice} data-state={(solved&&k===answer)||picked===k?(k===answer?'right':'wrong'):undefined} disabled={solved} aria-label={SIGN_SAYS[k]} onClick={()=>onPick(k)}>{sym}</button>)}</span><b>{right}</b></div>
+/** In the Know-How frame a fraction bar or circle is shaded by tapping it: no plus and minus buttons. */
+const tapScene=<T extends Scene|null>(sc:T,on:boolean):T=>(on&&sc&&(sc.tool==='FB'||sc.tool==='FC')?{...sc,tap:true}:sc)
+/** The three symbols to choose from. One is chosen (it can be changed) and Check decides: nothing says right or wrong before then. */
+function Signs({answer,picked,wrong,solved,col,onPick}:{answer:number;picked:number|null;wrong:boolean;solved:boolean;col?:boolean;onPick:(k:number)=>void}){
+ return <span className={styles.kSigns} data-col={col||undefined} role="group" aria-label="Choose the symbol">{SIGNS.map((sym,k)=><button key={sym} type="button" className={styles.kChoice} aria-pressed={!solved&&picked===k} data-state={solved?(k===answer?'right':undefined):wrong&&picked===k?'wrong':undefined} disabled={solved} aria-label={SIGN_SAYS[k]} onClick={()=>onPick(k)}>{sym}</button>)}</span>
 }
 /**
  * Build steps are for doing, not answering (Kennady, December 1, 2026, on a compare problem that only asked "Which is more?": "This isn't
  * building to me. This is just answering assessment questions. I always want them DOING something in build it"). So a compare problem in a
- * build step has the student work the tool first and place the symbol second.
+ * build step has the student work the tool and place the symbol. It is one piece of work with one Check (Kennady, December 1, 2026:
+ * "just put the comparison symbol in the middle so they do the whole thing at once").
  *
- * Fractions: the student shades each fraction on its own bar, checks them, then places the symbol between them.
+ * Fractions: the student shades each fraction on its own bar and chooses the symbol that sits between the two bars.
  */
-function CompareBuild({p,tool,size,guided,solved,onWin,onMiss,onNudge}:{p:Problem;tool:LessonSteps['together']['tool'];size:'sm'|'lg';guided:boolean;solved:boolean;onWin:(text:string)=>void;onMiss:(key:keyof LessonSteps['hints'])=>void;onNudge:(text:string)=>void}){
+function CompareBuild({p,tool,size,guided,solved,tap,onWin,onMiss,onNudge}:{p:Problem;tool:LessonSteps['together']['tool'];size:'sm'|'lg';guided:boolean;solved:boolean;tap:boolean;onWin:(text:string)=>void;onMiss:(key:keyof LessonSteps['hints'])=>void;onNudge:(text:string)=>void}){
  const den=p.den??4,a=p.target,b=p.other??a,on=tool==='FC'?'FC' as const:'FB' as const,answer=signAnswer(a,b)
- const part=(n:number,kind:'build'|'read'):Problem=>({id:p.id,kind,target:n,den}),blank=(n:number)=>fractionScene(part(n,'build'),on,guided),made=(n:number)=>fractionScene(part(n,'read'),on,guided)
- const [bars,setBars]=useState<[Scene|null,Scene|null]>(()=>[blank(a),blank(b)]),[phase,setPhase]=useState<'build'|'sign'>('build'),[picked,setPicked]=useState<number|null>(null)
+ const part=(n:number,kind:'build'|'read'):Problem=>({id:p.id,kind,target:n,den}),blank=(n:number)=>tapScene(fractionScene(part(n,'build'),on,guided),tap),made=(n:number)=>fractionScene(part(n,'read'),on,guided)
+ const [bars,setBars]=useState<[Scene|null,Scene|null]>(()=>[blank(a),blank(b)]),[picked,setPicked]=useState<number|null>(null),[wrong,setWrong]=useState(false)
  const shown:[Scene|null,Scene|null]=solved?[made(a),made(b)]:bars,texts=[fracText(a,den),fracText(b,den)]
  const check=()=>{
+  if(solved)return
   const ra=bars[0]?checkFractionBuild(bars[0],part(a,'build')):null,rb=bars[1]?checkFractionBuild(bars[1],part(b,'build')):null
-  if(ra?.right&&rb?.right){setPhase('sign');onNudge('You built both fractions. Now choose the symbol that goes between them.')}else onMiss((ra&&!ra.right?ra:rb)?.hint??'fracCount')
+  if(!(ra?.right&&rb?.right)){onMiss((ra&&!ra.right?ra:rb)?.hint??'fracCount');return}
+  if(picked===null){onNudge('Your bars are right. Now choose the symbol that goes between them.');return}
+  if(picked===answer)onWin(`Yes! ${texts[0]} ${SIGNS[picked]} ${texts[1]}.`);else{setWrong(true);onMiss('fracCompare')}
  }
- const pick=(k:number)=>{if(solved||phase!=='sign')return;setPicked(k);if(k===answer)onWin(`Yes! ${texts[0]} ${SIGN_SAYS[k]} ${texts[1]}. We write ${texts[0]} ${SIGNS[k]} ${texts[1]}.`);else onMiss('fracCompare')}
+ const bar=(k:0|1)=><div className={styles.kMat}><b className={styles.kPairName}><Rich t={texts[k]}/></b>{shown[k]&&<ToolView scene={shown[k]!} size={size} onChange={solved?undefined:next=>setBars(x=>(k===0?[next,x[1]]:[x[0],next]))} label={`Shade ${texts[k]}`}/>}</div>
  return <>
-  <div className={styles.kPair}>{shown.map((sc,k)=><div key={k} className={styles.kMat}><b className={styles.kPairName}><Rich t={texts[k]}/></b>{sc&&<ToolView scene={sc} size={size} onChange={solved||phase!=='build'?undefined:next=>setBars(x=>(k===0?[next,x[1]]:[x[0],next]))} label={`Shade ${texts[k]}`}/>}</div>)}</div>
-  {phase==='build'&&!solved&&<div className={styles.kRow}><span/><button type="button" className={styles.kGo} onClick={check}>Check</button></div>}
-  {(phase==='sign'||solved)&&<SignRow left={<Rich t={texts[0]}/>} right={<Rich t={texts[1]}/>} answer={answer} picked={picked} solved={solved} onPick={pick}/>}
+  <div className={styles.kPair} data-signs="true">{bar(0)}<Signs col answer={answer} picked={picked} wrong={wrong} solved={solved} onPick={k=>{setPicked(k);setWrong(false)}}/>{bar(1)}</div>
+  {!solved&&<div className={styles.kRow}><span/><button type="button" className={styles.kGo} onClick={check}>Check</button></div>}
  </>
 }
-/** Whole numbers: the student taps the first place where the digits are different (or says every place is the same), then places the symbol. */
+/** Whole numbers: the student taps the first place where the digits are different (no place when the numbers are the same) and chooses the symbol between the two numbers. One Check. */
 function ComparePlace({p,size,solved,onWin,onMiss,onNudge,line}:{p:Problem;size:'sm'|'lg';solved:boolean;onWin:(text:string)=>void;onMiss:(key:keyof LessonSteps['hints'])=>void;onNudge:(text:string)=>void;line:(a:number,b:number)=>string}){
  const a=p.target,b=p.other??a,want=firstDifferent(a,b),answer=signAnswer(a,b)
- const [mark,setMark]=useState<number|undefined>(undefined),[phase,setPhase]=useState<'place'|'sign'>('place'),[picked,setPicked]=useState<number|null>(null)
- const chart=compareChart([a,b],solved||phase==='sign'?(want>=0?want:undefined):mark),places=chart.tool==='PVC'?chart.digits.map((_,i)=>PLACE_NAMES[chart.top-i][1]):[]
- const found=()=>{setPhase('sign');onNudge(want>=0?`Yes, the ${places[want]} are the first place that is different. Now choose the symbol.`:'Yes, every place is the same. Now choose the symbol.')}
- const check=()=>{if(mark===undefined){onNudge('Tap a place on the chart first.');return}if(mark===want)found();else onMiss('placeCompare')}
- const pick=(k:number)=>{if(solved||phase!=='sign')return;setPicked(k);if(k===answer)onWin(`Yes! ${line(a,b)}`);else onMiss('placeCompare')}
+ const [mark,setMark]=useState<number|undefined>(undefined),[picked,setPicked]=useState<number|null>(null),[wrong,setWrong]=useState(false)
+ const chart=compareChart([a,b],solved?(want>=0?want:undefined):mark)
+ const check=()=>{
+  if(solved)return
+  if(mark===undefined&&want>=0){onNudge('Tap the first place on the chart where the digits are different.');return}
+  if(picked===null){onNudge('Now choose the symbol that goes between the numbers.');return}
+  if((want>=0?mark===want:mark===undefined)&&picked===answer)onWin(`Yes! ${line(a,b)}`);else{if(picked!==answer)setWrong(true);onMiss('placeCompare')}
+ }
  return <>
-  <div className={styles.kMat}><ToolView scene={chart} size={size} onChange={solved||phase!=='place'?undefined:sc=>setMark(sc.tool==='PVC'?sc.mark:undefined)} label="Tap the first place where the digits are different"/></div>
-  {phase==='place'&&!solved&&<div className={styles.kRow}><button type="button" className={styles.kSoft} onClick={()=>{if(want<0)found();else onMiss('placeCompare')}}>Every place is the same</button><button type="button" className={styles.kGo} onClick={check}>Check</button></div>}
-  {(phase==='sign'||solved)&&<SignRow left={fmt(a)} right={fmt(b)} answer={answer} picked={picked} solved={solved} onPick={pick}/>}
+  <div className={styles.kMat}><ToolView scene={chart} size={size} onChange={solved?undefined:sc=>setMark(sc.tool==='PVC'?sc.mark:undefined)} label="Tap the first place where the digits are different"/></div>
+  <div className={styles.kEq} data-mid="true"><b>{fmt(a)}</b><Signs answer={answer} picked={picked} wrong={wrong} solved={solved} onPick={k=>{setPicked(k);setWrong(false)}}/><b>{fmt(b)}</b></div>
+  {!solved&&<div className={styles.kRow}><span/><button type="button" className={styles.kGo} onClick={check}>Check</button></div>}
  </>
 }
 /**
@@ -432,7 +459,7 @@ function Problem1({run,index,total,runs,steps,tool,guided,title,compact,onDone,o
  const p=run.p,size=compact?'sm':'lg'
  const stick=(sc:Scene):Scene=>sc.tool==='B10'&&p.sticks?{...sc,sticks:true}:sc.tool==='PVC'&&p.disks?{...sc,disks:true}:sc   // the look a problem asks for: sticks and bundles, or place value disks
  const [scene,setScene]=useState<Scene>(()=>p.set&&(p.kind==='read'||p.kind==='build')?problemPile(p,guided):p.kind==='count'&&tool==='NL'&&(p.other===2||p.other===5)?skipLine(p.start??0,p.target,p.other):p.kind==='count'&&tool==='HB'?{...startScene(tool,p.start??0,p.target),tool:'HB',marked:[p.start??1]} as Scene:p.kind==='count'&&tool==='NL'&&(p.other??1)>=100?jumpLine(p.start??0,p.target,p.other!):p.kind==='count'&&tool==='NL'&&p.other===10&&((p.start??0)%10!==0||Math.max(p.start??0,p.target)>100)?jumpLine(p.start??0,p.target,10):p.kind==='count'&&tool==='NL'&&Math.abs(p.other??1)===10?{tool:'NL',min:0,max:Math.max(100,Math.ceil(Math.max(p.start??0,p.target)/100)*100),step:10,at:p.start??0,orient:'h'} as Scene:p.kind==='change'||p.kind==='count'?startScene(tool,p.start??0,p.target):p.kind==='fact'?(guided?startScene(tool,p.start??0,Math.max(p.start??0,p.target)):blankScene(tool,Math.max(p.start??0,p.target))):stick(blankScene(tool,p.target))),[typed,setTyped]=useState(''),[misses,setMisses]=useState(0),[msg,setMsgRaw]=useState<{ok:boolean;text:string}|null>(null),[solved,setSolved]=useState(false),[picked,setPicked]=useState<number|null>(null)
- const setMsg=(m:{ok:boolean|'soft';text:string}|null)=>{(setMsgRaw as (v:unknown)=>void)(m);student?.narrate?.(m?m.text:'',m?(m.ok===true?'ok':m.ok===false?'miss':'soft'):'quiet')}   // Hippo Know Hows: Hugo says the feedback
+ const setMsg=(m:{ok:boolean|'soft';text:string}|null,onSaid?:(spoke:boolean)=>void)=>{(setMsgRaw as (v:unknown)=>void)(m);student?.narrate?.(m?m.text:'',m?(m.ok===true?'ok':m.ok===false?'miss':'soft'):'quiet',onSaid)}   // Hippo Know Hows: Hugo says the feedback
  const hint=(k:keyof LessonSteps['hints'],have:number|null)=>fillHint(steps.hints[k]??DEFAULT_HINTS[k],p.target,have)
  // Count along: the student says each number in turn. A move that skips a number or goes the wrong way is not taken, and the hint names where they are.
  const [said,setSaid]=useState<number[]>(()=>p.kind==='count'?[p.start??0]:[])
@@ -449,12 +476,13 @@ function Problem1({run,index,total,runs,steps,tool,guided,title,compact,onDone,o
  // With a student app's help ladder, a miss can show its own help, or stop the problem for a Building blocks detour and come back to it.
  const [helpNode,setHelpNode]=useState<React.ReactNode>(null),[detour,setDetour]=useState<((back:()=>void)=>React.ReactNode)|null>(null)
  const win=(text:string)=>{setSolved(true);setHelpNode(null);setMsg({ok:true,text});onDone(misses===0&&!peeked)}
- const kh=!!student?.narrate,{hold,pause,fast}=useKnowHowHold(kh)
- // Hugo explains the answer: it is shown on the tool, typed into the box or marked, and the problem is over.
+ const kh=!!student?.narrate,{hold,pause,fast,spoken}=useKnowHowHold(kh,!student?.muted)
+ // Hugo explains the answer: it is shown on the tool, typed into the box or marked, and the problem is over. Next opens when he has finished.
  const explain=()=>{
   const a=p.target,b=p.other??a,place=tool==='B10'||tool==='PVC'||tool==='US'
   const line=p.kind==='order'?`${p.ask==='more'?'From greatest to least':'From least to greatest'}: ${orderAnswer(p).map(fmt).join(', ')}.`
-   :p.kind==='compare'&&(p.sign||p.make)?signLine(a,b)
+   :p.kind==='compare'&&p.make?placeWhy(a,b)
+   :p.kind==='compare'&&p.sign?signLine(a,b)
    :p.kind==='compare'?(a===b?`${fmt(a)} and ${fmt(b)} are the same.`:`${fmt(Math.max(a,b))} is more than ${fmt(Math.min(a,b))}.`)
    :p.kind==='fact'?`${p.start} ${p.op==='-'?'−':'+'} ${p.other} = ${fmt(a)}.`
    :p.kind==='fill'?`The numbers are ${numberRun(fillSeq(p))}.`
@@ -466,9 +494,9 @@ function Problem1({run,index,total,runs,steps,tool,guided,title,compact,onDone,o
   const text=`Let me show you. ${line}`
   setSolved(true);setHelpNode(null)
   if((p.kind==='build'||p.kind==='change')&&!p.set)setScene(stick(shownScene(tool,a)));else if(p.kind==='read'||p.kind==='fact')setTyped(fmt(a));else if(p.kind==='compare'&&!p.make)setPicked(p.sign?signAnswer(a,b):compareAnswer(p))
-  setMsg({ok:'soft',text});pause(khExplainMs(text));onDone(false)
+  pause(khExplainMs(text));setMsg({ok:'soft',text},spoken);onDone(false)
  }
- const miss=(said:string)=>{const m=misses+1,guess=fast(),text=(guess?'Slow down and take your time. ':'')+said;setMisses(m);if(kh&&m>=KH_TRIES){explain();return}setMsg({ok:false,text});pause(khPauseMs(text,guess));const h=student?.help?.({misses:m,text,p,tool,scene:p.kind==='build'||p.kind==='change'?scene:null});setHelpNode(h?.show??null);if(h?.stop){const stop=h.stop;setDetour(()=>stop)}}
+ const miss=(said:string)=>{const m=misses+1,guess=fast(),text=(guess?'Slow down and take your time. ':'')+said;setMisses(m);if(kh&&m>=KH_TRIES){explain();return}pause(khPauseMs(text,guess),guess?KH_GUESS_MS:0);setMsg({ok:false,text},spoken);const h=student?.help?.({misses:m,text,p,tool,scene:p.kind==='build'||p.kind==='change'?scene:null});setHelpNode(h?.show??null);if(h?.stop){const stop=h.stop;setDetour(()=>stop)}}
  const prompt=round===2&&p.set?`The ${lookWord(p.set.look)} moved around. How many now?`:p.set&&(p.kind==='read'||p.kind==='build')?problemPrompt(p):p.kind==='read'?(tool==='NL'?'What number is the marker on?':tool==='HB'?'Which number is hidden?':tool==='LC'?'How many cubes?':tool==='B10'?(p.sticks?'What number do the sticks show? Count the bundles of ten first.':p.target>99?'What number do the blocks show? Start with the biggest pieces.':'What number do the blocks show? Count the tens first.'):tool==='PVC'?(p.disks?'What number do the disks show? Count the disks in each place.':decimalsOf(p.target)>0?'What decimal does the chart show?':'What number does the chart show?'):tool==='US'?'What decimal is shaded?':tool==='UT'?'How many tiles?':'How many counters?')
   :p.kind==='build'?(guided?guidePrompt(tool,scene,p.target,!!p.sticks,!!p.disks):buildPrompt(tool,p.target,!!p.sticks,!!p.disks)):problemPrompt(p)
  const jump=COUNT_BYS.some(x=>x===p.other)?p.other!:1,jumpWord=({2:'two',5:'five',10:'ten',100:'one hundred',1000:'one thousand',10000:'ten thousand'} as Record<number,string>)[jump]??''
@@ -504,6 +532,10 @@ function Problem1({run,index,total,runs,steps,tool,guided,title,compact,onDone,o
  // Comparing with a symbol (Grade 3, numbers to 100,000): both numbers sit on one place value chart and the student picks >, < or =.
  const signLine=(a:number,b:number)=>`${fmt(a)} is ${a>b?'greater than':a<b?'less than':'equal to'} ${fmt(b)}. We write ${fmt(a)} ${a>b?'>':a<b?'<':'='} ${fmt(b)}.`
  const pickSign=(k:number)=>{if(solved)return;setPicked(k);const a=p.target,b=p.other??a;if(k===signAnswer(a,b))win(`Yes! ${signLine(a,b)}`);else miss(hint('placeCompare',null))}
+ // In a Know-How the symbol is said as words, so the sentence is written once: "36,472 < 36,742."
+ const shortLine=(a:number,b:number)=>`${fmt(a)} ${SIGNS[signAnswer(a,b)]} ${fmt(b)}.`
+ // Hugo's explanation of a comparison: the place that decides, its two digits, and the sentence.
+ const placeWhy=(a:number,b:number)=>{const at=firstDifferent(a,b),ch=compareChart([a,b]);if(at<0||ch.tool!=='PVC')return `Every place is the same, so ${shortLine(a,b)}`;const pow=ch.top-at,da=Math.floor(a/10**pow)%10,db=Math.floor(b/10**pow)%10;return `Look at the ${PLACE_NAMES[pow][1]}. ${da} is ${da>db?'greater':'less'} than ${db}, so ${shortLine(a,b)}`}
  const bigTarget=!!student?.narrate&&p.kind==='build'&&prompt.includes(fmt(p.target))
  if(detour)return <>{detour(()=>{setDetour(null);setHelpNode(null);setMsg(null)})}</>
  return <KnowHowWork on={kh} hold={hold}>
@@ -516,7 +548,7 @@ function Problem1({run,index,total,runs,steps,tool,guided,title,compact,onDone,o
    :p.kind==='match'?<MatchBody p={p} solved={solved} onWin={win} onMiss={k=>miss(hint(k,null))}/>
    :p.kind==='hear'?<HearBody p={p} solved={solved} onWin={win} onMiss={k=>miss(hint(k,null))} auto={!compact}/>
    :p.kind==='order'?<OrderBody p={p} tool={tool} size={size} solved={solved} onWin={win} onMiss={k=>miss(hint(k,null))}/>
-   :p.kind==='compare'&&p.make?<ComparePlace p={p} size={size} solved={solved} onWin={win} onMiss={k=>miss(hint(k,null))} onNudge={text=>setMsg({ok:'soft',text})} line={signLine}/>
+   :p.kind==='compare'&&p.make?<ComparePlace p={p} size={size} solved={solved} onWin={win} onMiss={k=>miss(hint(k,null))} onNudge={text=>setMsg({ok:'soft',text})} line={kh?shortLine:signLine}/>
    :p.kind==='compare'&&p.sign?<>
     {tool==='PVC'&&<div className={styles.kMat}><ToolView scene={compareChart([p.target,p.other??p.target])} size={size}/></div>}
     <div className={styles.kEq}><b>{fmt(p.target)}</b>

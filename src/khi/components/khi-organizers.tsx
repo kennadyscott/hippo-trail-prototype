@@ -11,7 +11,7 @@ import styles from './khi-tools.module.css'
 
 type Of<T extends OrganizerScene['tool']> = Extract<OrganizerScene, {tool: T}>
 type Props<T extends OrganizerScene['tool']> = {scene: Of<T>; onChange?: (s: OrganizerScene) => void}
-const cx = (...c: Array<string | false | undefined>) => c.filter(Boolean).join(' ')
+export const cx = (...c: Array<string | false | undefined>) => c.filter(Boolean).join(' ')
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(x)))
 export const ORGANIZER_NAMES: Record<OrganizerScene['tool'], string> = {GR: 'Graph builder', AR: 'Arrays and area models', PVT: 'Place value table', SD: 'Strip diagram', PPW: 'Part-part-whole chart', CG: 'Coordinate grid', IO: 'Input-output table'}
 /** Words for an organizer: the full form names the picture for screen readers; the short form is announced while it is being used. */
@@ -30,17 +30,17 @@ export function OrganizerView({scene, onChange}: {scene: OrganizerScene; onChang
 }
 
 /** A − value + stepper, the same one the number line builder uses. */
-function Stepper({label, value, lo, hi, on, by = 1}: {label: string; value: number; lo: number; hi: number; on: (v: number) => void; by?: number}) {
+export function Stepper({label, value, lo, hi, on, by = 1, text}: {label: string; value: number; lo: number; hi: number; on: (v: number) => void; by?: number; text?: string}) {
   return (
     <span className={styles.nlStep}><b>{label}</b>
       <button type="button" className={cx(styles.btn, styles.soft)} aria-label={`${label}: fewer`} disabled={value <= lo} onClick={() => on(Math.max(lo, value - by))}>−</button>
-      <output aria-live="polite">{value}</output>
+      <output aria-live="polite">{text ?? value}</output>
       <button type="button" className={cx(styles.btn, styles.soft)} aria-label={`${label}: more`} disabled={value >= hi} onClick={() => on(Math.min(hi, value + by))}>+</button>
     </span>
   )
 }
 /** A row of choices, one pressed. */
-function Chips<T extends string | number>({label, value, options, on}: {label: string; value: T | undefined; options: Array<[T, string]>; on: (v: T) => void}) {
+export function Chips<T extends string | number>({label, value, options, on}: {label: string; value: T | undefined; options: Array<[T, string]>; on: (v: T) => void}) {
   return (
     <div className={styles.fbCut} role="group" aria-label={label}>
       <span>{label}</span>

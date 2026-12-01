@@ -10,6 +10,8 @@ import {type FBRow, type FSWay, fcMove, fcPieces, fsCrossCuts, unevenCuts, FS_WA
 import styles from './khi-tools.module.css'
 import {OrganizerView, ORGANIZER_NAMES, describeOrganizer} from './khi-organizers'
 import {isOrganizer} from '@/lib/khi-organizers'
+import {KitView, KIT_NAMES, describeKit} from './khi-kit'
+import {isKit} from '@/lib/khi-kit'
 
 type Size = 'sm' | 'lg'
 type Of<T extends Scene['tool']> = Extract<Scene, {tool: T}>
@@ -17,7 +19,7 @@ type Props<T extends Scene['tool']> = {scene: Of<T>; onChange?: (s: Scene) => vo
 
 /** validateScene's limits: counters and cubes up to 30, marked squares up to 60. */
 const MAX_COUNT = 30, MAX_MARKED = 60
-const TOOL_NAMES: Record<Scene['tool'], string> = {CTR: 'Counters', LC: 'Linking cubes', TF: 'Ten frames', NL: 'Number line', HB: 'Hundreds board', B10: 'Base-ten blocks', UT: 'Unit tiles', PVC: 'Place value chart', US: 'Decimal grids', FB: 'Fraction bars', FS: 'Fraction squares', FC: 'Fraction circles', ...ORGANIZER_NAMES}
+const TOOL_NAMES: Record<Scene['tool'], string> = {CTR: 'Counters', LC: 'Linking cubes', TF: 'Ten frames', NL: 'Number line', HB: 'Hundreds board', B10: 'Base-ten blocks', UT: 'Unit tiles', PVC: 'Place value chart', US: 'Decimal grids', FB: 'Fraction bars', FS: 'Fraction squares', FC: 'Fraction circles', ...ORGANIZER_NAMES, ...KIT_NAMES}
 const cx = (...c: Array<string | false | undefined>) => c.filter(Boolean).join(' ')
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
@@ -27,6 +29,7 @@ const tens = (n: number) => Array.from({length: Math.ceil(n / 10)}, (_, t) => Ar
 /** Words for the tool: `full` names a picture for screen readers; the short form is what the live region announces while building. */
 function describe(scene: Scene, full: boolean): string {
   if (isOrganizer(scene)) return describeOrganizer(scene, full)
+  if (isKit(scene)) return describeKit(scene, full)
   switch (scene.tool) {
     case 'CTR': {
       // A collection being counted never says how many there are: that is the answer. With the tally on, it says how many are counted so far.
@@ -101,6 +104,7 @@ export function ToolView({scene, onChange, size = 'lg', label}: {scene: Scene; o
       case 'FS': return <FractionSquares scene={scene} onChange={onChange} />
       case 'FC': return <FractionCircles scene={scene} onChange={onChange} />
       case 'GR': case 'AR': case 'PVT': case 'SD': case 'PPW': case 'CG': case 'IO': return <OrganizerView scene={scene} onChange={onChange} />
+      case 'RUL': case 'NS': case 'BAL': case 'LV': case 'CLK': case 'CN': case 'GB': case 'PB': case 'TAN': case 'SOL': case 'UC': case 'PRO': case 'FT': case 'CR': return <KitView scene={scene} onChange={onChange} />
     }
   })()
   const className = cx(styles.tool, size === 'sm' ? styles.sm : styles.lg)
@@ -759,7 +763,7 @@ function FractionBars({scene, onChange}: Props<'FB'>) {
   const go = (act: Parameters<typeof fbMove>[1], value = 1) => onChange?.(fbMove(scene, act, value))
   const names = pieceName(den), one = pieceName(den, 1), loose = fill.length - joined * den, full = den > 1 && fill.length - out >= (joined + 1) * den
   const tight = den > 8 || (wholes > 1 && den > 5), width = (size?: number) => ({width: `calc(var(--fb-w) * ${(size ?? 100) / 100})`})
-  const recut = (d: number) => { if (!onChange || d === den) return; if (fill.length && d % den === 0) { go('cut', d); return } onChange({tool: 'FB', den: d, wholes, fill: [], ...(scene.size ? {size: scene.size} : {}), ...(scene.ref ? {ref: scene.ref} : {}), ...(scene.can ? {can: scene.can} : {}), ...(scene.plain ? {plain: true} : {})}) }
+  const recut = (d: number) => { if (!onChange || d === den) return; if (fill.length && d % den === 0) { go('cut', d); return } onChange({tool: 'FB', den: d, wholes, fill: [], ...(scene.size ? {size: scene.size} : {}), ...(scene.ref ? {ref: scene.ref} : {}), ...(scene.can ? {can: scene.can} : {}), ...(scene.plain ? {plain: true} : {}), ...(scene.tap ? {tap: true} : {})}) }
   // Fractions on bars of their own (unlike denominators): each can be cut into smaller pieces, and once the pieces match they go together.
   const rows = scene.rows ?? [], canRecut = can.has('recut') && !!onChange, together = rows.length > 0 && !scene.bare && !scene.base && fill.length > 0
   const [note, setNote] = useState(''), cutsFor = (d: number) => FB_DENS.filter(x => x > 1 && x % d === 0)
@@ -785,8 +789,10 @@ function FractionBars({scene, onChange}: Props<'FB'>) {
   const join = () => { if (rows.some(r => rowCut(r) !== rowCut(rows[0]))) setNote('The pieces are not the same size yet. Cut the bars until the pieces match.'); else { setNote(''); go('join') } }
   const tap = (s: number) => {
     if (can.has('given') && !can.has('split')) return
-    if (s >= fill.length) { if (!out) go(second && can.has('color') ? 'flip' : 'add'); return }
+    // Tap to shade (Hippo Know Hows): a tap shades up to that piece; a tap on a shaded piece clears the ones after it, or itself when it is the last.
+    if (s >= fill.length) { if (!out) go(second && can.has('color') ? 'flip' : 'add', scene.tap ? s - fill.length + 1 : 1); return }
     if (can.has('split')) go('mark', s + 1 >= fill.length ? fill.length : s + 1)
+    else if (scene.tap && !out && s >= joined * den) go('take', Math.max(1, fill.length - 1 - s))
     else if (s === fill.length - 1 && !out && s >= joined * den) go('take')
   }
   if (scene.cover) return <div className={styles.fbCover}>The bars are covered. Picture them in your head.</div>
@@ -860,8 +866,9 @@ function FractionBars({scene, onChange}: Props<'FB'>) {
                 <button type="button" role="radio" aria-checked={second} aria-label="Second color" className={styles.fbSwatch} data-color={2} onClick={() => setSecond(true)} />
               </div>
             )}
-            <button type="button" className={styles.btn} disabled={fill.length >= wholes * den || out > 0} onClick={() => go(second && can.has('color') ? 'flip' : 'add')}>+ 1 {one}</button>
-            <button type="button" className={cx(styles.btn, styles.soft)} disabled={loose <= 0 || out > 0} onClick={() => go('take')}>− 1 {one}</button>
+            {/* Kennady, December 1, 2026: "We don't need the +1/6 and -1/6. It's intuitive to click on the fraction bar to color it in". */}
+            {!scene.tap && <><button type="button" className={styles.btn} disabled={fill.length >= wholes * den || out > 0} onClick={() => go(second && can.has('color') ? 'flip' : 'add')}>+ 1 {one}</button>
+            <button type="button" className={cx(styles.btn, styles.soft)} disabled={loose <= 0 || out > 0} onClick={() => go('take')}>− 1 {one}</button></>}
           </div>}
           {can.has('take') && (
             <div className={styles.controls}>
@@ -1016,8 +1023,8 @@ function FractionCircles({scene, onChange}: Props<'FC'>) {
                 <button type="button" role="radio" aria-checked={second} aria-label="Second color" className={styles.fbSwatch} data-color={2} onClick={() => setSecond(true)} />
               </div>
             )}
-            <button type="button" className={styles.btn} disabled={full} onClick={() => onChange!(fcMove(scene, color === 2 ? 'flip' : 'add', 1))}>+ 1 {one}</button>
-            <button type="button" className={cx(styles.btn, styles.soft)} disabled={fcPieces(scene) === 0} onClick={() => onChange!(fcMove(scene, 'remove', 1))}>− 1 {one}</button>
+            {!scene.tap && <><button type="button" className={styles.btn} disabled={full} onClick={() => onChange!(fcMove(scene, color === 2 ? 'flip' : 'add', 1))}>+ 1 {one}</button>
+            <button type="button" className={cx(styles.btn, styles.soft)} disabled={fcPieces(scene) === 0} onClick={() => onChange!(fcMove(scene, 'remove', 1))}>− 1 {one}</button></>}
           </div>
         </div>
       )}

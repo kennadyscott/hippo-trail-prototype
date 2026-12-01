@@ -7,6 +7,7 @@
  */
 
 import { type OrganizerScene, ORGANIZER_MOVES, isOrganizer, organizerBlank, organizerMove, organizerNumber, organizerShown, validateOrganizer } from './khi-organizers.ts'
+import { type KitScene, KIT_MOVES, isKit, isKitTool, kitBlank, kitMove, kitNumber, kitShown, validateKit } from './khi-kit.ts'
 
 /** The product's name. It was "Hippo Trail" until November 30, 2026, when Kennady renamed it Hippo Basecamp. Every label reads from here. */
 export const TRAIL_NAME = 'Hippo Basecamp'
@@ -14,7 +15,9 @@ export const TRAIL_NAME = 'Hippo Basecamp'
 /** Tools with a working editor and preview. Others in the toolkit show an outline until they are built. */
 export const BUILT_TOOLS = ['CTR', 'LC', 'TF', 'NL', 'HB', 'B10', 'UT', 'PVC', 'US', 'FB', 'FS', 'FC',
   // The graphic organizers (Kennady, December 1, 2026: "Finish building all the graphic organizers"): src/lib/khi-organizers.ts.
-  'GR', 'AR', 'PVT', 'SD', 'PPW', 'CG', 'IO'] as const
+  'GR', 'AR', 'PVT', 'SD', 'PPW', 'CG', 'IO',
+  // The last fourteen (Kennady, December 1, 2026: "I want to finish building all of our tools first"): src/lib/khi-kit.ts.
+  'RUL', 'NS', 'BAL', 'LV', 'CLK', 'CN', 'GB', 'PB', 'TAN', 'SOL', 'UC', 'PRO', 'FT', 'CR'] as const
 export type ToolCode = typeof BUILT_TOOLS[number]
 export const isBuiltTool = (code: string): code is ToolCode => (BUILT_TOOLS as readonly string[]).includes(code)
 
@@ -43,10 +46,11 @@ export type Scene =
   | { tool: 'PVC'; top: number; low: number; digits: number[]; disks?: boolean; rows?: number[][]; mark?: number; aside?: number[] }
   | { tool: 'US'; wholes: number; parts: 10 | 100; shaded: number[] }
   | { tool: 'UT'; cols: number; rows: number; tiles: number[]; tint?: Record<string, 2 | 3 | 4>; cover?: [number, number] }
-  | { tool: 'FB'; den: number; wholes: number; fill: number[]; out?: number; joined?: number; outW?: number; size?: number; ref?: FBRef; can?: FBCan[]; rows?: FBRow[]; base?: number; bare?: boolean; cover?: boolean; wall?: FBWallRow[]; plain?: boolean }
+  | { tool: 'FB'; den: number; wholes: number; fill: number[]; out?: number; joined?: number; outW?: number; size?: number; ref?: FBRef; can?: FBCan[]; rows?: FBRow[]; base?: number; bare?: boolean; cover?: boolean; wall?: FBWallRow[]; plain?: boolean; tap?: boolean }
   | { tool: 'FS'; den: number; way: FSWay; fill: number[]; ref?: FSRef; dots?: number; can?: FSCan[]; cross?: { den: number; n: number }; uneven?: boolean }
-  | { tool: 'FC'; den: number; wholes: number; fill: number[]; ref?: FCRef; can?: FCCan[]; uneven?: boolean; plain?: boolean }
+  | { tool: 'FC'; den: number; wholes: number; fill: number[]; ref?: FCRef; can?: FCCan[]; uneven?: boolean; plain?: boolean; tap?: boolean }
   | OrganizerScene
+  | KitScene
 /**
  * Fraction bars (tool FB; plan agreed with Kennady, November 30, 2026). Each bar is one whole, cut into `den` equal pieces (den 1 is a bar
  * that is not cut yet). `fill` lists the pieces on the bars from the left, each in the first or second color (1 or 2), so two addends or
@@ -492,7 +496,7 @@ export const DEFAULT_HINTS: Record<HintKey, string> = {
 export const STEP_NAMES = ['Warm-up', 'Show Me', 'Build it together', 'Build it yourself', 'Show what you know'] as const
 
 export const sceneNumber = (s: Scene): number | null =>
-  isOrganizer(s) ? organizerNumber(s) : s.tool === 'CTR' || s.tool === 'LC' ? s.count : s.tool === 'TF' ? s.cells.length : s.tool === 'NL' ? (s.at === null ? null : s.at / (s.den ?? 1)) : s.tool === 'B10' ? (s.thousands ?? 0) * 1000 + s.hundreds * 100 + s.tens * 10 + s.ones : s.tool === 'UT' ? s.tiles.length : s.tool === 'PVC' ? pvcValue(s) : s.tool === 'US' ? Number((s.shaded.length / s.parts).toFixed(2)) : s.tool === 'FB' ? fbPieces(s) / s.den : s.tool === 'FS' ? s.fill.length / s.den : s.tool === 'FC' ? fcPieces(s) / s.den : s.marked.length === 1 ? s.marked[0] : null
+  isOrganizer(s) ? organizerNumber(s) : isKit(s) ? kitNumber(s) : s.tool === 'CTR' || s.tool === 'LC' ? s.count : s.tool === 'TF' ? s.cells.length : s.tool === 'NL' ? (s.at === null ? null : s.at / (s.den ?? 1)) : s.tool === 'B10' ? (s.thousands ?? 0) * 1000 + s.hundreds * 100 + s.tens * 10 + s.ones : s.tool === 'UT' ? s.tiles.length : s.tool === 'PVC' ? pvcValue(s) : s.tool === 'US' ? Number((s.shaded.length / s.parts).toFixed(2)) : s.tool === 'FB' ? fbPieces(s) / s.den : s.tool === 'FS' ? s.fill.length / s.den : s.tool === 'FC' ? fcPieces(s) / s.den : s.marked.length === 1 ? s.marked[0] : null
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : Math.abs(a))
 /**
  * How the amount num/den is written on a number line: a whole number, a fraction (3/4, or the mixed number 1 1/4), or a decimal.
@@ -543,6 +547,7 @@ export function blankScene(tool: ToolCode, target: number): Scene {
     case 'FS': return fsScene(0, 4)
     case 'FC': return fcScene(0, 4, { wholes: Math.ceil(target / 4) })
     case 'GR': case 'AR': case 'PVT': case 'SD': case 'PPW': case 'CG': case 'IO': return organizerBlank(tool, target)
+    case 'RUL': case 'NS': case 'BAL': case 'LV': case 'CLK': case 'CN': case 'GB': case 'PB': case 'TAN': case 'SOL': case 'UC': case 'PRO': case 'FT': case 'CR': return kitBlank(tool, target)
   }
 }
 /** The most squares a tile grid has across and down. */
@@ -581,6 +586,7 @@ export function shownScene(tool: ToolCode, n: number): Scene {
     case 'FS': return fsScene(Math.max(0, Math.round(n)), 4)
     case 'FC': return fcScene(Math.max(0, Math.round(n)), 4)
     case 'GR': case 'AR': case 'PVT': case 'SD': case 'PPW': case 'CG': case 'IO': return organizerShown(tool, n)
+    case 'RUL': case 'NS': case 'BAL': case 'LV': case 'CLK': case 'CN': case 'GB': case 'PB': case 'TAN': case 'SOL': case 'UC': case 'PRO': case 'FT': case 'CR': return kitShown(tool, n)
   }
 }
 /** Number line window: 0-10, 0-20, then the decade or hundred around the number. */
@@ -618,6 +624,7 @@ export function startScene(tool: ToolCode, start: number, target: number): Scene
     case 'FS': return fsScene(Math.max(0, Math.round(start)), 4)
     case 'FC': return fcScene(Math.max(0, Math.round(start)), 4, { wholes: Math.ceil(top / 4) })
     case 'GR': case 'AR': case 'PVT': case 'SD': case 'PPW': case 'CG': case 'IO': return organizerShown(tool, start)
+    case 'RUL': case 'NS': case 'BAL': case 'LV': case 'CLK': case 'CN': case 'GB': case 'PB': case 'TAN': case 'SOL': case 'UC': case 'PRO': case 'FT': case 'CR': return kitShown(tool, start)
   }
 }
 /** Which side a compare problem's right answer is: 0 left, 1 right, 2 the same. */
@@ -650,7 +657,7 @@ export function problemPrompt(p: Problem): string {
     const what = lookWord(p.set.look), how = p.set.way === 'cup' ? `Move each one into the cup as you count.` : p.set.way === 'line' ? 'Line them up as you count.' : p.set.way === 'frames' ? 'Put each one on the ten frames as you count.' : p.set.way === 'bundle' ? 'Move each one over as you count. Ten make a bundle.' : 'Touch each one once as you count.'
     return p.kind === 'read' ? `How many ${what}? ${how}` : p.set.way === 'cup' ? `Count out ${p.target} ${lookWord(p.set.look, p.target)}. Put them in the cup.` : p.set.way === 'line' ? `Count out ${p.target} ${lookWord(p.set.look, p.target)}. Line them up.` : p.set.way === 'frames' ? `Count out ${p.target} ${lookWord(p.set.look, p.target)}. Put them on the ten frames.` : p.set.way === 'bundle' ? `Count out ${p.target} ${lookWord(p.set.look, p.target)}. Bundle ten of them.` : `Count ${p.target} ${lookWord(p.set.look, p.target)}. Touch each one you count.`
   }
-  if (p.kind === 'compare' && p.make) return 'Tap the first place where the digits are different. Then choose the symbol.'
+  if (p.kind === 'compare' && p.make) return 'Tap the first place where the digits are different. Choose the symbol that goes between the numbers.'
   if (p.kind === 'compare') return p.sign ? 'Which symbol makes this true?' : p.ask === 'less' ? 'Which is less?' : 'Which is more?'
   if (p.kind === 'order') return p.ask === 'more' ? 'Tap the numbers in order from greatest to least.' : 'Tap the numbers in order from least to greatest.'
   if (p.kind === 'fact') return `${a} ${p.op === '-' ? '−' : '+'} ${b} = ?`
@@ -876,6 +883,17 @@ export function fracWords(pieces: number, den: number, mixed = false): string {
 }
 /** A sentence with its fractions put into words, for reading aloud: "5/4 = 1 1/4" is said "five fourths equals one and one fourth". */
 export const sayFractions = (t: string): string => t.replace(/(?:(\d+) )?(\d+)\/(\d+)/g, (_, w: string | undefined, n: string, d: string) => (w ? `${fracWords(Number(w), 1)} and ` : '') + fracWords(Number(n), Number(d))).replace(/\s=\s/g, ' equals ')
+/**
+ * The number sentence in a Show Me caption, to show large beside the tool while Hugo says it (Kennady, December 1, 2026: "he says 5/8 is
+ * greater than 3/8 - it should show that nice and big on the screen"). It is the last run of numbers or fractions joined by signs that
+ * has =, > or < in it: "We write 5/8 > 3/8." gives "5/8 > 3/8". Null when the caption has none.
+ */
+const BIG_NUM = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`, BIG_TERM = String.raw`(?:(?:\d+ )?\d+/\d+|${BIG_NUM})`
+const BIG_LINE = new RegExp(String.raw`${BIG_TERM}(?: [+\-−×÷=<>] ${BIG_TERM})+`, 'g')
+export function bigLine(caption: string): string | null {
+  const found = (caption.match(BIG_LINE) ?? []).filter(m => /[=<>]/.test(m))
+  return found.length ? found[found.length - 1] : null
+}
 /** Is this a fraction problem (the player gives these their own screen)? */
 export const isFraction = (p: Pick<Problem, 'den' | 'kind'>): boolean => p.den !== undefined || p.kind === 'parts' || p.kind === 'why' || p.kind === 'mult'
 const lcm = (a: number, b: number): number => a / gcd(a, b) * b
@@ -1000,7 +1018,7 @@ export function fractionPrompt(p: Problem, tool: ToolCode): string {
   if (p.kind === 'why') return p.stem ?? ''
   const lead = p.stem && (p.kind === 'build' || p.kind === 'read') ? `${p.stem} ` : ''   // a story before a Build it or Read it (3 brownies shared by 4 friends)
   if (p.kind === 'mult') { const u = fracText(1, p.den2 ?? 1); return p.count ? `${fracText(multAnswer(p).n, p.den2 ?? 1)} is how many pieces of size ${u}? Fill in the blank.` : `${multText(p)} = ?${p.unit ? ` First write it as a number of ${u} pieces.` : ''}` }
-  if (p.kind === 'compare' && p.make) return 'Build both fractions. Then choose the symbol.'
+  if (p.kind === 'compare' && p.make) return 'Shade both fractions. Choose the symbol that goes between them.'
   if (p.kind === 'compare' && p.words) return `Which part is ${p.ask === 'less' ? 'smaller' : 'bigger'}: ${fracWords(p.target, den)} or ${fracWords(p.other ?? p.target, p.den2 ?? den)}?`
   if ((p.kind === 'build' || p.kind === 'read') && tool === 'CTR') return p.kind === 'read' ? 'What fraction of the group is red?' : `Make ${f} of the group red. Tap a counter to flip it.`
   if ((p.kind === 'build' || p.kind === 'read') && tool === 'FS') return p.kind === 'read' ? 'What fraction of the square is shaded?' : p.shape ? `The first square shows ${f}. Split the second square into ${names} a different way. Then shade ${f}.` : `Split the square into ${names}. Then shade ${f}.`
@@ -1253,6 +1271,7 @@ export function applyMove(scene: Scene, m: Move): Scene {
     case 'FS': return fsMove(scene, m.act, m.value)
     case 'FC': return fcMove(scene, m.act, m.value)
     case 'GR': case 'AR': case 'PVT': case 'SD': case 'PPW': case 'CG': case 'IO': return organizerMove(scene, m.act, m.value)
+    case 'RUL': case 'NS': case 'BAL': case 'LV': case 'CLK': case 'CN': case 'GB': case 'PB': case 'TAN': case 'SOL': case 'UC': case 'PRO': case 'FT': case 'CR': return kitMove(scene, m.act, m.value)
     case 'UT': {
       // Adding puts tiles on the next empty squares, the outlined rectangle first, across each row; taking away lifts the last ones put down.
       if (m.act === 'remove') { const tiles = scene.tiles.slice(0, Math.max(0, scene.tiles.length - Math.max(1, m.value))), tint = Object.fromEntries(Object.entries(scene.tint ?? {}).filter(([k]) => tiles.includes(Number(k)))); const { tint: _t, ...rest } = scene; void _t; return { ...rest, tiles, ...(Object.keys(tint).length ? { tint } : {}) } }
@@ -1277,6 +1296,7 @@ export const MOVE_OPTIONS: Record<ToolCode, Array<[MoveAct, string]>> = {
   FB: [['say', 'Just the caption'], ['add', 'Add pieces'], ['flip', 'Add pieces in the second color'], ['remove', 'Cross out pieces (take away)'], ['drop', 'Cross out wholes (take away)'], ['trade', 'Trade a full bar of pieces for 1 whole'],
     ['cut', 'Cut: 0 cuts one whole back into pieces; 4 cuts every bar into 4 pieces; 104 only the first fraction’s bar, 204 only the second'], ['join', 'Put the two fractions’ pieces together on one bar'], ['mark', 'Split into two parts after this many pieces'], ['jump', 'Cover the bars (1), for working with numbers only; 0 shows them again']],   // on a fraction wall, Add 403 shades 3 pieces of the fourths strip
   ...(ORGANIZER_MOVES as Record<keyof typeof ORGANIZER_MOVES, Array<[MoveAct, string]>>),
+  ...(KIT_MOVES as Record<keyof typeof KIT_MOVES, Array<[MoveAct, string]>>),
   FC: [['say', 'Just the caption'], ['add', 'Shade pieces'], ['flip', 'Shade pieces in the second color'], ['remove', 'Clear pieces'], ['cut', 'Cut every circle into this many pieces (2/4 cut into 8 stays the same amount: 4/8)']],
   FS: [['say', 'Just the caption'], ['cut', 'Split the square: 4 is four parts side by side, 104 top to bottom, 204 in two rows, 304 corner to corner'], ['jump', 'Split the same parts the next way'], ['add', 'Shade parts'], ['remove', 'Unshade parts'], ['trade', 'Cut the square the other way into this many rows (the area model)'], ['flip', 'Take this many rows of the shaded part'], ['mark', 'Lay a grid of small squares over the square (4 is 4 by 4; 0 takes it off)']],
 }
@@ -1336,7 +1356,7 @@ export function skillActivity(s: Pick<DraftSkill, 'code' | 'name' | 'categoryCod
   }
   return null
 }
-const PLAN_FIRST_TOOLS = new Set(['B10', 'UT', 'PVC', 'US', 'FB', 'FS', 'FC', 'GR', 'AR', 'PVT', 'SD', 'PPW', 'CG', 'IO'])
+const PLAN_FIRST_TOOLS = new Set(['B10', 'UT', 'PVC', 'US', 'FB', 'FS', 'FC', 'GR', 'AR', 'PVT', 'SD', 'PPW', 'CG', 'IO', 'RUL', 'NS', 'BAL', 'LV', 'CLK', 'CN', 'GB', 'PB', 'TAN', 'SOL', 'UC', 'PRO', 'FT', 'CR'])
 export function lessonFit(s: Pick<DraftSkill, 'code' | 'name' | 'levelNo' | 'categoryCode' | 'tools'>): LessonFit {
   // A skill whose family has been planned (it has a recipe) knows its own tools and activities, so it is ready once any tool it lists is built.
   if (skillRecipe(s) && s.tools.some(isBuiltTool)) return { ready: true }
@@ -1357,28 +1377,17 @@ export function fitLabel(f: LessonFit, toolName: (code: string) => string): stri
   return 'Needs a new activity type'
 }
 /**
- * Stops inside a long level (Kennady, December 1, 2026: "17 lessons in level 4 seems really big … split levels that are really
+ * Sections inside a long level (Kennady, December 1, 2026: "17 lessons in level 4 seems really big … split levels that are really
  * intensive into section so students feel a sense of accomplishment"). A level is still one grade, and growth is still counted by level;
- * a stop (a section) is a named run of lessons with its own finish. Keyed by category and level; `from` is the order of the stop's first
- * skill. The skill map file carries the same names on each skill (a test holds the two together).
- * The rule (Kennady, December 1, 2026: "I want max 4 before a stop would occur. A level can go up to 5 without a stop. So a level with 6
- * would have 1 stop broken into 3/3"): a level of up to NO_STOPS_UP_TO lessons has no stops; a longer level is split into stops of at
- * most STOP_MAX lessons, as few as that allows, grouped by what the lessons teach.
+ * a section is a named run of two to five lessons with its own finish. Keyed by category and level; `from` is the order of the section's
+ * first skill. The skill map file carries the same names on each skill (a test holds the two together). Only Fractions has sections so
+ * far; any level with more than SECTION_OVER lessons is meant to get them.
  */
-export const NO_STOPS_UP_TO = 5
-export const STOP_MAX = 4
-/** @deprecated kept for older imports: a level needs stops when it has more than NO_STOPS_UP_TO lessons. */
-export const SECTION_OVER = NO_STOPS_UP_TO
+export const SECTION_OVER = 6
 export const LEVEL_SECTIONS: Record<string, { name: string; from: number }[]> = {
-  CC1: [{ name: 'Numbers to 10', from: 1 }, { name: 'Count to 20', from: 5 }, { name: 'Teen numbers and counting to 100', from: 8 }],
-  MD2: [{ name: 'Equal groups and sharing', from: 1 }, { name: 'Multiply, divide and solve', from: 4 }],
-  MD3: [{ name: 'Multiply', from: 1 }, { name: 'Divide', from: 4 }],
-  MD4: [{ name: 'Big numbers and decimal models', from: 1 }, { name: 'Multiply and divide decimals', from: 4 }],
   FR3: [{ name: 'What a fraction is', from: 1 }, { name: 'Groups and number lines', from: 5 }, { name: 'The same whole', from: 8 }, { name: 'Equivalent fractions', from: 10 }, { name: 'Compare', from: 13 }],
-  FR4: [{ name: 'Mixed numbers', from: 1 }, { name: 'Same amount, different amount', from: 4 }, { name: 'Add fractions', from: 7 }, { name: 'Subtract fractions', from: 9 }, { name: 'Add and subtract mixed numbers', from: 12 }, { name: 'Without models', from: 16 }],
-  FR5: [{ name: 'Cut one fraction', from: 1 }, { name: 'Cut both fractions', from: 3 }, { name: 'Add and subtract mixed numbers', from: 6 }, { name: 'Without models', from: 8 }, { name: 'Multiply a whole number and a fraction', from: 10 }, { name: 'Divide with unit fractions', from: 14 }, { name: 'Multiply and divide without models', from: 17 }],
-  SA1: [{ name: 'Name shapes and solids', from: 1 }, { name: 'Describe, sort and make shapes', from: 4 }],
-  LA1: [{ name: 'Lines and angles', from: 1 }, { name: 'Measure angles', from: 5 }],
+  FR4: [{ name: 'Mixed numbers', from: 1 }, { name: 'Same amount, different amount', from: 4 }, { name: 'Add and subtract fractions', from: 7 }, { name: 'Add and subtract mixed numbers', from: 12 }, { name: 'Without models', from: 16 }],
+  FR5: [{ name: 'Add and subtract fractions', from: 1 }, { name: 'Add and subtract mixed numbers', from: 6 }, { name: 'Without models', from: 8 }, { name: 'Multiply a whole number and a fraction', from: 10 }, { name: 'Divide with unit fractions', from: 14 }, { name: 'Multiply and divide without models', from: 17 }],
 }
 /** A level's skills in their sections, in order. A level without sections comes back as one unnamed section. */
 export function levelSections<T extends { order: number }>(category: string, level: number, skills: T[]): { name: string; skills: T[] }[] {
@@ -1392,7 +1401,7 @@ export const sectionOf = (category: string, level: number, order: number): strin
 export const skillTool = (tools: string[]): ToolCode => (tools.find(isBuiltTool) as ToolCode | undefined) ?? 'TF'
 /** A tool that can show numbers in this range (ten frames stop at 20, counters and cubes at 30). */
 export function toolFor(tools: string[], hi: number): ToolCode {
-  const ok = tools.filter(isBuiltTool).filter(t => (t === 'TF' ? hi <= 20 : t === 'CTR' || t === 'LC' ? hi <= 30 : t === 'UT' ? hi <= 100 : t !== 'US' && t !== 'FB' && t !== 'FS' && t !== 'FC' && !isOrganizer({ tool: t }))) as ToolCode[]
+  const ok = tools.filter(isBuiltTool).filter(t => (t === 'TF' ? hi <= 20 : t === 'CTR' || t === 'LC' ? hi <= 30 : t === 'UT' ? hi <= 100 : t !== 'US' && t !== 'FB' && t !== 'FS' && t !== 'FC' && !isOrganizer({ tool: t }) && !isKitTool(t))) as ToolCode[]
   return ok[0] ?? (hi <= 20 ? 'TF' : hi <= 120 ? 'HB' : 'NL')
 }
 function spread(lo: number, hi: number, k: number, seed: number) {
@@ -2948,6 +2957,7 @@ export function validateScene(v: unknown): Scene {
       if (v.can !== undefined) { const can = list(v.can, FC_CAN.length, 'What the student may do', x => FC_CAN.find(c => c === x) ?? bad('The fraction circles cannot do that.')); if (can.length) o.can = can }
       return o }
     case 'GR': case 'AR': case 'PVT': case 'SD': case 'PPW': case 'CG': case 'IO': return validateOrganizer(v, bad)
+    case 'RUL': case 'NS': case 'BAL': case 'LV': case 'CLK': case 'CN': case 'GB': case 'PB': case 'TAN': case 'SOL': case 'UC': case 'PRO': case 'FT': case 'CR': return validateKit(v, bad)
     case 'FS': {
       const den = FB_DENS.find(d => d === v.den) ?? bad('A fraction square is split into 1, 2, 3, 4, 5, 6, 8, 10 or 12 equal parts.'), way = (x: unknown, d: number): FSWay => fsWays(d).find(w => w === x) ?? bad('A square with that many parts cannot be split that way.')
       const shaded = (x: unknown, d: number) => { const f = list(x, d, 'Shaded parts', y => int(y, 0, d - 1, 'A shaded part')); if (new Set(f).size !== f.length) bad('A part is shaded twice.'); return f }

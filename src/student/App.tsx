@@ -627,8 +627,22 @@ const TOOLS: {code: ToolCode; name: string; about: string; start: Scene}[] = [
   {code: 'IO', name: 'Input-output table', about: 'A rule turns each input into an output', start: blankScene('IO', 3)},
   {code: 'GR', name: 'Graph builder', about: 'Bar graphs, picture graphs and dot plots', start: {tool: 'GR', kind: 'bar', cats: ['Dog', 'Cat', 'Fish', 'Bird'], vals: [5, 3, 2, 4], each: 1}},
   {code: 'CG', name: 'Coordinate grid', about: 'Plot points where two lines cross', start: blankScene('CG', 0)},
+  // The last fourteen tools (December 1, 2026): every tool is built.
+  {code: 'RUL', name: 'Ruler', about: 'Measure in inches or centimeters', start: {tool: 'RUL', unit: 'in', len: 12, per: 1, obj: 5, at: 0, thing: 'pencil'}},
+  {code: 'NS', name: 'Paper clips and cubes', about: 'Measure with units laid end to end', start: {tool: 'NS', thing: 'pencil', obj: 12, rows: [{unit: 'clip', count: 0}]}},
+  {code: 'BAL', name: 'Balance', about: 'Which side is heavier? Make the sides the same', start: {tool: 'BAL', left: [], right: [], box: {side: 'left', value: 8, name: 'box'}}},
+  {code: 'LV', name: 'Liquid measure', about: 'Pour and read milliliters, liters and cups', start: {tool: 'LV', unit: 'mL', max: 10, by: 100, level: 0}},
+  {code: 'CLK', name: 'Clock', about: 'Move the hands and tell the time', start: {tool: 'CLK', t: 180, step: 5, face: 'both'}},
+  {code: 'CN', name: 'Coins and bills', about: 'Count money on a mat', start: {tool: 'CN', items: ['quarter', 'dime', 'nickel', 'penny'], side: 'front'}},
+  {code: 'GB', name: 'Geoboard', about: 'Stretch bands around pegs to make shapes', start: blankScene('GB', 0)},
+  {code: 'PB', name: 'Pattern blocks', about: 'Fit blocks together to make new shapes', start: {tool: 'PB', pieces: [], outline: 'hexagon'}},
+  {code: 'TAN', name: 'Tangram', about: 'Seven pieces that make a square, and much more', start: blankScene('TAN', 0)},
+  {code: 'SOL', name: 'Solids', about: 'Faces, edges and vertices of 3D shapes', start: {tool: 'SOL', solids: ['cube', 'rect-prism', 'tri-prism', 'cylinder', 'cone', 'sphere'], names: true}},
+  {code: 'UC', name: 'Unit cubes', about: 'Build a box in layers and count the cubes', start: {tool: 'UC', l: 3, w: 2, h: 2}},
+  {code: 'PRO', name: 'Protractor', about: 'Open an angle and measure it', start: {tool: 'PRO', deg: 60, guide: true}},
+  {code: 'FT', name: 'Fraction towers', about: 'Stack pieces of one whole and compare', start: {tool: 'FT', towers: [{den: 2, n: 1}, {den: 4, n: 2}], labels: true}},
+  {code: 'CR', name: 'Cuisenaire rods', about: 'Ten rods, ten colors: build trains and compare', start: {tool: 'CR', rows: [[10], []]}},
 ]
-const SOON = ['Geoboard', 'Clocks', 'Coins']
 function Tools({onBack}: {onBack: () => void}) {
   // Tools are picked by name: the fraction wall and the fraction bars are two ways of using one tool.
   const [pick, setPick] = useState('Ten frames'), [scenes, setScenes] = useState<Record<string, Scene>>(() => Object.fromEntries(TOOLS.map(t => [t.name, t.start])))
@@ -642,7 +656,6 @@ function Tools({onBack}: {onBack: () => void}) {
     </div></div>
     <div className="ht-tools">
       {TOOLS.map(x => <button key={x.name} type="button" className="ht-tool" aria-pressed={pick === x.name} onClick={() => setPick(x.name)}><b>{x.name}</b><span>{x.about}</span></button>)}
-      {SOON.map(n => <div key={n} className="ht-tool ht-soon"><b>{n}</b><span>Coming soon</span></div>)}
     </div>
     <section className="ht-card"><h2>{t.name}</h2><p className="ht-prompt">{t.about}. Use it for any math work.</p>
       <div className="ht-mat"><ToolView scene={scenes[pick]} onChange={s => setScenes(all => ({...all, [pick]: s}))} label={t.name}/></div></section>

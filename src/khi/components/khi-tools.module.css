@@ -549,3 +549,16 @@ g.nlLabelMark line { stroke: var(--kt-purple); }
 .ioBox { width: 96px; padding: 6px 8px; border: 2px solid #c4b5fd; border-radius: 10px; font: inherit; font-size: 22px; font-weight: 900; text-align: center; color: var(--kt-ink); }
 .ioBlank { display: block; width: 60px; height: 30px; border: 2px dashed #a78bfa; border-radius: 8px; }
 .sm .io { min-width: 90px; border-width: 1.5px; border-radius: 5px; } .sm .ioHead span { padding: 2px; font-size: 6px; } .sm .ioRow span { min-height: 16px; font-size: 9px; padding: 1px; border-top-width: 1px; } .sm .ioRule { font-size: 7px; } .sm .ioBlank { width: 20px; height: 9px; border-width: 1px; border-radius: 3px; }
+
+/* ---- The last fourteen tools (December 1, 2026): src/components/khi-kit-measure.tsx and khi-kit-shapes.tsx. Every one is an SVG
+   drawn at --kit-w wide; the small card size is the same drawing, about a third as wide. ---- */
+.kit { display: block; margin-inline: auto; width: var(--kit-w, 520px); max-width: 100%; height: auto; touch-action: manipulation; user-select: none; }
+.sm .kit { width: calc(var(--kit-w, 520px) * .34); }
+.kit text { font-family: inherit; }
+.kitSpot { fill: transparent; cursor: pointer; } .kitSpot:hover { fill: rgb(139 92 246 / .22); }
+.kitRing { fill: none; stroke: transparent; stroke-width: 3; pointer-events: none; } .kitKeys:focus-visible .kitRing { stroke: #6d28d9; }
+.kitPiece { cursor: grab; touch-action: none; } .kitPiece:active { cursor: grabbing; } .kitPiece:hover { filter: brightness(1.06); } .kitPiece:focus-visible { outline: none; stroke: #6d28d9; stroke-width: 5; }
+.kitPick { cursor: pointer; } .kitPick:hover { fill: #f5f3ff; } .kitPick:focus-visible { outline: none; stroke: #24124f; stroke-width: 3; }
+.tool .kitSwatch, .tool .kitRod { display: inline-flex; align-items: center; gap: 8px; }
+.kitSwatch i { width: 18px; height: 18px; border-radius: 5px; border: 2px solid var(--kt-ink); }
+.kitRod i { height: 16px; border-radius: 3px; border: 2px solid var(--kt-ink); }
