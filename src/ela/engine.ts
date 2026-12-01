@@ -29,8 +29,7 @@ function put(e: HTMLElement, ...kids: Kid[]) {
 const VOWELS = new Set(['a', 'e', 'i', 'o', 'u'])
 const POOL = ['c', 'a', 't', 'm', 's', 'p', 'n', 'd', 'h', 'i', 'o']
 const cls = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
-// The live site's ".gw-world button{font:inherit}" outranks the lesson styles' sizes, so each button also carries a class that restores them.
-const GO = styles.kGo + ' ela-go', SOFT = styles.kSoft + ' ela-soft', CHOICE = styles.kChoice + ' ela-ch'
+const GO = styles.kGo, SOFT = styles.kSoft, CHOICE = styles.kChoice
 const nodes = (list: (Node | null | false)[]) => list.filter((x): x is Node => !!x)
 
 let mute = false   // Show Me captions read aloud; kept while the page is open

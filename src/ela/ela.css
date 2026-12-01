@@ -6,10 +6,6 @@
 .ela-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; }
 .ela-end { justify-content: flex-end; }
 .ela-col { display: grid; gap: 8px; justify-items: stretch; }
-.gw-world .ela-go { font-size: 18px; font-weight: 900; }
-.gw-world .ela-soft { font-size: 16px; font-weight: 900; }
-.gw-world .ela-ch { font-size: 26px; font-weight: 900; }
-.gw-world [data-long] > .ela-ch { font-size: 19px; font-weight: 800; }
 .ela-listen::before { content: "▶"; font-size: 12px; margin-right: 8px; }
 .gw-world .ela-choice[data-state="picked"] { border-color: #8761e6; box-shadow: 0 0 0 3px #e5daf8; background: #f6f1ff; }
 .gw-world .ela-joiner { min-width: 96px; font-size: 22px; padding: 10px 14px; }
