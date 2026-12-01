@@ -22,8 +22,6 @@ import hugo from './art/hugo-hippo.png'
 import hugoHead from './art/hugo-head.png'
 import hugoHiker from './art/hugo-hiker.png'
 import mountainArt from './art/climb-mountain.jpg'
-import campArt from './art/climb-camp.jpg'
-import ridgeArt from './art/climb-ridge.jpg'
 
 const ISLANDS = [mathIsland, portalIsland, bridgeIsland, towerIsland]
 const KNOW_GROW = ['Represent Data', 'Multiplicative Comparison', 'Represent Numbers', 'Rounding Numbers']
@@ -62,8 +60,6 @@ export function App() {
   const [name, setName] = useState<TrailName>(loadName)
   const [grade, setGrade] = useState(() => { try { const v = Number(localStorage.getItem('hippo-trail-grade')); return v >= 0 && v <= 7 && localStorage.getItem('hippo-trail-grade') !== null ? v : 3 } catch { return 3 } })
   setStudentGrade(grade)
-  const [layout, setLayoutState] = useState<Layout>(() => { try { const v = localStorage.getItem('hippo-trail-layout'); return v === 'C' || v === 'D' ? v : 'A' } catch { return 'A' } })
-  const setLayout = (l: Layout) => { setLayoutState(l); try { localStorage.setItem('hippo-trail-layout', l) } catch { /* ignore */ } }
   const [rewards, setRewards] = useState<Rewards>(init.rewards)
   const [trail, setTrail] = useState<TrailCode>(init.trail), [prog, setProg] = useState(init.prog), [view, setView] = useState<View>(() => location.hash === '#rules' ? {name: 'rules'} : location.hash === '#built' ? {name: 'built'} : {name: 'home'})
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify({trail, prog, rewards})) } catch { /* ignore */ } }, [trail, prog, rewards])
@@ -144,7 +140,7 @@ export function App() {
     case 'levelup': page = <LevelUp name={name} trail={trail} level={view.level} P={P} onGo={levelUp}/>; break
     case 'section': page = <SectionDone name={name} title={view.title} index={view.index} total={view.total} level={view.level} onGo={() => setView({name: 'climb'})}/>; break
     case 'earned': { const after = view.after; page = <Earned key={view.code} name={name} skill={byCode.get(view.code)!} game={view.game} toGo={view.toGo} coins={rewards.coins} onGo={() => setView(after)}/>; break }
-    default: page = <Climb layout={layout} name={name} trail={trail} P={P} current={current} levelSkills={levelSkills} onBack={() => setView({name: 'home'})} onPlay={play} onLevelUp={() => setView({name: 'levelup', level: P.level})}/>
+    default: page = <Climb name={name} trail={trail} P={P} current={current} levelSkills={levelSkills} onBack={() => setView({name: 'home'})} onPlay={play} onLevelUp={() => setView({name: 'levelup', level: P.level})}/>
   }
 
   const elaPage = elaView.name === 'lesson'
@@ -153,7 +149,7 @@ export function App() {
     : <ElaHome name={name} onSubject={setSubject} onPlay={code => setElaView({name: 'lesson', code, step: 0})}/>
 
   return <SubjectContext.Provider value={{subject, setSubject}}>
-    <nav className="pt-switch" aria-label="Prototype view"><b>Prototype</b><span>View as</span><a href="./" aria-current="page">Student</a><a href="./teacher.html">Teacher</a><a href="./cms.html">CMS</a><button type="button" className="pt-rules" aria-pressed={subject === 'math' && view.name === 'rules'} onClick={() => toMath({name: 'rules'})}>Entry rules</button><button type="button" className="pt-rules" aria-pressed={subject === 'math' && view.name === 'built'} onClick={() => toMath({name: 'built'})}>Why it’s quick to build</button><span className="pt-sep">Climb layout</span>{([["A", "Mountain map"], ["C", "Ridge"], ["D", "Drawn"]] as [Layout, string][]).map(([l, label]) => <button key={l} type="button" className="pt-abc" aria-pressed={layout === l} onClick={() => { setLayout(l); toMath({name: 'climb'}) }}>{l} · {label}</button>)}<small>Not part of KnowHippo</small></nav>
+    <nav className="pt-switch" aria-label="Prototype view"><b>Prototype</b><span>View as</span><a href="./" aria-current="page">Student</a><a href="./teacher.html">Teacher</a><a href="./cms.html">CMS</a><button type="button" className="pt-rules" aria-pressed={subject === 'math' && view.name === 'rules'} onClick={() => toMath({name: 'rules'})}>Entry rules</button><button type="button" className="pt-rules" aria-pressed={subject === 'math' && view.name === 'built'} onClick={() => toMath({name: 'built'})}>Why it’s quick to build</button><small>Not part of KnowHippo</small></nav>
     <div className="student-world ht-has-bar">
       <Header grade={grade} coins={rewards.coins} onHome={() => { if (subject === 'ela') setElaView({name: 'home'}); else setView({name: 'home'}) }}/>
       {subject === 'ela' ? elaPage : page}
@@ -233,17 +229,13 @@ function ReviewArt() { return <svg width="110" height="90" viewBox="0 0 110 90" 
 function ToolsArt() { return <svg width="130" height="90" viewBox="0 0 130 90" aria-hidden="true"><rect x="8" y="20" width="48" height="48" rx="3" fill="#22c3b0" stroke="#0b7f72" strokeWidth="2"/><path d="M8 32h48M8 44h48M8 56h48M20 20v48M32 20v48M44 20v48" stroke="#0b7f72" strokeWidth="1"/><rect x="64" y="14" width="10" height="60" rx="2" fill="#8b5cf6"/><rect x="80" y="14" width="10" height="60" rx="2" fill="#8b5cf6"/><rect x="98" y="56" width="12" height="12" rx="2" fill="#f7b733"/><rect x="112" y="56" width="12" height="12" rx="2" fill="#f7b733"/></svg> }
 
 /* ---------- The climb, three layouts to compare (A: the mountain map, B: at camp, C: the ridge) ---------- */
-export type Layout = 'A' | 'B' | 'C' | 'D'
 // The painted trails, traced by hand from the art (% of the picture, bottom to top), and the points where the trail passes each tent.
 type Route = {pts: [number, number][]; camps: number[]}
 const MOUNT_ROUTE: Route = {
   pts: [[57, 99.5], [53, 95], [46, 92.8], [36, 90.5], [40, 88.5], [47, 86.5], [55, 84], [61.5, 81.5], [59, 79], [53, 77.8], [47, 77], [41, 75], [36, 72], [35, 69.5], [40, 67], [48, 65.2], [55, 64], [59, 63], [56, 60.5], [52, 58], [49, 56.5], [46, 54.5], [44, 52.5], [46, 50.5], [50, 48.8], [55, 47], [59, 45], [60, 43.5], [57, 40.5], [53, 39], [48, 37], [44, 35.5], [43, 35], [46, 32.5], [51, 31], [56, 29.5], [53, 27.5], [49, 25.8], [45, 24], [47, 19], [50, 13], [51, 9.5]],
   camps: [10, 17, 22, 27, 32, 35, 38]}
-const RIDGE_ROUTE: Route = {
-  pts: [[2, 92.2], [7.5, 87.5], [13, 82.3], [16, 77], [19.5, 71.2], [23.5, 68.3], [28, 65.3], [32.5, 60.7], [36, 58.3], [41, 56], [45, 53.7], [48, 51.3], [51, 49.6], [55, 48.4], [60, 46.7], [65, 42], [71, 40.3], [75, 37.3], [81, 33.3], [87, 27.4], [89.5, 24.5], [91.5, 22.2], [94, 7]],
-  camps: [2, 5, 9, 13, 15, 18, 20]}
 
-type ClimbProps = {name: string; trail: TrailCode; P: Progress; current: KhiSkill | null; levelSkills: KhiSkill[]; layout: Layout; onBack: () => void; onPlay: (code: string, review?: boolean) => void; onLevelUp: () => void}
+type ClimbProps = {name: string; trail: TrailCode; P: Progress; current: KhiSkill | null; levelSkills: KhiSkill[]; onBack: () => void; onPlay: (code: string, review?: boolean) => void; onLevelUp: () => void}
 function useClimb({trail, P, current, levelSkills}: ClimbProps) {
   const T = TRAILS[trail], levels = climbLevels(trail), top = Math.max(...levels)
   const done = levelSkills.filter(s => P.done[s.code] != null).length
@@ -347,49 +339,8 @@ function ClimbHead({p, c, chip}: {p: ClimbProps; c: ReturnType<typeof useClimb>;
 }
 
 function Climb(p: ClimbProps) {
-  if (p.layout === 'D') return <ClimbDrawn {...p}/>
   const c = useClimb(p), {T, P} = {T: c.T, P: p.P}
-  if (p.layout === 'B') return <main className="gw-world gw-detail ht-climb ht-B">
-    <ClimbHead p={p} c={c}/>
-    <section className="htB-hero" style={{backgroundImage: `url(${campArt})`}}>
-      <div className="htB-copy">
-        <span className="ht-eyebrow ht-eyebrow-gold">Camp {P.level} of {c.levels.length}</span>
-        <h2>{T.levelNames[P.level]}</h2>
-        <p>{c.done} of {p.levelSkills.length} skills done at this camp</p>
-        <div className="ht-seg">{p.levelSkills.map(s => <i key={s.code} data-s={P.done[s.code] != null ? 'done' : s === p.current ? 'now' : undefined}/>)}</div>
-        <div className="htB-next"><small>Next</small><b>{c.next.title}</b><span>{c.next.sub}</span></div>
-        <Go p={p} c={c}/>
-      </div>
-      <img className="htB-hugo" src={hugoHiker} alt=""/>
-    </section>
-    <section className="htB-stones" aria-label={`Camp ${P.level} skills`}>
-      {p.levelSkills.map((s, i) => { const d = P.done[s.code] != null, now = s === p.current && !c.pre, can = playable(s) && (d || now)
-        return <button key={s.code} type="button" className={`htB-stone${d ? ' done' : now ? ' now' : ''}`} disabled={!can} onClick={() => p.onPlay(s.code)}>
-          <span>{d ? '✓' : i + 1}</span><b>{shortName(s.name)}</b><small>{d ? `${P.done[s.code]}%` : now ? 'Up next' : playable(s) ? 'Ahead' : 'Coming soon'}</small></button> })}
-    </section>
-    <section className="htB-alt" aria-label="Your camps">
-      {c.levels.map(l => <div key={l} className={l < P.level ? 'done' : l === P.level ? 'cur' : ''}><i>{l < P.level ? '✓' : l === c.top ? '⚑' : '⛺'}</i><small>{l === c.top ? 'Grade level' : `Camp ${l}`}</small></div>)}
-    </section>
-    <details className="htB-pack"><summary>🎒 Your pack · {c.badges} badge{c.badges === 1 ? '' : 's'} · {c.mastered.length} skills · {Math.round(P.minutes)} min this week</summary>
-      <div className="ht-badges">{c.levels.map(l => <Badge key={l} n={l} earned={l < P.level}/>)}</div><Pack c={c} p={p} inline/></details>
-  </main>
-
-  if (p.layout === 'C') return <main className="gw-world gw-detail ht-climb ht-C">
-    <ClimbHead p={p} c={c} chip/>
-    <div className="htC">
-    <section className="htC-pano"><img src={ridgeArt} alt={`${T.name}: ${c.levels.length} camps from the meadow to the summit`}/><Pins p={p} c={c} route={RIDGE_ROUTE} aspect={943 / 2200}/></section>
-    <section className="htC-today">
-      <span className="ht-eyebrow ht-eyebrow-gold">Today’s climb · Camp {P.level}: {T.levelNames[P.level]}</span>
-      <h2>{c.next.title}</h2>
-      <p>{c.next.sub}</p>
-      <Go p={p} c={c}/>
-      <details className="htC-more"><summary>All {p.levelSkills.length} skills at Camp {P.level} · {c.done} done</summary><SkillList p={p} c={c}/></details>
-    </section>
-    <Pack c={c} p={p}/>
-    </div>
-  </main>
-
-  // A: the mountain is the map
+  // The mountain is the map. (Three other layouts were tried; JV chose this one on December 1, 2026, and the others were removed.)
   return <main className="gw-world gw-detail ht-climb ht-A">
     <ClimbHead p={p} c={c}/>
     <div className="htA">
@@ -407,52 +358,6 @@ function Climb(p: ClimbProps) {
   </main>
 }
 const TOOL_WORDS: Record<string, string> = {CTR: 'counters', LC: 'linking cubes', TF: 'ten frames', NL: 'number line', HB: 'hundreds board', B10: 'base-ten blocks', PVC: 'place value chart', US: 'decimal grids', UT: 'unit tiles', FB: 'fraction bars', FS: 'fraction squares', FC: 'fraction circles'}
-
-/* ---------- D: the drawn mountain (the earlier climb page, kept as an option) ---------- */
-function ClimbDrawn(p: ClimbProps) {
-  const c = useClimb(p), {T} = c, P = p.P
-  return <main className="gw-world gw-detail ht-climb ht-D">
-    <ClimbHead p={p} c={c}/>
-    <div className="htD">
-      <section className="htD-art"><DrawnMountain levels={c.levels} level={P.level} names={T.levelNames} top={c.top}/></section>
-      <aside className="htD-card">
-        <span className="ht-eyebrow ht-eyebrow-gold">Camp {P.level} of {c.levels.length}{P.level === c.top ? ' · grade level' : ''}</span>
-        <h2>{T.levelNames[P.level]}</h2>
-        <p className="htD-why">Every camp you reach makes your class math easier.</p>
-        <div className="ht-seg">{p.levelSkills.map(s => <i key={s.code} data-s={P.done[s.code] != null ? 'done' : s === p.current ? 'now' : undefined}/>)}</div>
-        <p className="ht-camp-sum">{c.done} of {p.levelSkills.length} skills done at this camp</p>
-        <div className="htD-next"><small>{c.pre ? 'Review stop' : 'Next'}</small><b>{c.next.title}</b><span>{c.next.sub}</span></div>
-        <Go p={p} c={c}/>
-        <details className="htD-more"><summary>All {p.levelSkills.length} skills at this camp</summary><SkillList p={p} c={c}/></details>
-        <p className="htD-quiet">{c.badges} of {c.levels.length} badges · {Math.round(P.minutes)} min this week · Camp {Math.min(P.level + 1, c.top)} opens {UNLOCKS[p.trail]}</p>
-      </aside>
-    </div>
-  </main>
-}
-
-/** The drawn mountain: camps up a switchback, Hugo at the current camp. */
-function DrawnMountain({levels, level, names, top}: {levels: number[]; level: number; names: Record<number, string>; top: number}) {
-  const n = levels.length, pts = levels.map((l, i) => [i % 2 ? 236 : 124, 520 - i * (420 / Math.max(1, n - 1))])
-  const path = 'M180 580 ' + pts.map(q => `L${q[0]} ${q[1]}`).join(' ')
-  const ci = Math.max(0, levels.indexOf(level)), done = 'M180 580 ' + pts.slice(0, ci + 1).map(q => `L${q[0]} ${q[1]}`).join(' ')
-  return <svg viewBox="0 0 360 600" role="img" aria-label={`Camp ${level} of ${n}`}>
-    <path d="M0 600 L180 40 L360 600Z" fill="#a993ee"/><path d="M180 40 L360 600 L230 600Z" fill="#8466dc"/><path d="M0 600 L80 360 L140 600Z" fill="#c4b5f5"/>
-    <path d="M180 40 L212 140 L192 126 L178 150 L160 124 L148 140Z" fill="#fff"/>
-    <path d="M180 40 v-30 l22 8 l-22 8" fill="#e5484d" stroke="#291454" strokeWidth="2"/>
-    <path d={path} fill="none" stroke="#291454" strokeOpacity=".35" strokeWidth="14" strokeLinecap="round" strokeLinejoin="round"/>
-    <path d={path} fill="none" stroke="#fff" strokeWidth="5" strokeDasharray="1 12" strokeLinecap="round" strokeLinejoin="round"/>
-    <path d={done} fill="none" stroke="#f5a524" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round"/>
-    {pts.map((q, i) => { const l = levels[i], cur = l === level, d = l < level
-      return <g key={l} transform={`translate(${q[0]} ${q[1]})`}>
-        <circle r={cur ? 22 : 16} fill={d ? '#00aa98' : cur ? '#f5a524' : '#fff'} stroke={cur || d ? '#fff' : '#291454'} strokeWidth="4"/>
-        {(cur || d) && <circle r={cur ? 26 : 19} fill="none" stroke="#291454" strokeWidth="2.5"/>}
-        <text y="6" textAnchor="middle" fontSize={cur ? 20 : 15} fontWeight="900" fill={d || cur ? '#fff' : '#291454'}>{d ? '✓' : l}</text>
-        <text x={i % 2 ? -32 : 32} y="6" textAnchor={i % 2 ? 'end' : 'start'} fontSize="13" fontWeight="900" fill="#291454" paintOrder="stroke" stroke="#fff" strokeWidth="4">{l === top ? 'Grade level' : `Camp ${l}`}</text>
-      </g> })}
-    <image href={hugoHiker} x={pts[ci][0] + (ci % 2 ? 20 : -96)} y={pts[ci][1] - 92} width="76" height="76"/>
-    <text x={pts[ci][0]} y={pts[ci][1] + 46} textAnchor="middle" fontSize="13" fontWeight="900" fill="#a35f00" paintOrder="stroke" stroke="#fff" strokeWidth="4">{names[level]}</text>
-  </svg>
-}
 
 /* ---------- Hippo Check: where the climb starts ---------- */
 function HippoCheck({name, trail, onDone, onBack}: {name: string; trail: TrailCode; onDone: () => void; onBack: () => void}) {
