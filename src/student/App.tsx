@@ -9,6 +9,7 @@ import type {KhiSkill} from '@/lib/khi-contract'
 import {TRAILS, byCode, climbLevels, levelsOf, playable, setStudentGrade, skillsOf, stepsFor, studentGrade, summitLevel, waitingOn, type TrailCode} from '../shared/trail'
 import {Header, Subjects} from './Chrome'
 import {Lesson, STEPS, type Outcome} from './Lesson'
+import classcade from './art/classcade-logo-transparent.png'
 import {NAMES, loadName, saveName, type TrailName} from '../shared/name'
 import mathIsland from './art/math-island.webp'
 import portalIsland from './art/portal-island.webp'
@@ -27,7 +28,16 @@ const KNOW_GROW = ['Represent Data', 'Multiplicative Comparison', 'Represent Num
 const UNLOCKS: Record<TrailCode, string> = {CC: 'Represent Numbers', PV: 'Rounding Numbers'}
 
 type Progress = {level: number; done: Record<string, number>; review: {code: string; from: string; reason: string} | null; minutes: number; started: string; finished?: boolean}
+/**
+ * Rewards (Kennady, November 30, 2026): 25 coins for a skill, 50 for a camp (a level), 100 for reaching grade level, and after every third
+ * skill passed the student may play a ClassCade game. The game itself is only shown here, not built.
+ */
+const COINS = {skill: 25, level: 50, grade: 100} as const, GAME_EVERY = 3
+type Rewards = {coins: number; passed: number}
+// The example student has finished Camp 1 (10 skills and the camp) and two Camp 2 skills.
+const START_REWARDS: Rewards = {coins: 12 * COINS.skill + COINS.level, passed: 12}
 type View =
+  | {name: 'earned'; code: string; game: boolean; toGo: number; after: View}
   | {name: 'home'} | {name: 'check'} | {name: 'climb'} | {name: 'review'} | {name: 'tools'} | {name: 'adventures'} | {name: 'rules'} | {name: 'built'}
   | {name: 'lesson'; code: string; step: number; review: boolean}
   | {name: 'stepback'; code: string; reason: string} | {name: 'levelup'; level: number}
@@ -36,9 +46,9 @@ const START: Record<TrailCode, Progress> = {
   PV: {level: 1, done: {}, review: null, minutes: 0, started: 'Nov 24'},
 }
 const KEY = 'hippo-trail-progress-v3'   // v3: skills were renumbered when every level became one grade
-const load = (): {trail: TrailCode; prog: Record<TrailCode, Progress>} => {
-  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s?.prog?.CC?.started && s?.prog?.PV?.started) return s } catch { /* ignore */ }
-  return {trail: 'CC', prog: structuredClone(START)}
+const load = (): {trail: TrailCode; prog: Record<TrailCode, Progress>; rewards: Rewards} => {
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s?.prog?.CC?.started && s?.prog?.PV?.started) return {...s, rewards: Number.isFinite(s.rewards?.coins) && Number.isFinite(s.rewards?.passed) ? s.rewards : {...START_REWARDS}} } catch { /* ignore */ }
+  return {trail: 'CC', prog: structuredClone(START), rewards: {...START_REWARDS}}
 }
 const LESSON_MINUTES = 10
 
@@ -49,8 +59,9 @@ export function App() {
   setStudentGrade(grade)
   const [layout, setLayoutState] = useState<Layout>(() => { try { const v = localStorage.getItem('hippo-trail-layout'); return v === 'C' || v === 'D' ? v : 'A' } catch { return 'A' } })
   const setLayout = (l: Layout) => { setLayoutState(l); try { localStorage.setItem('hippo-trail-layout', l) } catch { /* ignore */ } }
+  const [rewards, setRewards] = useState<Rewards>(init.rewards)
   const [trail, setTrail] = useState<TrailCode>(init.trail), [prog, setProg] = useState(init.prog), [view, setView] = useState<View>(() => location.hash === '#rules' ? {name: 'rules'} : location.hash === '#built' ? {name: 'built'} : {name: 'home'})
-  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify({trail, prog})) } catch { /* ignore */ } }, [trail, prog])
+  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify({trail, prog, rewards})) } catch { /* ignore */ } }, [trail, prog, rewards])
   useEffect(() => { window.scrollTo(0, 0) }, [view.name, (view as {code?: string}).code])
   const P = prog[trail], T = TRAILS[trail]
   const levelSkills = skillsOf(trail).filter(s => s.level === P.level)
@@ -65,9 +76,14 @@ export function App() {
       setView({name: 'stepback', code, reason: o.reason}); return
     }
     if (review) { update(p => ({...p, review: null, minutes: p.minutes + LESSON_MINUTES})); setView({name: 'climb'}); return }
+    const first = P.done[code] == null   // coins are for the first time a skill is passed
     const next = {...P, done: {...P.done, [code]: o.pct}, minutes: P.minutes + LESSON_MINUTES}
     update(() => next)
-    setView(levelSkills.every(s => next.done[s.code] != null) ? {name: 'levelup', level: P.level} : {name: 'climb'})
+    const campDone = levelSkills.every(s => next.done[s.code] != null), after: View = campDone ? {name: 'levelup', level: P.level} : {name: 'climb'}
+    if (!first) { setView(after); return }
+    const passed = rewards.passed + 1, campCoins = campDone ? COINS.level + (P.level >= summitLevel(trail) ? COINS.grade : 0) : 0
+    setRewards({coins: rewards.coins + COINS.skill + campCoins, passed})
+    setView({name: 'earned', code, game: passed % GAME_EVERY === 0, toGo: GAME_EVERY - passed % GAME_EVERY, after})
   }
   const levelUp = () => {
     if (P.level >= summitLevel(trail)) { update(p => ({...p, finished: true, review: null})); setView({name: 'adventures'}); return }
@@ -84,6 +100,7 @@ export function App() {
       return
     }
     if (to === 'levelup') { setView({name: 'levelup', level: P.level}); return }
+    if (to === 'earned') { const k = current ?? levelSkills[0]; if (k) setView({name: 'earned', code: k.code, game: true, toGo: GAME_EVERY, after: {name: 'climb'}}); return }
     setView({name: to} as View)
   }
 
@@ -104,18 +121,19 @@ export function App() {
     }
     case 'stepback': page = <StepBack name={name} skill={byCode.get(view.code)!} pre={byCode.get(P.review?.code ?? '')} reason={view.reason} level={P.level} onGo={() => setView({name: 'climb'})}/>; break
     case 'levelup': page = <LevelUp name={name} trail={trail} level={view.level} P={P} onGo={levelUp}/>; break
+    case 'earned': { const after = view.after; page = <Earned key={view.code} name={name} skill={byCode.get(view.code)!} game={view.game} toGo={view.toGo} coins={rewards.coins} onGo={() => setView(after)}/>; break }
     default: page = <Climb layout={layout} name={name} trail={trail} P={P} current={current} levelSkills={levelSkills} onBack={() => setView({name: 'home'})} onPlay={play} onLevelUp={() => setView({name: 'levelup', level: P.level})}/>
   }
 
   return <>
     <nav className="pt-switch" aria-label="Prototype view"><b>Prototype</b><span>View as</span><a href="./" aria-current="page">Student</a><a href="./teacher.html">Teacher</a><a href="./cms.html">CMS</a><button type="button" className="pt-rules" aria-pressed={view.name === 'rules'} onClick={() => setView({name: 'rules'})}>Entry rules</button><button type="button" className="pt-rules" aria-pressed={view.name === 'built'} onClick={() => setView({name: 'built'})}>Why it’s quick to build</button><span className="pt-sep">Climb layout</span>{([["A", "Mountain map"], ["C", "Ridge"], ["D", "Drawn"]] as [Layout, string][]).map(([l, label]) => <button key={l} type="button" className="pt-abc" aria-pressed={layout === l} onClick={() => { setLayout(l); setView({name: 'climb'}) }}>{l} · {label}</button>)}<small>Not part of KnowHippo</small></nav>
     <div className="student-world ht-has-bar">
-      <Header grade={grade} onHome={() => setView({name: 'home'})}/>
+      <Header grade={grade} coins={rewards.coins} onHome={() => setView({name: 'home'})}/>
       {page}
     </div>
     <ScreenBar active={view.name} onJump={jump} lessons={levelSkills.filter(playable)} lesson={view.name === 'lesson' ? view.code : ''} onLesson={code => play(code)} name={name} onName={n => { setName(n); saveName(n) }} trail={trail} level={P.level}
       onTrail={t => { setTrail(t); setView({name: 'climb'}) }} onLevel={l => { update(p => ({...p, level: l, review: null})); setView({name: 'climb'}) }}
-      onReset={() => { setProg(structuredClone(START)); setTrail('CC'); setView({name: 'home'}) }}
+      onReset={() => { setProg(structuredClone(START)); setRewards({...START_REWARDS}); setTrail('CC'); setView({name: 'home'}) }}
       grade={grade} onGrade={g => { setGrade(g); try { localStorage.setItem('hippo-trail-grade', String(g)) } catch { /* ignore */ } setStudentGrade(g); setProg(all => Object.fromEntries(Object.entries(all).map(([k, v]) => [k, {...v, finished: false, level: Math.min(v.level, summitLevel(k as TrailCode))}])) as Record<TrailCode, Progress>); setView({name: 'climb'}) }}/>
   </>
 }
@@ -550,6 +568,40 @@ function LessonPage({name, skill, trailName, level, review, step, setStep, onBac
   </main>
 }
 
+/* ---------- A skill is passed: coins, and after every third skill a ClassCade game ---------- */
+export function Coin() {
+  return <svg className="ht-coin" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#f5a524" stroke="#c97c00" strokeWidth="1.5"/><circle cx="12" cy="12" r="7.2" fill="#ffd166"/><path d="m12 7.2 1.5 3 3.3.4-2.4 2.3.6 3.3-3-1.6-3 1.6.6-3.3-2.4-2.3 3.3-.4z" fill="#c97c00"/></svg>
+}
+function Earned({name, skill, game, toGo, coins, onGo}: {name: string; skill: KhiSkill; game: boolean; toGo: number; coins: number; onGo: () => void}) {
+  const [playing, setPlaying] = useState(false)
+  // The game is not built here: this card stands where ClassCade opens.
+  if (playing) return <main className="gw-world gw-detail ht-climb"><section className="ht-card ht-narrow ht-celebrate">
+    <img className="ht-cc-logo" src={classcade} alt="ClassCade"/>
+    <h2>ClassCade opens here</h2>
+    <p className="ht-prompt">The student picks a game and plays their turn. Then they come back to the climb.</p>
+    <p className="ht-note">Games are not part of this prototype.</p>
+    <div className="ht-row ht-row-center"><button type="button" className="ht-gold" onClick={onGo}>Back to my climb →</button></div>
+  </section></main>
+  return <main className="gw-world gw-detail ht-climb"><section className={`ht-card ht-celebrate ${game ? 'ht-earned-wide' : 'ht-narrow'}`}>
+    <span className="ht-eyebrow ht-eyebrow-gold">{name}</span>
+    <h2>Skill passed!</h2>
+    <p className="ht-coins"><Coin/> +{COINS.skill} coins</p>
+    <p className="ht-note">{skill.name}</p>
+    {game ? <>
+      <img className="ht-cc-logo" src={classcade} alt="ClassCade"/>
+      <p className="ht-prompt">You passed {GAME_EVERY} skills. You earned a ClassCade game!</p>
+      <div className="ht-reward-pair">
+        <div className="ht-reward"><b>Play a game</b><span>Take your turn in ClassCade now.</span><button type="button" className="ht-gold" onClick={() => setPlaying(true)}>Play now →</button></div>
+        <div className="ht-reward"><b>Keep climbing</b><span>Go on to your next skill.</span><button type="button" className="ht-soft" onClick={onGo}>Keep climbing →</button></div>
+      </div>
+    </> : <>
+      <p className="ht-prompt">Pass {toGo} more skill{toGo === 1 ? '' : 's'} to earn a ClassCade game.</p>
+      <div className="ht-row ht-row-center"><button type="button" className="ht-gold" onClick={onGo}>Keep climbing →</button></div>
+    </>}
+    <p className="ht-note ht-coin-total"><Coin/> You have {coins.toLocaleString('en-US')} coins.</p>
+  </section></main>
+}
+
 /* ---------- Step back and Level up ---------- */
 function StepBack({name, skill, pre, reason, level, onGo}: {name: string; skill: KhiSkill; pre?: KhiSkill; reason: string; level: number; onGo: () => void}) {
   return <main className="gw-world gw-detail ht-climb"><section className="ht-card ht-narrow">
@@ -570,6 +622,7 @@ function LevelUp({name, trail, level, P, onGo}: {name: string; trail: TrailCode;
       <img src={hugoHiker} alt="" style={{width: 140, justifySelf: 'center'}}/>
       <span className="ht-eyebrow ht-eyebrow-gold">{name} · summit</span>
       <h2>You’re at grade level in {T.name}!</h2>
+      <p className="ht-coins"><Coin/> +{COINS.grade} coins for reaching grade level <span>· +{COINS.level} for the camp</span></p>
       <p className="ht-prompt">You finished every camp below grade {studentGrade() === 0 ? 'K' : studentGrade()}, so you’re ready for grade-level work. That’s the whole climb.</p>
       <p className="ht-note">{T.name} goes back to your Know &amp; Grow adventures now, starting with {UNLOCKS[trail]}. Your climb skills keep coming back in quick reviews so they stay strong. You spent {Math.round(P.minutes)} minutes climbing this week.</p>
       <div className="ht-row ht-row-center"><button type="button" className="ht-gold" onClick={onGo}>Back to Know &amp; Grow →</button></div>
@@ -582,6 +635,7 @@ function LevelUp({name, trail, level, P, onGo}: {name: string; trail: TrailCode;
     <Badge n={level} earned size={96}/>
     <span className="ht-eyebrow ht-eyebrow-gold">{name}</span>
     <h2>Camp {level} badge earned!</h2>
+    <p className="ht-coins"><Coin/> +{COINS.level} coins</p>
     <p className="ht-prompt">{next ? `Level ${level + 1} is unlocked: ${next.toLowerCase()}.` : `You reached the summit of ${T.name}!`}</p>
     <p className="ht-note">{unlockNow ? `Your class math just got easier: ${UNLOCKS[trail]} in Know & Grow is ready when you are.` : `Your Level ${level} skills come back in quick reviews so they stay strong.`} You’ve spent {Math.round(P.minutes)} minutes climbing this week.</p>
     <div className="ht-row ht-row-center"><button type="button" className="ht-gold" onClick={onGo}>Keep climbing →</button></div>
@@ -621,7 +675,7 @@ function Tools({onBack}: {onBack: () => void}) {
 }
 
 /* ---------- prototype screen bar (not part of KnowHippo) ---------- */
-const SCREENS: [string, string][] = [['home', 'Home'], ['check', 'Hippo Check'], ['climb', 'Climb map'], ['lesson', 'Lesson'], ['levelup', 'Level up'], ['stepback', 'Step back'], ['review', 'Quick review'], ['tools', 'Math tools']]
+const SCREENS: [string, string][] = [['home', 'Home'], ['check', 'Hippo Check'], ['climb', 'Climb map'], ['lesson', 'Lesson'], ['earned', 'ClassCade game'], ['levelup', 'Level up'], ['stepback', 'Step back'], ['review', 'Quick review'], ['tools', 'Math tools']]
 function ScreenBar({active, onJump, lessons, lesson, onLesson, name, onName, trail, level, onTrail, onLevel, onReset, grade, onGrade}: {active: string; onJump: (to: string) => void; lessons: KhiSkill[]; lesson: string; onLesson: (code: string) => void; name: TrailName; onName: (n: TrailName) => void; trail: TrailCode; level: number; onTrail: (t: TrailCode) => void; onLevel: (l: number) => void; onReset: () => void; grade: number; onGrade: (g: number) => void}) {
   return <nav className="ht-screenbar" aria-label="Prototype screens">
     <b>Prototype screens</b>

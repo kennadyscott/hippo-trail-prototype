@@ -11,7 +11,7 @@ import hugoHead from './art/hugo-head.png'
 import {nameWord} from '../shared/name'
 
 /** One slim bar (Option B, November 26, 2026): logo, the three main tabs, ClassCade as an icon and the avatar. Subjects sit with the page title. */
-export function Header({onHome, grade = 3}: {onHome: () => void; grade?: number}) {
+export function Header({onHome, grade = 3, coins}: {onHome: () => void; grade?: number; coins?: number}) {
   return <header className="ht-top">
     <a className="ht-top-brand" href="./" onClick={e => { e.preventDefault(); onHome() }}><img src={logo} alt="Know Hippo"/></a>
     <nav className="ht-top-nav" aria-label="Main">
@@ -19,6 +19,7 @@ export function Header({onHome, grade = 3}: {onHome: () => void; grade?: number}
       <button type="button" disabled title="Not part of this prototype"><img src={navProgress} alt=""/>My Progress</button>
       <button type="button" disabled title="Not part of this prototype"><img src={navRewards} alt=""/>Rewards</button>
     </nav>
+    {coins !== undefined && <span className="ht-top-coins" title="ClassCade coins" aria-label={`${coins} ClassCade coins`}><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#f5a524" stroke="#c97c00" strokeWidth="1.5"/><circle cx="12" cy="12" r="7.2" fill="#ffd166"/></svg>{coins.toLocaleString('en-US')}</span>}
     <span className="ht-top-cc" title="ClassCade"><img src={classcade} alt="ClassCade"/></span>
     <details className="ht-top-me">
       <summary aria-label={`Henry, Grade ${grade === 0 ? 'K' : grade}, Texas`}><Avatar/></summary>

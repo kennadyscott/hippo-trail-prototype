@@ -394,3 +394,20 @@
 
 
 .ht-sb-opts select { max-width: 230px; }
+
+/* ---------- Rewards: coins and the ClassCade game offer (November 30, 2026) ---------- */
+.ht-top-coins { display: inline-flex; align-items: center; gap: 6px; background: #fff4dc; color: #7a4300; border: 1px solid #f3cf86; border-radius: 999px; padding: 5px 12px 5px 7px; font-weight: 900; font-size: 15px; }
+.ht-coins { display: inline-flex; align-items: center; justify-content: center; gap: 8px; justify-self: center; background: #fff4dc; color: #7a4300; border: 2px solid #f3cf86; border-radius: 999px; padding: 6px 18px 6px 10px; font-size: 22px; font-weight: 900; }
+.ht-coins span { font-size: 15px; font-weight: 800; }
+.ht-coin { flex: none; }
+.ht-coin-total { display: inline-flex; align-items: center; gap: 6px; justify-self: center; }
+.ht-coin-total .ht-coin { width: 18px; height: 18px; }
+.ht-cc-logo { width: 150px; height: auto; justify-self: center; }
+.ht-earned-wide { max-width: 860px; }
+.ht-reward-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; }
+.ht-reward { display: grid; gap: 8px; justify-items: center; background: #fff; border: 2px solid #e5daf8; border-radius: 22px; padding: 18px 16px 20px; box-shadow: 0 4px 14px #4b297b1a; }
+.ht-reward b { font-size: 22px; font-weight: 900; color: #291454; }
+.ht-reward span { color: #685485; font-weight: 700; }
+.ht-reward button { margin-top: 6px; }
+@media (max-width: 640px) { .ht-reward-pair { grid-template-columns: 1fr; } .ht-top-coins { order: 2; } }
+
