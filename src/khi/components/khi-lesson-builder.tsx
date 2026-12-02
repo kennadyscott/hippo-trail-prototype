@@ -11,7 +11,13 @@ import {orderAnswer,multAnswer,multForm,multParts,factDen,FB_DENS,FB_MAX,FC_MAX,
 import {KHI_REVIEW_KIND,NO_STEPS,khiStatusLabel,khiStepPlan,type KhiLessonDetail,type KhiMap,type KhiSkill} from '@/lib/khi-contract'
 import {knowHowSteps} from '@/lib/know-how-review'
 import {FIGURES,FIG_CODES,SOL_MAX,figBlank,figScene} from '@/lib/khi-figures'
+import {edCarry,edParse,edText,type EDScene} from '@/lib/khi-draft'
+import {wdParse,wdStart,wdText,type WDScene} from '@/lib/khi-words'
+import {psParse,psStart,psText,type PSScene} from '@/lib/khi-passage'
 import styles from './khi.module.css'
+import {GameEditor} from './khi-game-editor'
+import {GameStopView} from './khi-games'
+import {GAMES,gameFor} from '@/lib/khi-games'
 /**
  * KnowHippo intervention lesson builder (docs/knowhippo-intervention.md). Kennady, November 26, 2026, on how a publisher builds a lesson:
  * the draft comes from the skill map, the publisher plays it the way students will see it, fixes what is off, then approves.
@@ -27,7 +33,7 @@ async function post(url:string,body:unknown){const r=await fetch(url,{method:'PO
 export function KhiLessonBuilder({data,initial,canEdit,preview,startStep,openPreview}:{data:Data;initial:LessonSteps;canEdit:boolean;preview:boolean;startStep:StepNo;openPreview:boolean}){
  const router=useRouter(),{skill,map}=data
  const fresh=useCallback(()=>draftLesson(draftOf(skill),data.prereq?draftOf(data.prereq):null),[skill,data.prereq])
- const [steps,setSteps]=useState<LessonSteps>(initial),[step,setStep]=useState<StepNo>(startStep),[dirty,setDirty]=useState(!data.steps)
+ const [steps,setSteps]=useState<LessonSteps>(initial),[step,setStep]=useState<StepNo>(startStep),[dirty,setDirty]=useState(!data.steps),[gameTab,setGameTab]=useState(false)
  const [busy,setBusy]=useState(false),[msg,setMsg]=useState<{text:string;error?:boolean}|null>(null),[full,setFull]=useState(openPreview),[note,setNote]=useState<null|'feedback'|'stuck'>(null),[noteText,setNoteText]=useState('')
  // The quick preview starts over whenever the lesson changes at all (a number changed for another of the same length included).
  const sig=useMemo(()=>{let h=5381;const t=JSON.stringify(steps);for(let k=0;k<t.length;k++)h=((h*33)^t.charCodeAt(k))>>>0;return h.toString(36)},[steps])
@@ -89,8 +95,11 @@ export function KhiLessonBuilder({data,initial,canEdit,preview,startStep,openPre
    </div>
   </section>
   <div className={styles.builder}>
-   <nav className={styles.card+' '+styles.steps} aria-label="Lesson steps"><p className={styles.eyebrow}>Five-step lesson</p>{STEP_NAMES.map((n,k)=><button key={n} type="button" className={styles.stepBtn} aria-current={step===k+1} onClick={()=>setStep((k+1) as StepNo)}><span className={styles.stepDot} data-ok={!!marks[k]}>{marks[k]?'✓':k+1}</span><span><b>{n}</b><small>{marks[k]?`Approved · ${marks[k]!.by}`:['Questions on the skill it builds on','Worked example on the tool','Guided, with prompts','Same tool, no prompts','Mastery check'][k]}</small></span></button>)}<p className={styles.stepSum} data-all={okCount===5}>{okCount===5?(status==='approved'?'All five approved. The lesson is approved.':'All five steps approved.'):`${okCount} of 5 approved. Approve each step; the lesson is approved when all five are.`}</p></nav>
+   <nav className={styles.card+' '+styles.steps} aria-label="Lesson steps"><p className={styles.eyebrow}>Five-step lesson</p>{STEP_NAMES.map((n,k)=><span key={n} style={{display:'contents'}}><button type="button" className={styles.stepBtn} aria-current={!gameTab&&step===k+1} onClick={()=>{setGameTab(false);setStep((k+1) as StepNo)}}><span className={styles.stepDot} data-ok={!!marks[k]}>{marks[k]?'✓':k+1}</span><span><b>{n}</b><small>{marks[k]?`Approved · ${marks[k]!.by}`:['Questions on the skill it builds on','Worked example on the tool','Guided, with prompts','Same tool, no prompts','Mastery check'][k]}</small></span></button>
+    {/* The game stop sits between Build it yourself and the mastery check (December 2, 2026). It is not a step and has no approval of its own. */}
+    {k===3&&<button type="button" className={styles.stepBtn} aria-current={gameTab} onClick={()=>setGameTab(true)}><span className={styles.stepDot} data-ok={!!steps.game}>★</span><span><b>Game stop</b><small>{steps.game?GAMES[steps.game.game].name:'No game in this lesson'}</small></span></button>}</span>)}<p className={styles.stepSum} data-all={okCount===5}>{okCount===5?(status==='approved'?'All five approved. The lesson is approved.':'All five steps approved.'):`${okCount} of 5 approved. Approve each step; the lesson is approved when all five are.`}</p></nav>
    <section className={styles.card+' '+styles.editor} aria-label="Step editor">
+    {gameTab?<GameEditor game={steps.game} suggest={gameFor(skill)} canEdit={canEdit||preview} onChange={g=>edit(s=>{if(g)s.game=g;else delete s.game;return s})}/>:<>
     <div className={styles.stepHead}><p className={styles.eyebrow}>Step {step} · {STEP_NAMES[step-1]}</p>
      {marks[step-1]?<span className={styles.stepOk}><b>✓ Approved</b> {marks[step-1]!.by}{marks[step-1]!.on?` · ${new Date(marks[step-1]!.on).toLocaleDateString('en-US',{month:'short',day:'numeric'})}`:''}<button type="button" className={styles.linkBtn} disabled={busy||!!reviewBlocked} onClick={()=>approveStep(step,false)}>Un-approve</button></span>
       :<button type="button" className={styles.btnGood} disabled={busy||!!reviewBlocked} title={reviewBlocked??undefined} onClick={()=>approveStep(step,true)}>Approve this step</button>}</div>
@@ -99,8 +108,9 @@ export function KhiLessonBuilder({data,initial,canEdit,preview,startStep,openPre
       onChange={items=>edit(s=>{if(step===1)s.warmup.items=items;else s.mastery.items=items;return s})}/>}
     {step===2&&<ShowMeEditor steps={steps} tools={toolChoices} map={map} sets={countsSets(skill)} edit={edit}/>}
     {(step===3||step===4)&&<PracticeEditor steps={steps} together={step===3} tools={toolChoices} map={map} edit={edit}/>}
+    </>}
    </section>
-   <section className={styles.card+' '+styles.quick} aria-label="Quick preview"><div className={styles.quickHead}><b>Quick preview</b> · this step<button type="button" className={styles.linkBtn} onClick={()=>setFull(true)}>Full student preview ↗</button></div><div className={styles.kCard+' '+styles.kCompact+' '+khiFont}><StepView key={step+':'+sig} steps={steps} step={step} compact/></div></section>
+   <section className={styles.card+' '+styles.quick} aria-label="Quick preview"><div className={styles.quickHead}><b>Quick preview</b> · {gameTab?'the game stop':'this step'}<button type="button" className={styles.linkBtn} onClick={()=>setFull(true)}>Full student preview ↗</button></div><div className={styles.kCard+' '+styles.kCompact+' '+khiFont}>{gameTab?(steps.game?<GameStopView key={JSON.stringify(steps.game)} stop={steps.game} compact/>:<p className={styles.kSub}>This lesson has no game stop. Students go from Build it yourself straight to Show what you know.</p>):<StepView key={step+':'+sig} steps={steps} step={step} compact/>}</div></section>
   </div>
   {full&&<LessonPreview steps={steps} skillLabel={skill.name} whereLabel={`${TRAIL_NAME} · ${cat?.name??skill.category} · Camp ${skill.level}`} step={step} setStep={setStep} onClose={()=>setFull(false)}
    bar={<><div className={styles.spWho}><b>Student preview</b><span>{TRAIL_NAME} · {cat?.name} · Level {skill.level} · {skill.code} {skill.name}{dirty?' · unsaved changes':''}</span></div>
@@ -108,8 +118,33 @@ export function KhiLessonBuilder({data,initial,canEdit,preview,startStep,openPre
  </div>
 }
 
+/**
+ * Words to take apart, written as text (the Reading Know-Hows, batch 2; src/lib/khi-words.ts). One word per line, written the way it
+ * should end up: divided with bars and with its label.
+ */
+function WordsText({scene,label,onChange}:{scene:WDScene;label:string;onChange:(s:WDScene)=>void}){
+ const [text,setText]=useState(()=>wdText(scene))
+ return <div className={styles.field} style={{flexBasis:'100%'}}><label>{label}<textarea rows={Math.max(3,scene.words.length+2)} value={text} spellCheck={false} onChange={e=>{setText(e.target.value);onChange(wdParse(e.target.value))}}/></label>
+  <small className={styles.hint}>One word per line (up to 4), written the way it ends up. A bar divides it: ro|bot. A star marks the syllable a label is about: ro|*bot. Braces mark letters to look at: w{'{'}eigh{'}'}. After the word, = gives its label and ? gives its own choices: pre|heat = heat before ? heat again / heat before / not heat. Two more lines are for the whole picture: “labels: open / closed” gives every word the same choices, and “divide” has the student divide the words.</small></div>
+}
+/** A passage to mark, written as text (the Reading Know-Hows, batch 3; src/lib/khi-passage.ts), the way it should end up. */
+function PassageText({scene,label,onChange}:{scene:PSScene;label:string;onChange:(s:PSScene)=>void}){
+ const [text,setText]=useState(()=>psText(scene))
+ return <div className={styles.field} style={{flexBasis:'100%'}}><label>{label}<textarea rows={Math.max(6,scene.lines.length+4)} value={text} spellCheck={false} onChange={e=>{setText(e.target.value);onChange(psParse(e.target.value))}}/></label>
+  <small className={styles.hint}>“title: The Ant” names the passage. Each line of text is a line of the passage; start a line with # for a heading, &gt; for a caption or - for a bullet. Put square brackets around each piece a student can tap, and a star inside the ones that should be tapped: [The ant kept working.] [*Hard work pays off.] Two stars on each side make words bold. For a label question add three lines: “ask: What is the theme?”, “labels: a / b / c” and “label: b” (the right one).</small></div>
+}
 function ToolSelect({value,tools,map,onChange,id}:{value:string;tools:ToolCode[];map:KhiMap;onChange:(t:ToolCode)=>void;id:string}){
- return <select id={id} value={value} onChange={e=>onChange(e.target.value as ToolCode)}>{tools.map(t=><option key={t} value={t}>{toolName(map,t)}</option>)}</select>
+ return <select id={id} value={value} onChange={e=>onChange(e.target.value as ToolCode)}>{tools.map(t=><option key={t} value={t}>{t==='ED'?'A draft to edit':t==='WD'?'Words to take apart':t==='PS'?'A passage to mark':toolName(map,t)}</option>)}</select>
+}
+/**
+ * A draft to edit, written as text (the Reading Know-Hows; src/lib/khi-draft.ts). One line per line of the draft; a piece the student can
+ * change is in square brackets with its choices, what the draft shows first.
+ */
+function DraftText({scene,label,onChange}:{scene:EDScene;label:string;onChange:(s:EDScene)=>void}){
+ const [text,setText]=useState(()=>edText(scene))
+ return <div className={styles.field} style={{flexBasis:'100%'}}><label>{label}<textarea rows={Math.max(3,scene.lines.length+1)} value={text} spellCheck={false} onChange={e=>{setText(e.target.value);onChange(edParse(e.target.value,!!scene.caps))}}/></label>
+  <small className={styles.hint}>One line per line of the draft (up to 6). A piece the student can change goes in square brackets with its choices, what the draft shows first: [walk|walked|will walk]. A place for a missing mark goes right after a word, with _ for nothing: hat[_|,|.]</small>
+  <label className={styles.pcheck}><input type="checkbox" checked={!!scene.caps} onChange={e=>onChange(edParse(text,e.target.checked))}/>Capital letters: every word can be tapped to change its first letter</label></div>
 }
 function ItemsEditor({items,tools,map,base,warm,passMark,setPass,onChange}:{items:Item[];tools:ToolCode[];map:KhiMap;base:KhiSkill;warm:boolean;passMark:number;setPass:(n:number)=>void;onChange:(items:Item[])=>void}){
  const set=(i:number,f:(it:Item)=>Item)=>onChange(items.map((it,k)=>k===i?f(structuredClone(it)):it))
@@ -155,9 +190,15 @@ export function ShowMeEditor({steps,tools,map,sets,edit}:{steps:LessonSteps;tool
  const redraw=(tool:ToolCode,k:number)=>edit(x=>{const d=draftShowMe(tool,k,sets);x.showMe.tool=tool;x.showMe.start=d.start;x.showMe.moves=d.moves;return x})
  const setMove=(i:number,f:(m:Move)=>Move)=>edit(x=>{x.showMe.moves[i]=f(x.showMe.moves[i]);return x})
  return <>
-  <div className={styles.row2}><label className={styles.field}>Tool<ToolSelect id="sm-tool" value={s.tool} tools={tools} map={map} onChange={t=>redraw(t,n)}/></label>
+  {s.start.tool==='ED'&&<><DraftText scene={s.start} label="The draft Hugo edits" onChange={sc=>edit(x=>{x.showMe.start=sc;return x})}/>
+   <p className={styles.hint}>A move’s value is a place in the draft, counting every piece from 1. Point to: the place. Change: the place and then the choice (42 changes the fourth piece to its second choice). Check the values after changing the draft.</p></>}
+  {s.start.tool==='WD'&&<><WordsText scene={s.start} label="The words Hugo starts with" onChange={sc=>edit(x=>{x.showMe.start=sc;return x})}/>
+   <p className={styles.hint}>A move’s value names a word, counting from 1. Point to: the word. Divide: the word and then how many letters come before the divide (203 divides the second word after its third letter). Label: the word and then the choice (21 gives the second word its first choice).</p></>}
+  {s.start.tool==='PS'&&<><PassageText scene={s.start} label="The passage Hugo starts with" onChange={sc=>edit(x=>{x.showMe.start=sc;return x})}/>
+   <p className={styles.hint}>A move’s value is a place among the pieces that can be tapped, counting from 1. Mark: the piece. Point: the piece. Choose a label: the choice (2 is the second).</p></>}
+  {s.start.tool!=='ED'&&s.start.tool!=='WD'&&s.start.tool!=='PS'&&<><div className={styles.row2}><label className={styles.field}>Tool<ToolSelect id="sm-tool" value={s.tool} tools={tools} map={map} onChange={t=>redraw(t,n)}/></label>
    <label className={styles.field}>Example number<span className={styles.inline}><input type="number" min={0} max={NUM_MAX} step="any" value={n} onChange={e=>setN(boxNum(e.target.value))}/><button type="button" className={styles.btn} onClick={()=>redraw(s.tool,n)}>Redraw moves</button></span></label></div>
-  <p className={styles.hint}>The moves are drafted from the skill. Change the number and redraw, or edit any move or caption.{s.tool==='FB'&&' On fraction bars the example number counts fourths, and Redraw makes a plain example in fourths. Redraft (top of the page) brings back the example planned for this skill.'}</p>
+  <p className={styles.hint}>The moves are drafted from the skill. Change the number and redraw, or edit any move or caption.{s.tool==='FB'&&' On fraction bars the example number counts fourths, and Redraw makes a plain example in fourths. Redraft (top of the page) brings back the example planned for this skill.'}</p></>}
   <div className={styles.field}>Moves · one thing happens on screen per move
    <table className={styles.probs}><thead><tr><th>#</th><th>On screen</th><th>Value</th><th>Caption the student reads</th><th/></tr></thead><tbody>
     {s.moves.map((m,i)=><tr key={m.id}><td>{i+1}</td><td><select value={m.act} onChange={e=>setMove(i,x=>({...x,act:e.target.value as Move['act']}))} aria-label={`Move ${i+1}`}>{MOVE_OPTIONS[s.tool].map(([a,l])=><option key={a} value={a}>{l}</option>)}</select></td>
@@ -224,8 +265,11 @@ function WorkFields({p,i,set}:{p:Problem;i:number;set:(f:(x:Problem)=>Problem)=>
   {figs&&<div className={styles.field} style={{flexBasis:'100%'}}>Figures on the tray <small>(up to {SOL_MAX}; changing them clears the chosen ones)</small><div className={styles.pfields}>{FIG_CODES.map(c=><label key={c} className={styles.pcheck}><input type="checkbox" checked={figs.includes(c)} disabled={!figs.includes(c)&&figs.length>=SOL_MAX} onChange={e=>{const next=e.target.checked?[...figs,c]:figs.filter(x=>x!==c);if(next.length)put({start:figScene(next,{names:w.start.tool==='SOL'&&w.start.names}),goal:figScene(next,{names:w.start.tool==='SOL'&&w.start.names})})}}/>{FIGURES[c].name}</label>)}</div></div>}
   {gr&&<>{line('Graph categories',gr.cats.join(', '),80,v=>{const cats=v.split(',').map(x=>x.trim().slice(0,12)).filter(Boolean).slice(0,6);if(cats.length<2)return;both(sc=>sc.tool==='GR'?{...sc,cats,vals:cats.map((_,k)=>sc.vals[k]??0),sel:undefined}:sc);if(p.pic?.tool==='GR')set(q=>({...q,pic:q.pic?.tool==='GR'?{...q.pic,cats,vals:cats.map((_,k)=>(q.pic as typeof gr).vals[k]??0)}:q.pic}))},'2 to 6, with commas between')}
    <div className={styles.pfields}><span className={styles.pnote}>Bars the student must tap (for a question about the graph; leave all off when the student builds the graph):</span>{gr.cats.map((c,k)=><label key={k} className={styles.pcheck}><input type="checkbox" checked={gsel.includes(k)} onChange={e=>{const sel=e.target.checked?[...gsel,k].sort((a,b)=>a-b):gsel.filter(x=>x!==k);put({goal:w.goal.tool==='GR'?(sel.length?{...w.goal,sel}:(({sel:_s,...g})=>{void _s;return g})(w.goal)):w.goal})}}/>{c}</label>)}</div></>}
-  <details className={styles.field} style={{flexBasis:'100%'}}><summary>Starting picture <small>(what the student is given)</small></summary><div className={styles.kMat}><ToolView scene={w.start} onChange={sc=>put({start:sc})} size="lg" label={`Problem ${i+1} starting picture`}/></div></details>
-  <details className={styles.field} style={{flexBasis:'100%'}}><summary>Finished picture <small>(what Check looks for)</small></summary><div className={styles.kMat}><ToolView scene={w.goal} onChange={sc=>put({goal:sc})} size="lg" label={`Problem ${i+1} finished picture`}/></div></details>
+  {w.start.tool==='PS'&&w.goal.tool==='PS'?<PassageText key={p.id} scene={w.goal} label="The passage, marked the way it should end up" onChange={sc=>put({goal:sc,start:psStart(sc)})}/>
+  :w.start.tool==='WD'&&w.goal.tool==='WD'?<WordsText key={p.id} scene={w.goal} label="The words, the way they should end up" onChange={sc=>put({goal:sc,start:wdStart(sc)})}/>
+  :w.start.tool==='ED'?<DraftText key={p.id} scene={w.start} label="The draft the student is given" onChange={sc=>put({start:sc,goal:w.goal.tool==='ED'?edCarry(sc,w.goal):sc})}/>
+  :<details className={styles.field} style={{flexBasis:'100%'}}><summary>Starting picture <small>(what the student is given)</small></summary><div className={styles.kMat}><ToolView scene={w.start} onChange={sc=>put({start:sc})} size="lg" label={`Problem ${i+1} starting picture`}/></div></details>}
+  {w.start.tool!=='WD'&&w.start.tool!=='PS'&&<details className={styles.field} style={{flexBasis:'100%'}}><summary>{w.start.tool==='ED'?'The edited draft':'Finished picture'} <small>({w.start.tool==='ED'?'tap each piece to set what it should say when the student is done; ':''}what Check looks for)</small></summary><div className={styles.kMat}><ToolView scene={w.goal} onChange={sc=>put({goal:sc})} size="lg" label={`Problem ${i+1} finished picture`}/></div></details>}
   {p.pic&&<details className={styles.field} style={{flexBasis:'100%'}}><summary>Picture beside the tool <small>(what the work starts from)</small></summary><div className={styles.kMat}><ToolView scene={p.pic} onChange={sc=>set(q=>({...q,pic:sc}))} size="lg" label={`Problem ${i+1} picture beside the tool`}/></div></details>}
   {w.alt&&<small className={styles.pnote}>This problem has a second finished picture that is also right. It is kept as it is; ask for it to be changed with the starter.</small>}
  </>

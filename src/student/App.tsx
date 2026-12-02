@@ -4,6 +4,8 @@
 // quick review, Math tools, and the Know & Grow adventures. Progress is kept in this browser only.
 import {useEffect, useMemo, useRef, useState} from 'react'
 import {ToolView} from '@/components/khi-tools'
+import {GameStopView} from '@/components/khi-games'
+import {thumbStop} from '@/lib/khi-games'
 import {blankScene, fbScene, fbWall, fcScene, fsScene, isBuiltTool, shownScene, type Item, type Scene, type ToolCode} from '@/lib/khi-steps'
 import {Rich} from '@/components/khi-player'
 import type {KhiSkill} from '@/lib/khi-contract'
@@ -34,7 +36,8 @@ type Progress = {level: number; done: Record<string, number>; review: {code: str
  * skill passed the student may play a ClassCade game. The game itself is only shown here, not built.
  */
 const COINS = {skill: 25, level: 50, grade: 100} as const, GAME_EVERY = 3
-type Rewards = {coins: number; passed: number}
+// games: the best game-stop payout for each lesson, so playing a lesson's game again adds only what it beats that by.
+type Rewards = {coins: number; passed: number; games?: Record<string, number>}
 // The example student has finished Camp 1 (10 skills and the camp) and two Camp 2 skills.
 const START_REWARDS: Rewards = {coins: 12 * COINS.skill + COINS.level, passed: 12}
 type View =
@@ -42,7 +45,7 @@ type View =
   | {name: 'home'} | {name: 'check'} | {name: 'climb'} | {name: 'review'} | {name: 'tools'} | {name: 'adventures'} | {name: 'rules'} | {name: 'built'}
   | {name: 'lesson'; code: string; step: number; review: boolean}
   | {name: 'stepback'; code: string; reason: string} | {name: 'levelup'; level: number}
-  | {name: 'section'; title: string; index: number; total: number; level: number}
+  | {name: 'section'; title: string; index: number; total: number; level: number} | {name: 'game'}
 const START: Record<TrailCode, Progress> = {
   CC: {level: 2, done: {'CC2.1': 100, 'CC2.2': 75}, review: null, minutes: 42, started: 'Nov 3'},
   PV: {level: 1, done: {}, review: null, minutes: 0, started: 'Nov 24'},
@@ -98,7 +101,7 @@ export function App() {
     const after: View = campDone ? {name: 'levelup', level: P.level} : secDone ? {name: 'section', title: secs[si].name, index: si + 1, total: secs.length, level: P.level} : {name: 'climb'}
     if (!first) { setView(after); return }
     const passed = rewards.passed + 1, campCoins = campDone ? COINS.level + (P.level >= summitLevel(trail) ? COINS.grade : 0) : 0
-    setRewards({coins: rewards.coins + COINS.skill + campCoins, passed})
+    setRewards(r => ({...r, coins: r.coins + COINS.skill + campCoins, passed}))
     setView({name: 'earned', code, game: passed % GAME_EVERY === 0, toGo: GAME_EVERY - passed % GAME_EVERY, after})
   }
   const levelUp = () => {
@@ -106,6 +109,8 @@ export function App() {
     update(p => ({...p, level: Math.min(p.level + 1, summitLevel(trail)), review: null})); setView({name: 'climb'})
   }
   const play = (code: string, review = false) => setView({name: 'lesson', code, step: 0, review})
+  // Game stops (Kennady, December 2, 2026): 5 coins for each life left and 10 for lasting 60 seconds. A lesson's game banks its best payout.
+  const bankGame = (code: string, coins: number) => setRewards(r => { const had = r.games?.[code] ?? 0; return coins > had ? {...r, coins: r.coins + coins - had, games: {...r.games, [code]: coins}} : r })
 
   // Screen bar: jump to any screen, set up the way it would look.
   const jump = (to: string) => {
@@ -116,6 +121,7 @@ export function App() {
       return
     }
     if (to === 'levelup') { setView({name: 'levelup', level: P.level}); return }
+    if (to === 'game') { setView({name: 'game'}); return }
     if (to === 'section') { const secs = sectionsOf(levelSkills).filter(x => x.name), k = Math.max(0, secs.findIndex(x => x.skills.some(s => s === current))); if (secs.length) setView({name: 'section', title: secs[k].name, index: k + 1, total: secs.length, level: P.level}); else setView({name: 'climb'}); return }
     if (to === 'earned') { const k = current ?? levelSkills[0]; if (k) setView({name: 'earned', code: k.code, game: true, toGo: GAME_EVERY, after: {name: 'climb'}}); return }
     setView({name: to} as View)
@@ -127,13 +133,14 @@ export function App() {
     case 'check': page = <HippoCheck name={name} trail={trail} onDone={() => setView({name: 'climb'})} onBack={() => setView({name: 'home'})}/>; break
     case 'review': page = <QuickReview trail={trail} P={P} onBack={() => setView({name: 'home'})}/>; break
     case 'tools': page = <Tools onBack={() => setView({name: 'home'})}/>; break
+    case 'game': page = <GameStopDemo name={name} skill={current && stepsFor(current).game ? current : byCode.get('CC1.1')!} coins={rewards.coins} onBank={bankGame} onBack={() => setView({name: 'home'})}/>; break
     case 'adventures': page = <Adventures onBack={() => setView({name: 'home'})}/>; break
     case 'rules': page = <EntryRules name={name} onBack={() => setView({name: 'home'})}/>; break
     case 'built': page = <QuickToBuild name={name} onBack={() => setView({name: 'home'})}/>; break
     case 'lesson': {
       const s = byCode.get(view.code)!
       page = <LessonPage key={view.code + view.review} name={name} skill={s} trailName={T.name} level={P.level} review={view.review} step={view.step} setStep={n => setView({...view, step: n})}
-        onBack={() => setView({name: 'climb'})} onDone={o => finishLesson(view.code, view.review, o)}/>
+        onBack={() => setView({name: 'climb'})} onDone={o => finishLesson(view.code, view.review, o)} onGame={coins => bankGame(view.code, coins)}/>
       break
     }
     case 'stepback': page = <StepBack name={name} skill={byCode.get(view.code)!} pre={byCode.get(P.review?.code ?? '')} reason={view.reason} level={P.level} onGo={() => setView({name: 'climb'})}/>; break
@@ -499,7 +506,7 @@ function Adventures({onBack}: {onBack: () => void}) {
 /* ---------- Lesson page ---------- */
 // One slim bar (back, where this is, the skill, the five steps), then the activity. Kennady, November 30, 2026: "we don't need such a
 // huge title - reorganize to fix the UI and make the activity/learning the focus".
-function LessonPage({name, skill, trailName, level, review, step, setStep, onBack, onDone}: {name: string; skill: KhiSkill; trailName: string; level: number; review: boolean; step: number; setStep: (n: number) => void; onBack: () => void; onDone: (o: Outcome) => void}) {
+function LessonPage({name, skill, trailName, level, review, step, setStep, onBack, onDone, onGame}: {name: string; skill: KhiSkill; trailName: string; level: number; review: boolean; step: number; setStep: (n: number) => void; onBack: () => void; onDone: (o: Outcome) => void; onGame: (coins: number) => void}) {
   return <main className="gw-world gw-detail ht-climb ht-lesson">
     <header className="ht-lbar">
       <button type="button" className="ht-lbar-back" onClick={onBack} aria-label={`Back to the ${trailName} climb`}>‹ Back</button>
@@ -511,7 +518,22 @@ function LessonPage({name, skill, trailName, level, review, step, setStep, onBac
         {STEPS.map((n, k) => <li key={n} className={k < step ? 'done' : k === step ? 'current' : undefined} title={n} aria-current={k === step ? 'step' : undefined}><span>{k < step ? '✓' : k + 1}</span><b>{n}</b></li>)}
       </ol>
     </header>
-    <Lesson skill={skill} step={step} setStep={setStep} onDone={onDone}/>
+    <Lesson skill={skill} step={step} setStep={setStep} onDone={onDone} onGame={onGame}/>
+  </main>
+}
+
+/* ---------- A game stop on its own (prototype screen): the game a lesson shows after Build it yourself ---------- */
+function GameStopDemo({name, skill, coins, onBank, onBack}: {name: string; skill: KhiSkill; coins: number; onBank: (code: string, coins: number) => void; onBack: () => void}) {
+  const stop = stepsFor(skill).game ?? thumbStop(0, 20), [round, setRound] = useState(0), [last, setLast] = useState<number | null>(null)
+  return <main className="gw-world gw-detail ht-lesson">
+    <header className="ht-lbar">
+      <button type="button" className="ht-lbar-back" onClick={onBack} aria-label="Back to My Learning">‹ Back</button>
+      <div className="ht-lbar-title"><span>{name} · Game stop · after Build it yourself</span><h1><Rich t={skill.name}/></h1></div>
+    </header>
+    <section className="ht-card" aria-label="Game stop">
+      <GameStopView key={round} stop={stop} onDone={r => { onBank(skill.code, r.coins); setLast(r.coins); setRound(n => n + 1) }}/>
+      {last !== null && <p className="ht-note ht-coin-total"><Coin/> {last > 0 ? `Your best game here is worth ${last} coins. ` : ''}You have {coins.toLocaleString('en-US')} coins. In a lesson, “Keep going” leads to Show what you know.</p>}
+    </section>
   </main>
 }
 
@@ -663,7 +685,7 @@ function Tools({onBack}: {onBack: () => void}) {
 }
 
 /* ---------- prototype screen bar (not part of KnowHippo) ---------- */
-const SCREENS: [string, string][] = [['home', 'Home'], ['check', 'Hippo Check'], ['climb', 'Climb map'], ['lesson', 'Lesson'], ['earned', 'ClassCade game'], ['section', 'Section done'], ['levelup', 'Level up'], ['stepback', 'Step back'], ['review', 'Quick review'], ['tools', 'Math tools']]
+const SCREENS: [string, string][] = [['home', 'Home'], ['check', 'Hippo Check'], ['climb', 'Climb map'], ['lesson', 'Lesson'], ['earned', 'ClassCade game'], ['section', 'Section done'], ['levelup', 'Level up'], ['stepback', 'Step back'], ['review', 'Quick review'], ['game', 'Game stop'], ['tools', 'Math tools']]
 function ScreenBar({onSubject, active, onJump, lessons, lesson, onLesson, name, onName, trail, level, onTrail, onLevel, onReset, grade, onGrade}: {onSubject: (s: Subject) => void; active: string; onJump: (to: string) => void; lessons: KhiSkill[]; lesson: string; onLesson: (code: string) => void; name: TrailName; onName: (n: TrailName) => void; trail: TrailCode; level: number; onTrail: (t: TrailCode) => void; onLevel: (l: number) => void; onReset: () => void; grade: number; onGrade: (g: number) => void}) {
   return <nav className="ht-screenbar" aria-label="Prototype screens">
     <b>Prototype screens</b>

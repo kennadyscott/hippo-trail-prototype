@@ -11,6 +11,12 @@ import styles from './khi-tools.module.css'
 import {OrganizerView, ORGANIZER_NAMES, describeOrganizer} from './khi-organizers'
 import {FiguresView} from './khi-figures'
 import {figReads} from '@/lib/khi-figures'
+import {DraftView} from './khi-draft'
+import {edReads} from '@/lib/khi-draft'
+import {WordsView} from './khi-words'
+import {wdReads} from '@/lib/khi-words'
+import {PassageView} from './khi-passage'
+import {psReads} from '@/lib/khi-passage'
 import {isOrganizer} from '@/lib/khi-organizers'
 import {KitView, KIT_NAMES, describeKit} from './khi-kit'
 import {isKit} from '@/lib/khi-kit'
@@ -21,7 +27,7 @@ type Props<T extends Scene['tool']> = {scene: Of<T>; onChange?: (s: Scene) => vo
 
 /** validateScene's limits: counters and cubes up to 30, marked squares up to 60. */
 const MAX_COUNT = 30, MAX_MARKED = 60
-const TOOL_NAMES: Record<Scene['tool'], string> = {SOL: 'Geometric figures', CTR: 'Counters', LC: 'Linking cubes', TF: 'Ten frames', NL: 'Number line', HB: 'Hundreds board', B10: 'Base-ten blocks', UT: 'Unit tiles', PVC: 'Place value chart', US: 'Decimal grids', FB: 'Fraction bars', FS: 'Fraction squares', FC: 'Fraction circles', ...ORGANIZER_NAMES, ...KIT_NAMES}
+const TOOL_NAMES: Record<Scene['tool'], string> = {SOL: 'Geometric figures', ED: 'A draft to edit', WD: 'Words to take apart', PS: 'A passage to mark', CTR: 'Counters', LC: 'Linking cubes', TF: 'Ten frames', NL: 'Number line', HB: 'Hundreds board', B10: 'Base-ten blocks', UT: 'Unit tiles', PVC: 'Place value chart', US: 'Decimal grids', FB: 'Fraction bars', FS: 'Fraction squares', FC: 'Fraction circles', ...ORGANIZER_NAMES, ...KIT_NAMES}
 const cx = (...c: Array<string | false | undefined>) => c.filter(Boolean).join(' ')
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
@@ -34,6 +40,9 @@ function describe(scene: Scene, full: boolean): string {
   if (isKit(scene)) return describeKit(scene, full)
   switch (scene.tool) {
     case 'SOL': return full ? `Geometric figures. ${figReads(scene)}` : figReads(scene)
+    case 'ED': return full ? `A draft to edit. ${edReads(scene)}` : edReads(scene)
+    case 'WD': return full ? `Words to take apart. ${wdReads(scene)}` : wdReads(scene)
+    case 'PS': return full ? `A passage to mark. ${psReads(scene)}` : psReads(scene)
     case 'CTR': {
       // A collection being counted never says how many there are: that is the answer. With the tally on, it says how many are counted so far.
       if (scene.groups) { const c = clamp(scene.count, 0, MAX_COUNT), r = clamp(scene.red, 0, c); return `${plural(c, 'counter')} in ${scene.groups} equal groups: ${r} red and ${c - r} yellow` }
@@ -109,6 +118,9 @@ export function ToolView({scene, onChange, size = 'lg', label}: {scene: Scene; o
       case 'GR': case 'AR': case 'PVT': case 'SD': case 'PPW': case 'CG': case 'IO': return <OrganizerView scene={scene} onChange={onChange} />
       case 'RUL': case 'NS': case 'BAL': case 'LV': case 'CLK': case 'CN': case 'GB': case 'PB': case 'TAN': case 'UC': case 'PRO': case 'FT': case 'CR': return <KitView scene={scene} onChange={onChange} />
       case 'SOL': return <FiguresView scene={scene} onChange={onChange} />
+      case 'ED': return <DraftView scene={scene} onChange={onChange} />
+      case 'WD': return <WordsView scene={scene} onChange={onChange} />
+      case 'PS': return <PassageView scene={scene} onChange={onChange} />
     }
   })()
   const className = cx(styles.tool, size === 'sm' ? styles.sm : styles.lg)

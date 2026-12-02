@@ -1,0 +1,57 @@
+/* Hippo Basecamp game stops (December 2, 2026): src/components/khi-games.tsx. A game sits inside the lesson card, so it takes the
+   card's font and ink; these are only the game's own parts. */
+.gs { display: grid; gap: 14px; color: #291454; }
+.gsEyebrow { margin: 0; font-size: 13px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; color: #7c3aed; }
+.gsHow { margin: 0; font-size: 19px; font-weight: 800; color: #3b2a63; }
+.gsChips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.gsChips li { padding: 6px 12px; border-radius: 999px; background: #f1ebff; font-size: 14px; font-weight: 900; color: #4c1d95; }
+.gsTop { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; }
+.gsHearts { display: flex; gap: 4px; }
+.gsHearts svg { width: 30px; height: 30px; fill: #f43f5e; stroke: #291454; stroke-width: 1.6; transition: fill .2s, transform .2s; }
+.gsHearts svg[data-off] { fill: #ede9fe; transform: scale(.82); }
+.gsHearts[data-hit] { animation: gsShake .35s; }
+.gsScore { justify-self: center; font-size: 17px; font-weight: 900; }
+.gsScore b { font-size: 22px; color: #0f766e; }
+.gsClock { font-size: 17px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.gsBar { height: 10px; border-radius: 999px; background: #ede9fe; overflow: hidden; }
+.gsBar i { display: block; height: 100%; border-radius: 999px; background: #8b5cf6; transition: width .25s linear; }
+.gsBar i[data-low] { background: #f59e0b; }
+.gsStage { display: flex; align-items: center; justify-content: center; gap: 34px; padding: 18px 12px; border-radius: 22px; background: #f8f5ff; border: 2px dashed #d9ccfb; }
+.gsNum { display: grid; justify-items: center; line-height: 1; }
+.gsNum small { font-size: 13px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; color: #685485; }
+.gsNum b { font-size: 84px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.gsThumb { width: 150px; height: 150px; border-radius: 50%; display: grid; place-items: center; background: #ccfbf1; border: 4px solid #0f766e; transition: background .2s, border-color .2s; }
+.gsThumb svg { width: 104px; height: 104px; fill: #14b8a6; stroke: #291454; stroke-width: 3; stroke-linejoin: round; transition: transform .28s cubic-bezier(.3, 1.5, .6, 1), fill .2s; }
+.gsThumb[data-dir='down'] { background: #fce7f3; border-color: #be185d; }
+.gsThumb[data-dir='down'] svg { transform: rotate(180deg); fill: #ec4899; }
+.gsSays { margin: 0; text-align: center; font-size: 20px; font-weight: 900; min-height: 28px; }
+.gsSays[data-miss] { color: #be123c; }
+.gsChoices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.gsChoice { padding: 16px 6px; border-radius: 18px; border: 3px solid #c4b5fd; background: #fff; box-shadow: 0 5px #c4b5fd; font: inherit; font-size: 34px; font-weight: 900; color: #291454; font-variant-numeric: tabular-nums; cursor: pointer; }
+.gsChoice:hover:not(:disabled) { background: #f5f3ff; }
+.gsChoice:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px #c4b5fd; }
+.gsChoice:focus-visible { outline: 3px solid #291454; outline-offset: 3px; }
+.gsChoice[data-wrong] { border-color: #fda4af; background: #fff1f2; color: #9f1239; box-shadow: none; cursor: not-allowed; text-decoration: line-through; }
+.gsOver { display: grid; gap: 10px; }
+.gsBig { margin: 0; font-size: 20px; font-weight: 800; color: #3b2a63; }
+.gsCoins { margin: 0; padding: 12px 16px; border-radius: 16px; background: #fef3c7; border: 2px solid #f59e0b; display: grid; gap: 4px; font-size: 16px; font-weight: 800; color: #78350f; }
+.gsCoins b { font-size: 22px; font-weight: 900; }
+.gsCoins[data-none] { background: #f5f3ff; border-color: #c4b5fd; color: #4c1d95; }
+.gsRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.gsSoft { padding: 10px 18px; border-radius: 16px; border: 2px solid #c4b5fd; background: #fff; font: inherit; font-size: 16px; font-weight: 900; color: #5b21b6; cursor: pointer; }
+.gsSoft:hover { background: #f5f3ff; }
+.gsNote { margin: 0; font-size: 14px; font-weight: 700; color: #685485; }
+.gsCompact { gap: 10px; }
+.gsCompact .gsHow, .gsCompact .gsBig { font-size: 15px; }
+.gsCompact .gsStage { gap: 16px; padding: 10px; }
+.gsCompact .gsNum b { font-size: 46px; }
+.gsCompact .gsThumb { width: 84px; height: 84px; border-width: 3px; }
+.gsCompact .gsThumb svg { width: 58px; height: 58px; }
+.gsCompact .gsSays { font-size: 15px; min-height: 20px; }
+.gsCompact .gsChoices { gap: 8px; }
+.gsCompact .gsChoice { padding: 9px 4px; font-size: 20px; border-width: 2px; border-radius: 12px; box-shadow: 0 3px #c4b5fd; }
+.gsCompact .gsHearts svg { width: 20px; height: 20px; }
+.gsCompact .gsScore, .gsCompact .gsClock { font-size: 14px; } .gsCompact .gsScore b { font-size: 17px; }
+@keyframes gsShake { 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) { .gsThumb svg, .gsBar i, .gsHearts svg { transition: none; } .gsHearts[data-hit] { animation: none; } }
+@media (max-width: 560px) { .gsStage { gap: 14px; } .gsNum b { font-size: 60px; } .gsThumb { width: 108px; height: 108px; } .gsThumb svg { width: 74px; height: 74px; } .gsChoice { font-size: 26px; padding: 12px 4px; } }

@@ -18,13 +18,15 @@ function Help({title, children}: {title: string; children: React.ReactNode}) {
 }
 
 /** The lesson card. `step` counts from 0 (Warm-up) to 4 (Show what you know); the bar above shows where the student is. */
-export function Lesson({skill, step, setStep, onDone}: {skill: KhiSkill; step: number; setStep: (n: number) => void; onDone: (o: Outcome) => void}) {
+export function Lesson({skill, step, setStep, onDone, onGame}: {skill: KhiSkill; step: number; setStep: (n: number) => void; onDone: (o: Outcome) => void; onGame?: (coins: number) => void}) {
   const L = useMemo(() => stepsFor(skill), [skill])
   const detours = useRef(0)
   const student: StudentHooks = {
     onPass: pct => onDone({kind: 'passed', pct}),
     onRetry: () => setStep(1),
     onStepBack: reason => onDone({kind: 'stepBack', reason}),
+    // A game stop (December 2, 2026) was finished or skipped: its coins go into the student's total.
+    onGame: r => onGame?.(r.coins),
     // The help ladder: 1 a hint for the exact mistake, 2 a closer look, 3 a Building blocks stop on the skill this one builds on (once a
     // lesson), and after that the student moves down a level.
     help: ({misses, text, p, tool, scene}) => {

@@ -3,6 +3,9 @@
  * handed to a student inside a problem. The problem itself (`Work`) is part of the lesson contract in khi-steps.ts.
  */
 import { sceneNumber, type Scene } from './khi-steps.ts'
+import { edSame } from './khi-draft.ts'
+import { wdSame } from './khi-words.ts'
+import { psSame } from './khi-passage.ts'
 
 const same = (a: number[], b: number[]) => a.length === b.length && [...a].sort((x, y) => x - y).every((v, i) => v === [...b].sort((x, y) => x - y)[i])
 /** Does the student's picture match the finished one? Only what the student can change on that tool is compared. */
@@ -17,6 +20,9 @@ export function workDone(scene: Scene, goal: Scene): boolean {
       return same(scene.tiles, g.tiles) }
     case 'NL': { const g = goal as typeof scene; return scene.at !== null && scene.at === g.at && (scene.den ?? 1) === (g.den ?? 1) && scene.min === g.min && scene.max === g.max }
     case 'SOL': return same(scene.picked, (goal as typeof scene).picked)
+    case 'ED': return edSame(scene, goal as typeof scene)
+    case 'WD': return wdSame(scene, goal as typeof scene)
+    case 'PS': return psSame(scene, goal as typeof scene)
     case 'CG': { const g = goal as typeof scene, key = (p: [number, number]) => p[0] * 100 + p[1]; return same(scene.points.map(key), g.points.map(key)) }
     case 'PVT': return JSON.stringify(scene.rows) === JSON.stringify((goal as typeof scene).rows)
     case 'SD': return JSON.stringify(scene.parts) === JSON.stringify((goal as typeof scene).parts)

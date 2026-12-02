@@ -4,7 +4,9 @@ import {Nunito} from 'next/font/google'
 import {Stacked,ToolView} from './khi-tools'
 import {workBlanks,bigLine,firstDifferent,compareChart,orderAnswer,signAnswer,isUnlike,renameBlanks,checkRename,isFraction,fractionScene,fractionPrompt,fractionCoach,fractionSides,fractionWin,checkFractionBuild,checkFraction,checkParts,checkMult,multParts,multAnswer,fracTyped,fracText,fracWords,partsOpen,sayFractions,type FracCheck,type FracTyped,voiceScore,numberRun,numberWords,decimalsOf,COUNT_BYS,PLACE_NAMES,BY_WORD,DEFAULT_HINTS,GROUP_WORDS,STEP_NAMES,applyMove,b10Of,blankScene,checkBuild,compareAnswer,fillHint,fillSeq,hearChoices,lookScene,matchScene,numberName,pileEach,pileScene,likeProblem,lookWord,problemPile,problemPrompt,sceneNumber,shownScene,startScene,type Item,type LessonSteps,type Problem,type Scene} from '@/lib/khi-steps'
 import {workAnswers,workDone,workParts,workScene,plainScene} from '@/lib/khi-work'
+import {edMarked} from '@/lib/khi-draft'
 import styles from './khi.module.css'
+import {GameStopView,type GameResult} from './khi-games'
 // The student site's own typeface, served with the CMS (no request goes to Google from the browser).
 const nunito=Nunito({subsets:['latin'],display:'swap'})
 /** Put this class on anything that shows lesson content outside the full preview (the builder's small preview). */
@@ -33,14 +35,27 @@ export type StudentHooks={
  narrate?:(text:string,mood?:'talk'|'ok'|'miss'|'soft'|'quiet',onEnd?:(spoke:boolean)=>void)=>void
  /** Hippo Know Hows: the one idea to remember, which Hugo says when a whole practice step needed his help. */
  idea?:string
+ /** Hippo Know Hows: praise at the end of a practice step where "building" is not what the student did (editing a draft): [after working with Hugo, after working alone]. */
+ praise?:[string,string]
+ /** Hippo Know Hows: the words on the button from Build it together to Build it yourself, where "build" is not what the student does. */
+ selfNext?:string
  /** Hippo Know Hows: the narrator's own voice for the Show Me captions (Hugo's recorded voice), in place of the browser's. */
  say?:(text:string,onEnd?:(spoke:boolean)=>void)=>boolean
  muted?:boolean
+ /** A game stop was finished or skipped: the coins to add to the student's total (0 when it was skipped or paid nothing). */
+ onGame?:(r:GameResult)=>void
 }
 export function StepView({steps,step,compact=false,onNext,student}:{steps:LessonSteps;step:StepNo;compact?:boolean;onNext?:()=>void;student?:StudentHooks}){
  if(step===1||step===5)return <ItemsStep key={step} hear={!!steps.hear} items={step===1?steps.warmup.items:steps.mastery.items} title={STEP_NAMES[step-1]} mastery={step===5} passMark={steps.mastery.passMark} compact={compact} onNext={onNext} student={student}/>
  if(step===2)return <ShowMeStep key="show" steps={steps} compact={compact} onNext={onNext} student={student}/>
+ if(step===4&&steps.game&&onNext)return <YourselfThenGame steps={steps} compact={compact} onNext={onNext} student={student}/>
  return <PracticeStep key={step} steps={steps} together={step===3} compact={compact} onNext={onNext} student={student}/>
+}
+/** A lesson with a game stop (December 2, 2026): Build it yourself, then the game, then on to Show what you know. The game never blocks the lesson. */
+function YourselfThenGame({steps,compact,onNext,student}:{steps:LessonSteps;compact:boolean;onNext:()=>void;student?:StudentHooks}){
+ const [play,setPlay]=useState(false)
+ if(play&&steps.game)return <GameStopView stop={steps.game} compact={compact} onDone={r=>{student?.onGame?.(r);onNext()}}/>
+ return <PracticeStep key={4} steps={steps} together={false} compact={compact} onNext={()=>setPlay(true)} student={{...student,doneNext:student?.doneNext??'Game stop'}}/>
 }
 /** Text with its fractions written one number over the other: 3/4, and the mixed number 1 1/4 (Kennady: fractions are always stacked). */
 export function Rich({t}:{t:string}){
@@ -152,7 +167,7 @@ function PracticeStep({steps,together,compact,onNext,student}:{steps:LessonSteps
  if(!part.problems.length)return <p className={styles.kSub}>Add a problem to preview it.</p>
  if(stop)return <><h2 className={styles.kTitle}>Let’s go back a step</h2><p className={styles.kFb} data-ok="false">Why: {stop}.</p><p className={styles.kSub}>In the student app this opens a review stop one level down, saves this level’s progress, and tells the teacher.</p></>
  if(i>=runs.length){const firsts=runs.filter(r=>r.result==='first').length
-  return <><h2 className={styles.kTitle}>{together?'Nice building!':'You did it!'}</h2><p className={styles.kPrompt}>{runs.length} problems · {firsts} on your own{runs.length>firsts?` · ${runs.length-firsts} with help`:''}.</p>{extras>0&&<p className={styles.kSub}>{extras} extra problem{extras>1?'s':''} of practice, finished with {rules.finishStreak} right in a row.</p>}{last.hold?<div className={styles.kRow}><span/><button type="button" className={styles.kGo} disabled title="Hugo is explaining">{together?'Build it yourself':student?.doneNext??'Show what you know'} →</button></div>:<Next label={together?'Build it yourself':student?.doneNext??'Show what you know'} onClick={onNext}/>}</>}
+  return <><h2 className={styles.kTitle}>{together?student?.praise?.[0]??'Nice building!':'You did it!'}</h2><p className={styles.kPrompt}>{runs.length} problems · {firsts} on your own{runs.length>firsts?` · ${runs.length-firsts} with help`:''}.</p>{extras>0&&<p className={styles.kSub}>{extras} extra problem{extras>1?'s':''} of practice, finished with {rules.finishStreak} right in a row.</p>}{last.hold?<div className={styles.kRow}><span/><button type="button" className={styles.kGo} disabled title="Hugo is explaining">{together?student?.selfNext??'Build it yourself':student?.doneNext??'Show what you know'} →</button></div>:<Next label={together?student?.selfNext??'Build it yourself':student?.doneNext??'Show what you know'} onClick={onNext}/>}</>}
  const finish=(first:boolean)=>{
   const list=runs.slice();list[i]={...list[i],result:first?'first':'help'}
   if(!first){
@@ -167,7 +182,7 @@ function PracticeStep({steps,together,compact,onNext,student}:{steps:LessonSteps
  }
  const advance=()=>{
   student?.narrate?.('','quiet')   // Hippo Know Hows: a new problem clears what Hugo said about the last one
-  if(quick){const done=runs.slice(0,i+1);if(done.length>=rules.finishStreak&&done.slice(-rules.finishStreak).every(r=>r.result==='first')){student?.narrate?.(together?'Nice building! Now try it on your own.':'You did it! You built it all by yourself.','ok');setRuns(done);setI(done.length);return}}
+  if(quick){const done=runs.slice(0,i+1);if(done.length>=rules.finishStreak&&done.slice(-rules.finishStreak).every(r=>r.result==='first')){student?.narrate?.(together?`${student?.praise?.[0]??'Nice building!'} Now try it on your own.`:student?.praise?.[1]??'You did it! You built it all by yourself.','ok');setRuns(done);setI(done.length);return}}
   if(i<runs.length-1){setI(i+1);return}
   // A Know-How step always ends with its last problem, two in a row or not: no student is kept in it.
   if(quick){
@@ -175,7 +190,7 @@ function PracticeStep({steps,together,compact,onNext,student}:{steps:LessonSteps
    else{const text=`Here is the big idea. ${student.idea} ${together?'Now try it on your own.':'Let’s keep going.'}`;last.pause(khExplainMs(text));student.narrate?.(text,'soft',last.spoken)}
    setI(runs.length);return}
   const tail=runs.slice(-rules.finishStreak)
-  if(runs.length>=rules.finishStreak&&tail.every(r=>r.result==='first')){student?.narrate?.(together?'Nice building! Now try it on your own.':'You did it! You built it all by yourself.','ok');setI(i+1);return}
+  if(runs.length>=rules.finishStreak&&tail.every(r=>r.result==='first')){student?.narrate?.(together?`${student?.praise?.[0]??'Nice building!'} Now try it on your own.`:student?.praise?.[1]??'You did it! You built it all by yourself.','ok');setI(i+1);return}
   if(extras>=rules.maxExtra){setStop(`${rules.maxExtra} extra problems without ${rules.finishStreak} right in a row`);return}
   setRuns([...runs,{p:likeProblem(runs[i].p,extras+1)}]);setExtras(extras+1);setI(i+1)
  }
@@ -477,7 +492,8 @@ function WorkBody({p,size,solved,onWin,onMiss,onNudge}:{p:Problem;size:'sm'|'lg'
    if(!workAnswers(w.eq??'',vals.map(typedNumber),want)){onMiss('Your picture is right. Now check the numbers you typed.');return}}
   setWon(true);onWin(`Yes! ${other?w.alt!.why??w.why:w.why}`)
  }
- const shown=solved&&!won?w.goal:scene,typed=solved&&!won?(w.answers??[]).map(fmt):vals,moved=JSON.stringify(scene)!==JSON.stringify(w.start)
+ // When Hugo has explained it, a draft is shown with its edits marked, the way he made them.
+ const shown=solved&&!won?(w.goal.tool==='ED'&&w.start.tool==='ED'?edMarked(w.start,w.goal):w.goal):scene,typed=solved&&!won?(w.answers??[]).map(fmt):vals,moved=JSON.stringify(scene)!==JSON.stringify(w.start)
  return <>
   <div className={styles.kMat} data-work={p.pic?'pair':undefined}>{p.pic&&<ToolView scene={p.pic} size={size}/>}<ToolView scene={solved?shown:workScene(scene,w.goal)} onChange={solved?undefined:change} size={size} label={w.say}/></div>
   {w.eq&&<form className={styles.kEq} data-mid="true" onSubmit={e=>{e.preventDefault();check()}}>{parts.map((t,i)=><span key={i} className={styles.kEqTerm}>{t.trim()&&<b><Rich t={t.trim()}/></b>}{i<parts.length-1&&<input className={styles.kNum} data-eq="true" value={typed[i]??''} inputMode="numeric" autoComplete="off" aria-label={`Number ${i+1} of the number sentence`} disabled={solved} onChange={e=>setVals(v=>v.map((x,k)=>(k===i?e.target.value.replace(/[^\d,]/g,'').slice(0,7):x)))}/>}</span>)}</form>}

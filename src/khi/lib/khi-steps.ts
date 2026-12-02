@@ -8,7 +8,11 @@
 
 import { type OrganizerScene, ORGANIZER_MOVES, isOrganizer, organizerBlank, organizerMove, organizerNumber, organizerShown, validateOrganizer } from './khi-organizers.ts'
 import { type KitScene, KIT_MOVES, isKit, isKitTool, kitBlank, kitMove, kitNumber, kitShown, validateKit } from './khi-kit.ts'
+import { type GameStop, gameFor, validateGame } from './khi-games.ts'
 import { type FigScene, FIG_MOVES, figBlank, figMove, validateFigures } from './khi-figures.ts'
+import { type EDScene, ED_MOVES, edBlank, edMove, edPieces, validateDraft } from './khi-draft.ts'
+import { type WDScene, WD_MOVES, wdBlank, wdMove, validateWords } from './khi-words.ts'
+import { type PSScene, PS_MOVES, psBlank, psMove, validatePassage } from './khi-passage.ts'
 
 /** The product's name. It was "Hippo Trail" until November 30, 2026, when Kennady renamed it Hippo Basecamp. Every label reads from here. */
 export const TRAIL_NAME = 'Hippo Basecamp'
@@ -21,7 +25,13 @@ export const BUILT_TOOLS = ['CTR', 'LC', 'TF', 'NL', 'HB', 'B10', 'UT', 'PVC', '
   'RUL', 'NS', 'BAL', 'LV', 'CLK', 'CN', 'GB', 'PB', 'TAN', 'UC', 'PRO', 'FT', 'CR',
 
   // Geometric figures (Hippo Know Hows, December 1, 2026): src/lib/khi-figures.ts.
-  'SOL'] as const
+  'SOL',
+  // A draft to edit (the Reading Hippo Know Hows, December 1, 2026): src/lib/khi-draft.ts. It is not one of the math manipulatives, so the Toolkit does not list it.
+  'ED',
+  // Words to take apart (the Reading Hippo Know Hows, batch 2, December 2, 2026): src/lib/khi-words.ts. Not a math manipulative either.
+  'WD',
+  // A passage to mark (the Reading Hippo Know Hows, batch 3, December 2, 2026): src/lib/khi-passage.ts.
+  'PS'] as const
 export type ToolCode = typeof BUILT_TOOLS[number]
 export const isBuiltTool = (code: string): code is ToolCode => (BUILT_TOOLS as readonly string[]).includes(code)
 
@@ -59,6 +69,9 @@ export type Scene =
   | OrganizerScene
   | KitScene
   | FigScene
+  | EDScene
+  | WDScene
+  | PSScene
 /**
  * Fraction bars (tool FB; plan agreed with Kennady, November 30, 2026). Each bar is one whole, cut into `den` equal pieces (den 1 is a bar
  * that is not cut yet). `fill` lists the pieces on the bars from the left, each in the first or second color (1 or 2), so two addends or
@@ -445,6 +458,8 @@ export type LessonSteps = {
   together: { tool: ToolCode; prompts: 'guided' | 'none'; problems: Problem[] }
   yourself: { tool: ToolCode; problems: Problem[] }
   mastery: { items: Item[]; passMark: number }
+  /** A game stop (December 2, 2026): a short game after Build it yourself and before Show what you know. src/lib/khi-games.ts. */
+  game?: GameStop
   rules: PracticeRules
   hints: Record<HintKey, string>
 }
@@ -519,7 +534,7 @@ export const DEFAULT_HINTS: Record<HintKey, string> = {
 export const STEP_NAMES = ['Warm-up', 'Show Me', 'Build it together', 'Build it yourself', 'Show what you know'] as const
 
 export const sceneNumber = (s: Scene): number | null =>
-  isOrganizer(s) ? organizerNumber(s) : isKit(s) ? kitNumber(s) : s.tool === 'SOL' ? s.picked.length : s.tool === 'CTR' || s.tool === 'LC' ? s.count : s.tool === 'TF' ? s.cells.length : s.tool === 'NL' ? (s.at === null ? null : s.at / (s.den ?? 1)) : s.tool === 'B10' ? (s.thousands ?? 0) * 1000 + s.hundreds * 100 + s.tens * 10 + s.ones : s.tool === 'UT' ? s.tiles.length : s.tool === 'PVC' ? pvcValue(s) : s.tool === 'US' ? Number((s.shaded.length / s.parts).toFixed(2)) : s.tool === 'FB' ? fbPieces(s) / s.den : s.tool === 'FS' ? s.fill.length / s.den : s.tool === 'FC' ? fcPieces(s) / s.den : s.marked.length === 1 ? s.marked[0] : null
+  isOrganizer(s) ? organizerNumber(s) : isKit(s) ? kitNumber(s) : s.tool === 'SOL' ? s.picked.length : s.tool === 'ED' ? edPieces(s).filter(p => p.was !== undefined).length : s.tool === 'PS' ? s.picked.length + (s.tag ? 1 : 0) : s.tool === 'WD' ? s.words.reduce((n, x) => n + x.cuts.length + (x.tag ? 1 : 0), 0) : s.tool === 'CTR' || s.tool === 'LC' ? s.count : s.tool === 'TF' ? s.cells.length : s.tool === 'NL' ? (s.at === null ? null : s.at / (s.den ?? 1)) : s.tool === 'B10' ? (s.thousands ?? 0) * 1000 + s.hundreds * 100 + s.tens * 10 + s.ones : s.tool === 'UT' ? s.tiles.length : s.tool === 'PVC' ? pvcValue(s) : s.tool === 'US' ? Number((s.shaded.length / s.parts).toFixed(2)) : s.tool === 'FB' ? fbPieces(s) / s.den : s.tool === 'FS' ? s.fill.length / s.den : s.tool === 'FC' ? fcPieces(s) / s.den : s.marked.length === 1 ? s.marked[0] : null
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : Math.abs(a))
 /**
  * How the amount num/den is written on a number line: a whole number, a fraction (3/4, or the mixed number 1 1/4), or a decimal.
@@ -558,6 +573,9 @@ export const fillHint = (text: string, n: number, have: number | null) => text.r
 export function blankScene(tool: ToolCode, target: number): Scene {
   switch (tool) {
     case 'SOL': return figBlank()
+    case 'ED': return edBlank()
+    case 'WD': return wdBlank()
+    case 'PS': return psBlank()
     case 'CTR': return { tool, count: 0, red: 0 }
     case 'LC': return { tool, count: 0 }
     case 'TF': return { tool, frames: target > 10 ? 2 : 1, cells: [] }
@@ -598,6 +616,9 @@ export const b10Of = (n: number): { hundreds: number; tens: number; ones: number
 export function shownScene(tool: ToolCode, n: number): Scene {
   switch (tool) {
     case 'SOL': return figBlank()
+    case 'ED': return edBlank()
+    case 'WD': return wdBlank()
+    case 'PS': return psBlank()
     case 'CTR': return { tool, count: n, red: 0 }
     case 'LC': return { tool, count: n }
     case 'TF': return { tool, frames: n > 10 ? 2 : 1, cells: Array.from({ length: Math.min(n, 20) }, (_, i) => i) }
@@ -637,6 +658,9 @@ export function startScene(tool: ToolCode, start: number, target: number): Scene
   const top = Math.max(start, target)
   switch (tool) {
     case 'SOL': return figBlank()
+    case 'ED': return edBlank()
+    case 'WD': return wdBlank()
+    case 'PS': return psBlank()
     case 'CTR': return { tool, count: Math.min(30, start), red: 0 }
     case 'LC': return { tool, count: Math.min(30, start) }
     case 'TF': return { tool, frames: top > 10 ? 2 : 1, cells: Array.from({ length: Math.min(start, 20) }, (_, i) => i) }
@@ -1256,6 +1280,9 @@ export function applyMove(scene: Scene, m: Move): Scene {
   if (m.act === 'say') return scene
   switch (scene.tool) {
     case 'SOL': return figMove(scene, m.act, m.value)
+    case 'ED': return edMove(scene, m.act, m.value)
+    case 'WD': return wdMove(scene, m.act, m.value)
+    case 'PS': return psMove(scene, m.act, m.value)
     case 'CTR': if (scene.pile) {                                              // a collection: counting one moves the next object; taking one back returns the last
       const moved = scene.moved ?? [], left = Array.from({ length: scene.pile }, (_, i) => i).filter(i => !moved.includes(i))
       const next = m.act === 'add' ? [...moved, ...left.slice(0, Math.max(1, m.value))] : m.act === 'remove' ? moved.slice(0, Math.max(0, moved.length - Math.max(1, m.value))) : moved
@@ -1315,6 +1342,9 @@ export function applyMove(scene: Scene, m: Move): Scene {
 /** The moves a tool offers in the Show Me editor. */
 export const MOVE_OPTIONS: Record<ToolCode, Array<[MoveAct, string]>> = {
   SOL: FIG_MOVES as Array<[MoveAct, string]>,
+  ED: ED_MOVES as Array<[MoveAct, string]>,
+  WD: WD_MOVES as Array<[MoveAct, string]>,
+  PS: PS_MOVES as Array<[MoveAct, string]>,
   CTR: [['say', 'Just the caption'], ['add', 'Add counters'], ['remove', 'Take counters away'], ['flip', 'Flip to the second color (how many)']],
   LC: [['say', 'Just the caption'], ['add', 'Add cubes'], ['remove', 'Take cubes away']],
   TF: [['say', 'Just the caption'], ['add', 'Add counters'], ['remove', 'Take counters away']],
@@ -1387,7 +1417,7 @@ export function skillActivity(s: Pick<DraftSkill, 'code' | 'name' | 'categoryCod
   }
   return null
 }
-const PLAN_FIRST_TOOLS = new Set(['B10', 'UT', 'PVC', 'US', 'FB', 'FS', 'FC', 'GR', 'AR', 'PVT', 'SD', 'PPW', 'CG', 'IO', 'RUL', 'NS', 'BAL', 'LV', 'CLK', 'CN', 'GB', 'PB', 'TAN', 'SOL', 'UC', 'PRO', 'FT', 'CR'])
+const PLAN_FIRST_TOOLS = new Set(['B10', 'UT', 'PVC', 'US', 'FB', 'FS', 'FC', 'GR', 'AR', 'PVT', 'SD', 'PPW', 'CG', 'IO', 'RUL', 'NS', 'BAL', 'LV', 'CLK', 'CN', 'GB', 'PB', 'TAN', 'SOL', 'UC', 'PRO', 'FT', 'CR', 'ED', 'WD', 'PS'])
 export function lessonFit(s: Pick<DraftSkill, 'code' | 'name' | 'levelNo' | 'categoryCode' | 'tools'>): LessonFit {
   // A skill whose family has been planned (it has a recipe) knows its own tools and activities, so it is ready once any tool it lists is built.
   if (skillRecipe(s) && s.tools.some(isBuiltTool)) return { ready: true }
@@ -1443,7 +1473,7 @@ export const sectionOf = (category: string, level: number, order: number): strin
 export const skillTool = (tools: string[]): ToolCode => (tools.find(isBuiltTool) as ToolCode | undefined) ?? 'TF'
 /** A tool that can show numbers in this range (ten frames stop at 20, counters and cubes at 30). */
 export function toolFor(tools: string[], hi: number): ToolCode {
-  const ok = tools.filter(isBuiltTool).filter(t => (t === 'TF' ? hi <= 20 : t === 'CTR' || t === 'LC' ? hi <= 30 : t === 'UT' ? hi <= 100 : t !== 'US' && t !== 'FB' && t !== 'FS' && t !== 'FC' && t !== 'SOL' && !isOrganizer({ tool: t }) && !isKitTool(t))) as ToolCode[]
+  const ok = tools.filter(isBuiltTool).filter(t => (t === 'TF' ? hi <= 20 : t === 'CTR' || t === 'LC' ? hi <= 30 : t === 'UT' ? hi <= 100 : t !== 'US' && t !== 'FB' && t !== 'FS' && t !== 'FC' && t !== 'SOL' && t !== 'ED' && t !== 'WD' && t !== 'PS' && !isOrganizer({ tool: t }) && !isKitTool(t))) as ToolCode[]
   return ok[0] ?? (hi <= 20 ? 'TF' : hi <= 120 ? 'HB' : 'NL')
 }
 function spread(lo: number, hi: number, k: number, seed: number) {
@@ -2810,7 +2840,12 @@ function recipeLesson(skill: DraftSkill, recipe: Recipe, tool: ToolCode, seed: n
     [P({ kind: 'read', target: zero ? 0 : nums[7] }), P({ kind: 'build', target: nums[8] }), P({ kind: 'match', target: nums[0], nums: three(0, 2, 6) }), P({ kind: 'hear', target: nums[4] })])
 }
 /** The whole draft lesson for a skill. `prereq` is the skill the warm-up practices (or the skill itself when it has none). */
+/** A lesson's draft, with a game stop on the lessons a game makes sense for (gameFor). */
 export function draftLesson(skill: DraftSkill, prereq: DraftSkill | null): LessonSteps {
+  const steps = draftSteps(skill, prereq), game = gameFor(skill)
+  return game ? { ...steps, game } : steps
+}
+function draftSteps(skill: DraftSkill, prereq: DraftSkill | null): LessonSteps {
   const r = skillRange(skill), tool = toolFor(skill.tools, r.hi), seed = seedOf(skill.code), act = skillActivity(skill)
   const pr = prereq ?? skill
   const warm = skillItems(pr, 3, seed + 1).map((it, i) => ({ ...it, source: (i < 2 ? 'bank' : 'draft') as Item['source'] }))
@@ -3003,6 +3038,9 @@ export function validateScene(v: unknown): Scene {
     case 'GR': case 'AR': case 'PVT': case 'SD': case 'PPW': case 'CG': case 'IO': return validateOrganizer(v, bad)
     case 'RUL': case 'NS': case 'BAL': case 'LV': case 'CLK': case 'CN': case 'GB': case 'PB': case 'TAN': case 'UC': case 'PRO': case 'FT': case 'CR': return validateKit(v, bad)
     case 'SOL': return validateFigures(v, bad)
+    case 'ED': return validateDraft(v, bad)
+    case 'WD': return validateWords(v, bad)
+    case 'PS': return validatePassage(v, bad)
     case 'FS': {
       const den = FB_DENS.find(d => d === v.den) ?? bad('A fraction square is split into 1, 2, 3, 4, 5, 6, 8, 10 or 12 equal parts.'), way = (x: unknown, d: number): FSWay => fsWays(d).find(w => w === x) ?? bad('A square with that many parts cannot be split that way.')
       const shaded = (x: unknown, d: number) => { const f = list(x, d, 'Shaded parts', y => int(y, 0, d - 1, 'A shaded part')); if (new Set(f).size !== f.length) bad('A part is shaded twice.'); return f }
@@ -3158,6 +3196,7 @@ export function validateLesson(v: unknown): LessonSteps {
     together: { tool: toolOf(t.tool), prompts: t.prompts === 'none' ? 'none' : 'guided', problems: list(t.problems, 12, 'Build it together problems', validateProblem, 1) },
     yourself: { tool: toolOf(y.tool), problems: list(y.problems, 12, 'Build it yourself problems', validateProblem, 1) },
     mastery: { items: list(m.items, 10, 'Mastery questions', validateItem, 1), passMark: int(m.passMark, 50, 100, 'The pass mark') },
+    ...(v.game !== undefined && v.game !== null ? { game: validateGame(v.game, bad) } : {}),
     rules: { addPerMiss: int(r.addPerMiss, 0, 5, 'More problems per miss'), finishStreak: int(r.finishStreak, 1, 5, 'Right in a row to finish'), missRow: int(r.missRow, 2, 9, 'Misses in a row'), missTotal: int(r.missTotal, 2, 12, 'Misses in a step'), maxExtra: int(r.maxExtra, 2, 20, 'Extra problems') },
     hints,
   }
