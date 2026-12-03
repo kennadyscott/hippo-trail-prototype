@@ -3,10 +3,12 @@
  * Hippo Basecamp game stops (Kennady, December 2, 2026). A game stop is a short game inside a lesson, after Build it yourself and
  * before Show what you know; the rules and each game's logic are in src/lib/khi-games.ts and this file draws them. GameStopView is
  * the whole stop: what the game is, the game, and what it paid. With onDone it is in a lesson (the student can go on, or skip it);
- * without, it is a preview in the CMS and only plays.
+ * without, it is a preview in the CMS and only plays. Every game shares the hearts, the clock and the coins; only the round in the
+ * middle (RoundView) differs from game to game.
  */
-import {useEffect, useRef, useState} from 'react'
-import {GAMES, GAME_MAX_COINS, GAME_RULES, gameCoins, thumbSays, thumbStart, thumbTap, thumbTimeUp, type GameCode, type GameStop, type ThumbState} from '@/lib/khi-games'
+import {useEffect, useRef, useState, type CSSProperties} from 'react'
+import {GAMES, GAME_MAX_COINS, GAME_RULES, gameCoins, gameStart, gameTap, gameTimeUp, type GameCode, type GameState, type GameStop, type Round, type Show, type Shown} from '@/lib/khi-games'
+import {Stacked} from './khi-tools'
 import k from './khi.module.css'
 import styles from './khi-games.module.css'
 
@@ -22,17 +24,93 @@ const Thumb = ({down}: {down: boolean}) => (
   </div>
 )
 
+/** A number, a fraction (stacked, never with a slash), a decimal as written, or words. */
+function Label({v}: {v: Shown}) {
+  if ('n' in v) return <>{v.n.toLocaleString('en-US')}</>
+  if ('f' in v) return <Stacked p={{whole: '', num: String(v.f[0]), den: String(v.f[1])}} />
+  if ('d' in v) return <>{v.d}</>
+  return <>{v.t}</>
+}
+/** How many characters a label is across, so long numbers (up to 1,000,000,000) can shrink to fit their button. */
+const labelChars = (v: Shown) => ('n' in v ? v.n.toLocaleString('en-US').length : 'f' in v ? Math.max(String(v.f[0]).length, String(v.f[1]).length) : 'd' in v ? v.d.length : v.t.length)
+/** A size that fits `chars` characters into `share` of the box's width (CSS container units), for --gsFit. */
+const fit = (chars: number, share: number): CSSProperties => ({['--gsFit' as string]: `${(share / Math.max(1, chars)).toFixed(2)}cqw`})
+const labelWords = (v: Shown) => ('n' in v ? v.n.toLocaleString('en-US') : 'f' in v ? `${v.f[0]} over ${v.f[1]}` : 'd' in v ? v.d : v.t)
+
+/**
+ * Boxes in rows of five, filled from the top left: a ten frame, two ten frames past 10, or a shorter frame for Make 10 with a smaller
+ * number. `hide` empties it (Quick Look, once the look is over).
+ */
+function Frames({filled, cells, hide, label}: {filled: number; cells: number; hide: boolean; label: string}) {
+  const frames = Array.from({length: Math.ceil(cells / 10)}, (_, f) => Math.min(10, cells - f * 10))
+  return (
+    <div className={styles.gsFrames} role="img" aria-label={label}>
+      {frames.map((size, f) => (
+        <div key={f} className={styles.gsFrame}>
+          {Array.from({length: size}, (_, i) => <span key={i}>{!hide && f * 10 + i < filled && <i />}</span>)}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** A bar or a circle cut into parts of the given sizes (they add up to 1). */
+function Parts({shape, sizes}: {shape: 'bar' | 'circle'; sizes: number[]}) {
+  const label = `A ${shape} cut into ${sizes.length} parts`, starts = sizes.map((_, i) => sizes.slice(0, i).reduce((a, b) => a + b, 0))
+  if (shape === 'bar') return <svg className={styles.gsParts} viewBox="0 0 328 108" role="img" aria-label={label}>{sizes.map((s, i) => <rect key={i} x={4 + starts[i] * 320} y={4} width={s * 320} height={100} />)}</svg>
+  const at = (t: number) => { const a = -Math.PI / 2 + t * 2 * Math.PI; return `${(60 + 56 * Math.cos(a)).toFixed(2)} ${(60 + 56 * Math.sin(a)).toFixed(2)}` }
+  return (
+    <svg className={styles.gsParts} data-shape="circle" viewBox="0 0 120 120" role="img" aria-label={label}>
+      {sizes.map((s, i) => <path key={i} d={`M60 60 L${at(starts[i])} A56 56 0 ${s > 0.5 ? 1 : 0} 1 ${at(starts[i] + s)} Z`} />)}
+    </svg>
+  )
+}
+
+/** What a round shows above its buttons. */
+function RoundShow({show, hidden}: {show: Show; hidden: boolean}) {
+  switch (show.kind) {
+    case 'thumb': return <div className={styles.gsStage}><div className={styles.gsNum}><small>Number</small><b>{show.target.toLocaleString('en-US')}</b></div><Thumb down={show.dir < 0} /></div>
+    case 'num': { const t = show.n.toLocaleString('en-US'); return <div className={styles.gsStage}><div className={styles.gsNum}><b style={fit(t.length, 150)}>{t}</b></div></div> }
+    case 'fact': { const t = `${show.text} = ?`; return <div className={styles.gsStage}><div className={styles.gsNum}><b className={styles.gsFact} style={fit(t.length, 150)}>{t}</b></div></div> }
+    case 'parts': return <div className={styles.gsStage}><Parts shape={show.shape} sizes={show.sizes} /></div>
+    case 'frame': return <div className={styles.gsStage}><Frames filled={show.filled} cells={show.cells} hide={hidden} label={show.flash ? (hidden ? 'The dots are hidden' : 'Dots on a ten frame') : `${show.filled} of ${show.cells} boxes filled`} /></div>
+    case 'pick': return null
+  }
+}
+
+/** One round: what shows, the question (and "Not that one" after a miss), and the buttons. */
+function RoundView({r, wrong, onTap}: {r: Round; wrong: string[]; onTap: (key: string) => void}) {
+  // Quick Look: the dots show for `flash` milliseconds, then hide. A student may answer while they show.
+  const [hidden, setHidden] = useState(false)
+  useEffect(() => {
+    if (r.show.kind !== 'frame' || !r.show.flash) return
+    const id = setTimeout(() => setHidden(true), r.show.flash)
+    return () => clearTimeout(id)
+  }, [r])
+  const missed = wrong.length > 0, two = r.choices.length === 2, words = r.choices.some(c => 't' in c.label)
+  const says = r.show.kind === 'fact' ? (missed ? 'Not that one. Try again.' : '') : missed ? `Not that one. ${r.ask}` : r.ask
+  return (
+    <>
+      <RoundShow show={r.show} hidden={hidden} />
+      <p className={styles.gsSays} data-miss={missed || undefined} data-ask={r.show.kind === 'pick' || undefined} aria-live="assertive">{says}</p>
+      <div className={styles.gsChoices} data-two={two || undefined} data-words={words || undefined} style={fit(Math.max(...r.choices.map(c => labelChars(c.label))), two ? 75 : 36)} role="group" aria-label={r.ask}>
+        {r.choices.map(c => <button key={c.key} type="button" className={styles.gsChoice} aria-label={labelWords(c.label)} data-wrong={wrong.includes(c.key) || undefined} disabled={wrong.includes(c.key)} onClick={() => onTap(c.key)}><Label v={c.label} /></button>)}
+      </div>
+    </>
+  )
+}
+
 export function GameStopView({stop, compact = false, onDone, seconds = GAME_RULES.seconds}: {stop: GameStop; compact?: boolean; onDone?: (r: GameResult) => void; seconds?: number}) {
   const game = GAMES[stop.game], total = seconds * 1000
-  const [s, setS] = useState<ThumbState | null>(null), [left, setLeft] = useState(total), [banked, setBanked] = useState(0), [games, setGames] = useState(0), [hit, setHit] = useState(0)
+  const [s, setS] = useState<GameState | null>(null), [left, setLeft] = useState(total), [banked, setBanked] = useState(0), [games, setGames] = useState(0), [hit, setHit] = useState(0)
   const end = useRef(0), playing = !!s && !s.over
   useEffect(() => {
     if (!playing) return
-    const id = setInterval(() => { const ms = end.current - Date.now(); setLeft(Math.max(0, ms)); if (ms <= 0) setS(x => (x ? thumbTimeUp(x) : x)) }, 200)
+    const id = setInterval(() => { const ms = end.current - Date.now(); setLeft(Math.max(0, ms)); if (ms <= 0) setS(x => (x ? gameTimeUp(x) : x)) }, 200)
     return () => clearInterval(id)
   }, [playing])
-  const start = () => { end.current = Date.now() + total; setLeft(total); setS(thumbStart(stop)); setGames(n => n + 1) }
-  const tap = (n: number) => { if (!s) return; const next = thumbTap(s, n, stop); if (next.lives < s.lives) setHit(h => h + 1); setS(next) }
+  const start = () => { end.current = Date.now() + total; setLeft(total); setS(gameStart(stop)); setGames(n => n + 1) }
+  const tap = (key: string) => { if (!s) return; const next = gameTap(s, key, stop); if (next.lives < s.lives) setHit(h => h + 1); setS(next) }
   const wrap = cx(styles.gs, compact && styles.gsCompact)
   const result = s?.over ? gameCoins({lives: s.lives, lasted: s.over === 'time', right: s.right}) : null
   // Playing again never pays twice: a student banks the best game, so a replay adds only what it beat the last one by.
@@ -61,7 +139,6 @@ export function GameStopView({stop, compact = false, onDone, seconds = GAME_RULE
       <div className={styles.gsRow}><button type="button" className={styles.gsSoft} onClick={() => { setBanked(best); start() }}>Play again</button>{onDone ? <button type="button" className={k.kGo} onClick={done}>Keep going →</button> : <span />}</div>
     </div>
   )
-  const says = thumbSays(s, stop), missed = s.wrong.length > 0
   return (
     <div className={wrap}>
       <div className={styles.gsTop}>
@@ -70,14 +147,7 @@ export function GameStopView({stop, compact = false, onDone, seconds = GAME_RULE
         <span className={styles.gsClock} aria-label={`${Math.ceil(left / 1000)} seconds left`}>{clock(left)}</span>
       </div>
       <div className={styles.gsBar} aria-hidden="true"><i style={{width: `${Math.round((left / total) * 100)}%`}} data-low={left <= 10000 || undefined} /></div>
-      <div className={styles.gsStage}>
-        <div className={styles.gsNum}><small>Number</small><b>{s.target.toLocaleString('en-US')}</b></div>
-        <Thumb down={s.dir < 0} />
-      </div>
-      <p className={styles.gsSays} data-miss={missed || undefined} aria-live="assertive">{missed ? `Not that one. ${says}` : says}</p>
-      <div className={styles.gsChoices} role="group" aria-label="Tap the number">
-        {s.choices.map(n => <button key={n} type="button" className={styles.gsChoice} data-wrong={s.wrong.includes(n) || undefined} disabled={s.wrong.includes(n)} onClick={() => tap(n)}>{n.toLocaleString('en-US')}</button>)}
-      </div>
+      <RoundView key={`${games}:${s.right}`} r={s.round} wrong={s.wrong} onTap={tap} />
     </div>
   )
 }
